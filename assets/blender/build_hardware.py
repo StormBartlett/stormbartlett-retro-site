@@ -85,15 +85,97 @@ def ring(name,pos,w,h,radius,thick,material,depth=.035,parent=None,rotation=None
     mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],[tuple(reversed(face)) for face in faces]);mesh.update();o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);o.location=v3(pos)
     return finish(o,name,material,parent,rotation)
 def fan(name,pos,radius,color,axis='z',parent=None):
+    """One curved nine-blade impeller mesh per rotor. Its local Z is always the bearing axis."""
     g=empty(name,pos,parent=parent,rotation=(0,math.pi/2,0) if axis=='x' else None)
-    cyl(name+' housing',(0,0,-.008),radius+.035,.038,'rubber',parent=g)
-    torus(name+' diffuser',(0,0,.02),radius,.013,color,parent=g)
-    torus(name+' inner trim',(0,0,.026),radius-.035,.004,'silver',parent=g)
-    for i in range(7):
-      a=i*math.tau/7
-      cube(name+' blade '+str(i),(math.cos(a)*radius*.47,math.sin(a)*radius*.47,.022),(radius*.86,radius*.30,.012),'graphite',.012,parent=g,rotation=(0,0,a+.6))
-    cyl(name+' hub',(0,0,.034),radius*.22,.028,'silver',parent=g)
+    r=radius
+    cyl(name+' throat',(0,0,-.018),r+.013,.036,'black',parent=g)
+    torus(name+' diffuser',(0,0,.012),r,r*.063,color,parent=g)
+    torus(name+' lip',(0,0,.022),r*.908,.004,'silver',parent=g)
+    # Span, sweep, chord, pitch and tip clearance. Local curvature catches moving highlights.
+    verts=[]; faces=[]
+    for i in range(9):
+        start=len(verts)
+        for j in range(7):
+            t=j/6
+            for k in range(4):
+                u=k/3
+                a=i*math.tau/9 + .60*t*t - .16*t + (u-.5)*(.75-.22*t)
+                d=r*(.185+.69*t-.038*(2*u-1)**4*t**4)
+                z=.018+r*((u-.5)*(.15-.08*t)+.021*math.sin(u*math.pi))
+                verts.append(v3((math.cos(a)*d,math.sin(a)*d,z))[:])
+                if j and k:
+                    n=start+j*4+k
+                    faces.append((n-5,n-1,n,n-4))
+    mesh=bpy.data.meshes.new(name+' impeller')
+    mesh.from_pydata(verts,[],faces); mesh.update()
+    for face in mesh.polygons: face.use_smooth=True
+    blade=bpy.data.objects.new(name+' blade 0',mesh); bpy.context.collection.objects.link(blade)
+    finish(blade,blade.name,'turbine',g)
+    cyl(name+' hub',(0,0,.023),r*.255,.046,'graphite',parent=g,verts=24)
+    cyl(name+' cap',(0,0,.047),r*.18,.004,'silver',parent=g,verts=20)
+    cyl(name+' bearing',(0,0,.051),r*.10,.006,'black',parent=g,verts=16)
     return g
+
+def hose(name, points, radius, material, parent):
+    """Continuous tubing with a round section and smoothly routed strain relief."""
+    curve=bpy.data.curves.new(name,'CURVE')
+    curve.dimensions='3D'; curve.resolution_u=5; curve.bevel_depth=radius; curve.bevel_resolution=1
+    spline=curve.splines.new('BEZIER')
+    spline.bezier_points.add(len(points)-1)
+    for control,point in zip(spline.bezier_points, points):
+        control.co=v3(point)
+        control.handle_left_type=control.handle_right_type='AUTO'
+    o=bpy.data.objects.new(name,curve); bpy.context.collection.objects.link(o)
+    return finish(o,name,material,parent)
+
+def ribs(name,pos,size,step,count,material,parent):
+    """Batch repeated rectangular slots and individual exposed heatsink fins into one mesh."""
+    vertices=[]; faces=[]
+    for i in range(count):
+        n=len(vertices)
+        for side in [(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)]:
+            vertices.append(v3(tuple(i*step[k]+side[k]*size[k]*.5 for k in range(3)))[:])
+        for face in [(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]:
+            faces.append(tuple(n+j for j in face))
+    mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update()
+    o=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(o); o.location=v3(pos)
+    return finish(o,name,material,parent)
+
+def graphics_card(tower,index,y,color):
+    card=empty('RTX assembly '+str(index),(.103,y,-.073),parent=tower)
+    side=(0,math.pi/2,0)
+    cube('RTX backplate',(-.008,0,0),(.045,.51,1.21),'graphite',.012,parent=card)
+    cube('RTX PCB',(.028,0,0),(.022,.495,1.19),'pcb',0,parent=card)
+    cube('RTX cold plate',(.07,0,0),(.056,.44,1.145),'black',0,parent=card)
+    ribs('Aluminium fin stack',(.141,-.012,-.565),(.122,.42,.009),(0,0,.0226),51,'silver',card)
+    for sign in [-1,1]:
+        hose('Copper heat pipe',[(.09,sign*.172,-.47),(.143,sign*.172,-.577),
+             (.162,sign*.211,-.582),(.16,sign*.227,-.46),(.16,sign*.227,.44),
+             (.155,sign*.211,.58),(.14,sign*.151,.58),(.1,sign*.142,.49)],.011,'copper',card)
+    # The narrow raised surround leaves the side and end of the fin stack exposed.
+    ring('RTX titanium surround',(.23,0,0),1.22,.522,.055,.041,'aluminum',.058,card,side)
+    cube('RTX machined shroud',(.214,-.014,0),(.053,.445,1.19),'graphite',.022,parent=card)
+    cube('RTX addressable rail',(.26,.24,.12),(.012,.021,.87),color,.004,parent=card)
+    for j in range(3):
+        cube('RTX status bar',(.26,.239,-.40-j*.054),(.012,.019,.033),color,0,parent=card)
+    for j in range(3):
+        fan('RTX GPU fan '+str(index*3+j),(.263,-.027,.391*(1-j)),.17,color,'x',card)
+    cube('RTX title strip',(.26,.184,0),(.021,.074,1.09),'black',.005,parent=card)
+    text('RTX engraving','GEFORCE RTX',(.273,.184,.238),.064,'label',card,side)
+    ribs('Power phases',(.272,.184,-.49),(.012,.04,.015),(0,0,.032),9,'silver',card)
+    for z in [-.563,.563]:
+        for sy in [-.224,.224]:
+            cyl('Shroud fastener',(.264,sy,z),.012,.012,'black','x',card,8)
+    # Copper return loop and the heat sink behind the lower exhaust slit.
+    cube('RTX exhaust aperture',(.261,-.229,0),(.011,.049,1.065),'black',0,parent=card)
+    ribs('RTX exhaust grille',(.269,-.229,-.51),(.012,.032,.011),(0,0,.027),39,'silver',card)
+    hose('RTX return loop',[(.145,-.215,-.51),(.222,-.268,-.495),
+         (.249,-.27,-.34),(.249,-.27,.34),(.222,-.268,.495),(.145,-.215,.51)],.008,'copper',card)
+    cube('Power socket',(.065,.27,.247),(.086,.057,.148),'rubber',.006,parent=card)
+    for i in range(4):
+        z=.20+i*.032
+        hose('Sleeved PCIe lead',[(.064,.277,z),(.05,.331,z),(-.07,.355,z+.054),
+             (-.18,.342,z+.09),(-.334,.294,z+.074)],.013,'silver' if i==1 else 'rubber',card)
 
 def classic():
     if opt.classic_style == 'rounded':
@@ -191,67 +273,107 @@ def pc():
     text('Monitor rear mark','STORM',(0,.72,-.123),.11,'label',parent=display,rotation=(0,math.pi,0))
     cube('Monitor stem',(-.75,-1.13,-.54),(.19,.65,.19),'silver',.04)
     cube('Monitor foot',(-.75,-1.49,-.24),(1.15,.07,.66),'graphite',.035)
-    tower=empty('Custom RTX workstation',(2.20,-.20,-.05),rotation=(0,-.25,0))
-    # Open structural frame: the right glass panel exposes every component.
-    for x in (-.65,.65):
-      for z in (-.72,.72):cube('Case upright',(x,0,z),(.075,2.43,.075),'white',.014,parent=tower)
+    # Angle the glazed side toward the desk camera. The complete rotated case
+    # stays within the existing 1.82 x 1.96 collision footprint.
+    tower=empty('Custom RTX workstation',(2.20,-.20,-.05),rotation=(0,-.92,0))
+    M['turbine']=mat('Satin impeller','71869a',.36,.37,.13)
+    M['copper']=mat('Heat pipe','dc895b',.27,.61)
+    for x in (-.455,.455):
+        for z in (-.722,.722):
+            cube('Case upright',(x,0,z),(.062,2.36,.068),'white',.012,parent=tower)
     for y in (-1.18,1.18):
-      cube('Case tray',(0,y,0),(1.38,.10,1.52),'white',.025,parent=tower)
-      for z in (-.72,.72):cube('Cross member',(0,y,z),(1.38,.09,.075),'white',.015,parent=tower)
-    cube('Motherboard wall',(-.60,.05,0),(.04,2.13,1.35),'graphite',.008,parent=tower)
-    cube('Motherboard PCB',(-.56,.10,-.05),(.035,1.43,1.10),'pcb',.008,parent=tower)
-    cube('PSU shroud',(0,-.91,0),(1.27,.45,1.38),'graphite',.015,parent=tower)
-    text('PSU mark','850W',(0,-.9,.707),.12,'label',parent=tower)
-    # Front intake fans and tinted window.
-    for i,col in enumerate(('teal','violet','pink')):fan('Front RGB '+str(i),(0,.70-i*.68,.739),.265,col,parent=tower)
-    cube('Front glass',(0,0,.782),(1.20,2.20,.012),'glass',.005,parent=tower)
-    cube('Side glass',(.693,0,0),(.012,2.22,1.34),'glass',.005,parent=tower)
-    for y in (-1.02,1.02):
-      for z in (-.59,.59):cyl('Glass standoff',(.705,y,z),.022,.014,'silver',axis='x',parent=tower,verts=12)
-    # Two vertical triple-slot RTX-style cards facing the side glass, each with an RGB edge.
-    for k,(cy,fans,edge) in enumerate(((-.32,'teal','violet'),(.30,'pink','teal'))):
-      card='' if k==0 else ' '+str(k+1)
-      cube('RTX card backplate'+card,(.24,cy,-.02),(.07,.57,1.20),'black',.018,parent=tower)
-      cube('RTX card shroud'+card,(.33,cy,-.02),(.13,.55,1.18),'graphite',.03,parent=tower)
-      for i in range(3):fan('RTX GPU fan '+str(k*3+i),(.415,cy,-.40+i*.38),.16,fans,axis='x',parent=tower)
-      cube('GPU light bar'+card,(.405,cy+.29,-.02),(.03,.022,1.12),edge,.006,parent=tower)
-      cube('GPU end cap'+card,(.33,cy,.585),(.13,.50,.022),edge,.006,parent=tower)
-      text('RTX engraving'+card,'GEFORCE RTX',(.405,cy-.255,-.02),.06,'label',parent=tower,rotation=(0,math.pi/2,0))
-    cube('GPU bridge',(.27,-.01,-.56),(.09,.07,.30),'graphite',.012,parent=tower)
-    cube('GPU bridge light',(.318,-.01,-.56),(.012,.03,.26),'violet',.004,parent=tower)
-    # CPU cooling block, two RGB memory sticks, braided coolant tubes.
-    cube('CPU coldplate',(-.48,.43,-.05),(.15,.40,.40),'silver',.035,parent=tower)
-    fan('CPU pump',(-.375,.43,-.05),.145,'violet',axis='x',parent=tower)
-    for z in (.33,.46):
-      cube('DDR memory',(-.43,.50,z),(.09,.66,.045),'black',.009,parent=tower)
-      cube('DDR diffuser',(-.37,.50,z),(.027,.64,.05),'pink',.008,parent=tower)
+        cube('Case tray',(0,y,0),(.99,.10,1.53),'white',.025,parent=tower)
+        cube('Window gasket',(.473,y*.94,0),(.034,.051,1.45),'rubber',0,parent=tower)
+    cube('Cable side panel',(-.461,0,0),(.051,2.29,1.398),'graphite',.018,parent=tower)
+    cube('Motherboard PCB',(-.406,.246,-.025),(.04,1.70,1.28),'pcb',.008,parent=tower)
+    cube('PSU shroud',(0,-.918,0),(.90,.424,1.39),'graphite',.022,parent=tower)
+    cube('Shroud cap',(0,-.709,0),(.919,.042,1.39),'silver',.009,parent=tower)
+    ribs('Power supply vents',(.452,-.92,-.635),(.012,.201,.015),(0,0,.034),21,'black',tower)
+    text('PSU mark','850W',(.46,-.916,.35),.10,'label',tower,(0,math.pi/2,0))
+    # Front intakes sit behind a single thin sheet of tinted glass.
+    cube('Intake plate',(0,0,.669),(.866,2.26,.04),'rubber',.012,parent=tower)
+    for i,col in enumerate(('teal','violet','pink')):
+        y=.724-i*.724
+        ring('Inlet carrier',(0,y,.694),.716,.716,.084,.039,'graphite',.028,tower)
+        fan('Front RGB '+str(i),(0,y,.705),.312,col,parent=tower)
+        for sign in (-1,1):
+            for offset in (-.304,.304):
+                cyl('Fan screw',(sign*.304,y+offset,.712),.013,.012,'silver',parent=tower,verts=8)
+    cube('Front glass',(0,0,.767),(.845,2.24,.008),'glass',0,parent=tower)
+    cube('Side glass',(.49,0,0),(.008,2.22,1.37),'glass',0,parent=tower)
+    for y in (-1.062,1.062):
+        for z in (-.636,.636):
+            cyl('Glass standoff',(.494,y,z),.022,.014,'silver','x',tower,12)
+            cyl('Allen key seat',(.503,y,z),.009,.006,'black','x',tower,6)
+    # Stack two complete vertical triple-fan cards, with room for the power looms.
+    graphics_card(tower,0,-.39,'violet')
+    graphics_card(tower,1,.215,'teal')
+    cube('GPU support rail',(.121,-.076,-.658),(.136,1.24,.052),'silver',.009,parent=tower)
+    # Cable covers on the blind side. Leave a useful exhaust path behind the board.
+    ribs('Back tray louvres',(-.488,.129,-.624),(.009,.569,.018),(0,0,.042),11,'black',tower)
+    for y in (-1.05,1.05):
+        for z in (-.646,.646):
+            cyl('Blind panel fastener',(-.491,y,z),.022,.012,'silver','x',tower,8)
+    # Water block, radiator, memory and two continuous hoses with metal ferrules.
+    cube('Top radiator',(-.015,1.055,0),(.79,.15,1.36),'rubber',.012,parent=tower)
+    ribs('Radiator fins',(.383,1.058,-.635),(.012,.099,.012),(0,0,.035),37,'silver',tower)
+    cube('CPU coldplate',(-.318,.747,-.084),(.14,.384,.384),'silver',.022,parent=tower)
+    cyl('CPU pump',(-.19,.747,-.084),.177,.18,'graphite','x',tower)
+    cyl('Pump face',(-.092,.747,-.084),.161,.026,'black','x',tower)
+    torus('Pump light',(-.074,.747,-.084),.142,.011,'teal','x',tower)
+    text('Pump mark','S',(-.068,.747,-.084),.215,'label',tower,(0,math.pi/2,0))
+    for i in range(4):
+        z=-.318-i*.085
+        cube('Memory heat spreader',(-.285,.702,z),(.224,.409,.061),'black',.01,parent=tower)
+        cube('Memory diffuser',(-.157,.702,z),(.031,.373,.039),'teal' if i%2 else 'violet',.009,parent=tower)
     for i in range(2):
-      for j in range(8):cube('Braided coolant',(-.25+i*.12,.62+j*.045,-.05-j*.07),(.07,.11,.08),'rubber',.03,parent=tower)
-    # Rear of the case: a closed panel with the PSU grille, exhaust ring, IO shield and slot covers.
-    cube('Rear panel',(0,0,-.735),(1.26,2.26,.02),'graphite',0,parent=tower)
-    cube('PSU rear grille',(.05,-.91,-.75),(.92,.34,.012),'black',0,parent=tower)
-    cube('PSU switch',(-.50,-.91,-.752),(.07,.12,.014),'white',0,parent=tower)
-    cyl('Rear exhaust mesh',(.22,.70,-.748),.25,.012,'black',parent=tower,verts=24)
-    cyl('Rear exhaust hub',(.22,.70,-.752),.07,.012,'silver',parent=tower,verts=16)
-    cube('Rear IO shield',(-.40,.62,-.749),(.22,.78,.012),'silver',0,parent=tower)
-    for i in range(5):cube('Rear IO port '+str(i),(-.40,.90-i*.14,-.757),(.13,.075,.008),'black',0,parent=tower)
-    for i in range(6):cube('Rear slot cover '+str(i),(.05,.18-i*.1,-.749),(.86,.07,.012),'silver',0,parent=tower)
-    cube('Front IO',(0,1.246,.38),(.55,.015,.30),'graphite',.008,parent=tower)
-    cyl('Power switch',(-.15,1.26,.39),.05,.015,'silver',axis='y',parent=tower)
-    for x in (.03,.17):cube('Top USB socket',(x,1.26,.39),(.055,.012,.10),'black',.006,parent=tower)
-    for x in (-.45,.45):
-      for z in (-.5,.5):cube('Case rubber foot',(x,-1.29,z),(.17,.13,.20),'rubber',.016,parent=tower)
+        y=.779+.078*i
+        cyl('Pump collar',(-.152,y,.112),.041,.074,'silver',parent=tower,verts=16)
+        hose('Coolant loop',[(-.152,y,.144),(-.09,y-.025,.252),(.09,y-.084,.29),
+             (.21+i*.078,y-.107,.126),(.236+i*.078,.849,-.088),(.239+i*.078,.99,-.161)],.03,'rubber',tower)
+        cyl('Radiator union',(.239+i*.078,.964,-.161),.037,.065,'silver','y',tower,16)
+    # Keep the coolant tubes clipped together with metal bands.
+    for i in range(2):
+        cyl('Coolant crimp',(.239+i*.078,.917,-.14),.034,.023,'silver','y',tower,16)
+    # Back plate is fully modelled so the reverse orbit still reads as a working build.
+    cube('Rear panel',(0,0,-.731),(.901,2.26,.039),'graphite',0,parent=tower)
+    ribs('PSU grille',(-.215,-.909,-.756),(.018,.284,.012),(.036,0,0),18,'black',tower)
+    cube('Power socket',(-.338,-.917,-.76),(.127,.105,.022),'black',.008,parent=tower)
+    cube('Rocker',(-.338,-.806,-.765),(.079,.046,.019),'label',.004,parent=tower)
+    cyl('Rear exhaust mesh',(.109,.736,-.757),.275,.015,'black',parent=tower)
+    torus('Exhaust trim',(.109,.736,-.77),.258,.011,'silver',parent=tower)
+    for row in range(-5,6):
+        span=2*math.sqrt(.245**2-(row*.044)**2)
+        cube('Louvre',(.109,.736+row*.044,-.77),(span,.018,.015),'graphite',0,parent=tower)
+    cube('Rear IO shield',(-.3,.692,-.756),(.167,.784,.018),'silver',0,parent=tower)
+    ribs('Rear IO ports',(-.3,.406,-.767),(.098,.068,.01),(0,.113,0),6,'black',tower)
+    for y in (.2,-.4):
+        cube('PCI slot shield',(.023,y,-.759),(.70,.186,.017),'silver',0,parent=tower)
+        ribs('Display outputs',(-.204,y,-.771),(.102,.045,.015),(.146,0,0),4,'black',tower)
+    ribs('Top grille',(0,1.232,-.636),(.786,.007,.019),(0,0,.036),28,'graphite',tower)
+    cube('Front IO',(0,1.236,.538),(.782,.022,.202),'graphite',.009,parent=tower)
+    cyl('Power switch',(-.258,1.254,.538),.058,.019,'silver','y',tower,20)
+    torus('Power indicator',(-.258,1.262,.538),.05,.006,'teal','y',tower)
+    for x in (-.079,.083,.23):
+        cube('USB socket',(x,1.25,.538),(.099,.013,.047),'black',.005,parent=tower)
+    for x in (-.344,.344):
+        for z in (-.58,.58):
+            cube('Case rubber foot',(x,-1.285,z),(.16,.11,.182),'rubber',.016,parent=tower)
     return dict(id='rgb',label='RTX Workstation',subtitle='Glass side · dual RTX · RGB',asset='/models/studio-pc.glb',screen=dict(position=[-.75,.18,-.337],rotation=[0,0,0],width=3.50,height=1.96875,cssWidth=1120,cssHeight=630,radius=12),framing=dict(target=[.65,-.12,.30],width=7.1,height=4.3,distance=10.2),keyboard=True,mouse=[1.1,-1.54,1.45],bounds=[.8,2.4,1.25,2.65])
 
 profiles=[]
 for factory,name in [(classic,'studio-mac'),(laptop,'studio-laptop'),(pc,'studio-pc')]:
     reset(); profile=factory(); profiles.append(profile)
-    # Convert labels to meshes; geometry/modifiers remain reproducible in this source.
+    # Convert type and hoses to meshes; geometry/modifiers remain reproducible in this source.
     for o in list(bpy.context.scene.objects):
-      if o.type=='FONT':
+      if o.type in ('FONT','CURVE'):
         bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o;bpy.ops.object.convert(target='MESH')
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=str(output/(name+'.glb')),export_format='GLB',use_selection=True,export_apply=True,export_extras=True,export_cameras=False,export_lights=False)
+    # The PC has no textures. Omitting UVs saves space and lets Three batch custom
+    # geometry, primitives and converted lettering into one draw per static finish.
+    bpy.ops.export_scene.gltf(filepath=str(output/(name+'.glb')),export_format='GLB',
+        use_selection=True,export_apply=True,export_extras=True,export_texcoords=name!='studio-pc',
+        export_cameras=False,export_lights=False)
     if opt.sources:
       Path(opt.sources).mkdir(parents=True,exist_ok=True);bpy.ops.wm.save_as_mainfile(filepath=str(Path(opt.sources)/(name+'.blend')))
     print('EXPORTED',name, (output/(name+'.glb')).stat().st_size, 'bytes',len(bpy.context.scene.objects),'objects')
