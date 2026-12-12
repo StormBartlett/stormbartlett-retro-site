@@ -1,0 +1,40 @@
+.modal {
+  width:min(570px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 32px);margin:auto;
+  padding:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;color:#edf7f4;background:#101d22;
+  border:1px solid #385256;border-radius:22px;box-shadow:0 25px 100px #000b;
+  font:14px/1.5 system-ui,sans-serif;scrollbar-width:thin;
+}
+.modal::backdrop {background:#040a10ab;backdrop-filter:blur(10px)}
+.modal section {padding:clamp(16px,4vw,26px)}
+.modal header,.modal footer,.map div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal h2 {font-size:26px;letter-spacing:-.04em;margin:0}
+.modal p {margin:9px 0 18px;color:#baccce;max-width:56ch}
+.modal button {background:transparent;color:inherit;cursor:pointer;font:inherit;border:0}
+.modal button:focus-visible {outline:2px solid #9af3c3}
+.modal .close {width:36px;height:36px;border-radius:50%;background:#ffffff0d;font:22px/1 system-ui}
+.map {
+  padding:14px;border-radius:13px;border:1px solid #345157;
+  background:radial-gradient(ellipse at center,#1749434d,transparent),radial-gradient(#59878444 .8px,transparent 1px) center/12px 12px,#071417;
+}
+.map div,.rows {font:12px/1.4 ui-monospace,monospace;color:#bcd2d0;font-variant-numeric:tabular-nums}
+.map div:first-child span:last-child {color:#9af3c3}
+.map svg {width:100%;display:block;margin:5px auto}
+.rows {margin:14px 0 20px;display:grid;gap:4px}
+.rows button {display:flex;align-items:center;gap:10px;white-space:nowrap;border-radius:8px;height:38px;padding:0 10px}
+.rows i {width:7px;height:7px;border-radius:50%}
+.rows button:hover,.modal .close:hover,.modal footer button:hover {background:#ffffff17}
+.rows button[aria-pressed=true] {background:#2c4044}
+.rows svg {min-width:32px;width:auto;flex:1;height:17px;margin:0 8px}
+.rows span {color:#fff;width:4ch}
+.rows b {text-align:right;width:8ch}
+.modal footer {justify-content:flex-start;flex-wrap:wrap}
+.modal footer button {padding:9px 15px;border-radius:10px;border:1px solid #446063;font-weight:500}
+.modal footer .primary {background:#c1f2dc;border-color:#c1f2dc;color:#132825;order:-1}
+.modal footer .primary:hover {background:#dff9ed}
+@media(max-width:480px){
+ .rows,.map div {font-size:10px}
+ .rows button {gap:6px;padding:0 4px}
+ .rows svg {margin:0 2px}
+ .modal footer button {padding:9px 11px;font-size:13px}
+ .map {padding:10px}
+}

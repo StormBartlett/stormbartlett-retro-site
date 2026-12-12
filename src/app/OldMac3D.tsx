@@ -1,5 +1,8 @@
 "use client";
 
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { workbenchFinish } from "./workbench";
+import { DeskControls } from "./DeskControls";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -265,9 +268,9 @@ function ContactShadow({profile,deskY,reveal}:{profile:HardwareProfile;deskY:num
 
 function StudioLighting(){
   return <>
-    <hemisphereLight intensity={.8} groundColor="#aaa18a"/>
-    <directionalLight castShadow position={[4,7,5]} intensity={2.2} color="#fff2dd" shadow-mapSize={[1024,1024]} shadow-bias={-.0003} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5}/>
-    <directionalLight position={[-4,3,-2]} intensity={1.2} color="#d9e5ff"/>
+    <hemisphereLight intensity={.47} color="#d2e3ff" groundColor="#9b684d"/>
+    <directionalLight castShadow position={[-3,6,4]} intensity={2.25} color="#ffeccf" shadow-mapSize={[2048,2048]} shadow-normalBias={.003} shadow-bias={-.0003} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5}/>
+    <directionalLight position={[4,2,-4]} intensity={2.1} color="#a1deff"/>
     <StudioEnvironment/>
   </>;
 }
@@ -295,17 +298,56 @@ function ContextRecovery({onRestore,onRecover,active}:{onRestore:()=>void;onReco
 }
 
 /** Frames the desk from the front: on load, on an aspect change, and again whenever the visitor leaves for the desktop. */
-function SceneFraming({controlsRef,active}: {controlsRef:ControlsRef;active:boolean}) {
+function SceneFraming({controlsRef,active,inspecting,home,reduced}: {
+  controlsRef:ControlsRef;active:boolean;inspecting:boolean;home:number;reduced:boolean
+}) {
   const {camera,size,invalidate}=useThree();
   const aspect=Math.round(size.width/Math.max(1,size.height)*10)/10;
+  const flight=React.useRef<{from: THREE.Vector3; to: THREE.Vector3; target: THREE.Vector3; look: THREE.Vector3; start: number} | null>(null);
+  const mounted=React.useRef(false);
   React.useEffect(()=>{
-    // Portrait phones fit the pedestal-to-mouse span rather than the whole desk.
-    const {position,target:[x,y,z]}=frontCamera(aspect),controls=controlsRef.current;
-    camera.position.set(...position);
-    // Zoom out to at least half as far again as the front view; narrow phones frame from far back.
-    if(controls){controls.maxDistance=Math.max(24,camera.position.distanceTo(new THREE.Vector3(x,y,z))*1.5);controls.target.set(x,y,z);controls.update();}
-    camera.lookAt(x,y,z);invalidate();
-  },[camera,aspect,controlsRef,invalidate,active]);
+    const controls=controlsRef.current;
+    if(!controls || !active)return;
+    const view=frontCamera(aspect);
+    const look=new THREE.Vector3(...view.target), to=new THREE.Vector3(...view.position);
+    controls.maxDistance=Math.max(24,to.distanceTo(look)*1.5);
+    if(inspecting){
+      // Look through the glass normal, with room for the entire cooler on portrait displays.
+      const {offset,scale}=rigAlignment(hardwareProfile("rgb"));
+      look.set(2.2,-.25,-.05).multiplyScalar(scale).add(offset);
+      to.set(.67,.09,.8).normalize().multiplyScalar(Math.max(5.4,3.8/aspect)).add(look);
+    }
+    if(!mounted.current || reduced){
+      controls.target.copy(look);
+      camera.position.copy(to);
+      controls.update();
+      flight.current=null;
+    } else {
+      flight.current={from:camera.position.clone(),target:controls.target.clone(),to,look,start:performance.now()};
+    }
+    mounted.current=true;
+    invalidate();
+    const cancel=()=>{flight.current=null;};
+    controls.addEventListener("start",cancel);
+    window.addEventListener("wheel",cancel,true);
+    window.addEventListener("pointerdown",cancel,true);
+    return ()=>{
+      controls.removeEventListener("start",cancel);
+      window.removeEventListener("wheel",cancel,true);
+      window.removeEventListener("pointerdown",cancel,true);
+      flight.current=null;
+    };
+  },[camera,aspect,controlsRef,invalidate,active,inspecting,home,reduced]);
+  useFrame(()=>{
+    const frame=flight.current, controls=controlsRef.current;
+    if(!frame||!controls)return;
+    const t=THREE.MathUtils.smoothstep(performance.now()-frame.start,0,650);
+    controls.target.lerpVectors(frame.target,frame.look,t);
+    camera.position.lerpVectors(frame.from,frame.to,t);
+    camera.lookAt(controls.target);
+    if(t===1)flight.current=null;
+    invalidate();
+  },-.5);
   return null;
 }
 
@@ -525,6 +567,15 @@ function ScreenAlignmentGuard({overlayRef,screen,transition}:{overlayRef:React.R
 /** One level desk for every computer; only its finish blends during a switch. */
 function SharedDesk({current,previous,transition,reduced,reveal}:{current:HardwareProfile;previous:HardwareProfile|null;transition:React.RefObject<Transition|null>;reduced:boolean;reveal:{value:number;outgoing:{value:number}}}) {
   const material=React.useRef<THREE.MeshStandardMaterial>(null!);
+  const surface=React.useMemo(()=>workbenchFinish(),[]);
+  const slab=React.useMemo(()=>{
+    const geometry=new RoundedBoxGeometry(...DESK_SLAB.size,3,.032);
+    // Project from above so the veneer continues around the bevel without wrapping a second mat onto the edge.
+    const {position,uv}=geometry.attributes;
+    for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/DESK_SLAB.size[0]+.5,.5-position.getZ(i)/DESK_SLAB.size[2]);
+    return geometry;
+  },[]);
+  React.useEffect(()=>()=>{surface.dispose();slab.dispose();},[surface,slab]);
   // The desk materialises with the first computer, then stays.
   React.useLayoutEffect(()=>{addPixelDissolve(material.current,reveal);material.current.needsUpdate=true;},[reveal]);
   const colors=React.useMemo(()=>({from:new THREE.Color(DESK_COLORS[(previous??current).id]),to:new THREE.Color(DESK_COLORS[current.id])}),[current,previous]);
@@ -532,11 +583,11 @@ function SharedDesk({current,previous,transition,reduced,reveal}:{current:Hardwa
     const change=transition.current,t=change?transitionAmount(performance.now(),change.start,reduced,change.duration):1;
     material.current.color.copy(colors.from).lerp(colors.to,t);
   });
-  return <mesh receiveShadow position={DESK_SLAB.center}><boxGeometry args={DESK_SLAB.size}/><meshStandardMaterial ref={material} color={DESK_COLORS[current.id]} roughness={.7}/></mesh>;
+  return <mesh receiveShadow position={DESK_SLAB.center} geometry={slab}><meshStandardMaterial map={surface} ref={material} color={DESK_COLORS[current.id]} roughness={.7}/></mesh>;
 }
 
 /** Retains loaded cases, but only active/transition peripherals need scene resources. */
-function ComputerRig({profile,current,previous,transition,onReady,interaction,moving,reduced}: {profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
+function ComputerRig({profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
   const root=React.useRef<THREE.Group>(null!);
   const {gl,camera,scene:world,invalidate}=useThree();
   const reveal=React.useMemo(()=>({value:0,outgoing:{value:0}}),[]);
@@ -579,7 +630,7 @@ function ComputerRig({profile,current,previous,transition,onReady,interaction,mo
       }
     }});
     gl.shadowMap.needsUpdate=true;
-  },[shown,gl,reveal]);
+  },[shown,gl,reveal,home]);
   useFrame(()=>{
     if(warmPhase.current!=="ready"){
       root.current.visible=warmPhase.current==="upload";
@@ -612,10 +663,10 @@ function ComputerRig({profile,current,previous,transition,onReady,interaction,mo
         <HardwareModel profile={profile} onInteractionChange={interaction} reveal={reveal} enabled={warmPhase.current==="ready"&&profile.asset===current&&!transition.current} spin={moving&&profile.id==="rgb"&&shown}/>
       </group>
     </group>
-    {shown&&<>
+    {shown&&<React.Fragment key={home}>
       {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} bounds={desk} physics={physics} onInteractionChange={interaction}/>}
       <RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":profile.id==="laptop"?"pebble":"box"} physics={physics} onInteractionChange={interaction}/>
-    </>}
+    </React.Fragment>}
   </group>;
 }
 
@@ -677,6 +728,13 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const pendingMode=React.useRef<TransitionMode>("scan");
   const [screenFx,setScreenFx]=React.useState<ScreenFx>(null);
   const [notice,setNotice]=React.useState("");
+  const [home,setHome]=React.useState(0);
+  const [inspecting,setInspecting]=React.useState(false);
+  const reset=()=>{
+    window.dispatchEvent(new Event("storm-hardware-cancel"));
+    setInspecting(false);
+    setHome(value=>value+1);
+  };
   const [pulling,setPulling]=React.useState(false);
   /** First load: the desk shimmers half-formed over the rain, then the computer warps in once it is fully ready. */
   const [intro,setIntro]=React.useState<"loading"|"revealing"|"done">("loading");
@@ -689,6 +747,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const activeRef=React.useRef(active);React.useLayoutEffect(()=>{activeRef.current=active;},[active]);
   const interaction=React.useCallback((busy:boolean)=>{if(controlsRef.current)controlsRef.current.enabled=activeRef.current&&!busy;},[]);
   const select=React.useCallback((id:typeof selected)=>{
+    setInspecting(false);
     setLibrary(value=>value.includes(id)?value:[...value,id]);
     setSelected(id);writeStoredSetting(HARDWARE_STORAGE_KEY,id);
   },[]);
@@ -760,7 +819,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <StudioLighting key={lightingVersion}/>
         <ContextRecovery onRestore={restoreLighting} onRecover={recoverContext} active={active}/>
         {profiles.filter(profile=>library.includes(profile.id)).map(profile=><RigBoundary key={profile.asset} asset={profile.asset} onFailure={rigFailure}><React.Suspense fallback={null}>
-          <ComputerRig profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
+          <ComputerRig home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
         </React.Suspense></RigBoundary>)}
         <FirstFrameGate onWarm={warmed}/>
         <SceneCompileGate ready={prepared.includes(current.asset)} onCompiled={()=>setSceneCompiled(true)}/>
@@ -773,7 +832,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <ScreenPin screen={screen} from={fromScreen} transition={transition} pinRef={screenPinRef} hitRef={eventSourceRef} reduced={reduced} introDone={intro==="done"} invalidateRef={invalidateRef} onSettled={screenResized}/>
         <OrbitControls makeDefault ref={controlsRef} enabled={active} enableDamping dampingFactor={.09} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
         <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active}/>
-        <SceneFraming controlsRef={controlsRef} active={active}/>
+        <SceneFraming controlsRef={controlsRef} active={active} inspecting={inspecting} home={home} reduced={reduced}/>
         <ScreenAlignmentGuard overlayRef={screenLayerRef} screen={screen} transition={transition}/>
         <ShadowRefresh settled={`${current.asset}|${previous?.asset??""}|${intro}`}/>
         <SceneTicker version={current.asset+intro} moving={moving} spinning={current.id==="rgb"||previous?.id==="rgb"} transition={transition} reduced={reduced} onComplete={complete}/>
@@ -782,6 +841,8 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     {/* Pointer layer for the 3D scene; ScreenPin cuts the live screen's quad out of it. */}
     <div ref={eventSourceRef} className={styles.hitLayer}/>
     <div ref={screenOverlayRef} className={styles.screenOverlay}/>
+    <DeskControls current={current.id} busy={busy} unavailable={profiles.filter(p=>failed.includes(p.asset)).map(p=>p.id)}
+      select={select} inspecting={inspecting} inspect={()=>setInspecting(value=>!value)} reset={reset}/>
     <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}. Press the button on the sword's stone to switch computer.`}</span>
   </div>;
 }

@@ -86,7 +86,7 @@ Checked as part of [[frontend-ui]] and covered by [[testing]].`,
 
 ## Steps
 1. Find the right context with [[search]].
-2. Prove it works with [[evals]] before users do.
+2. Check answers against known examples with [[answer-checks]].
 3. Make uncertainty visible in the [[frontend-ui]].`,
   },
   {
@@ -100,15 +100,20 @@ Checked as part of [[frontend-ui]] and covered by [[testing]].`,
 - Store and serve it with [[databases]].`,
   },
   {
-    path: "ai-product/evals/SKILL.md",
-    name: "evals",
-    description: "Use when \"it seemed fine\" is not good enough. Evaluation harnesses and regression suites for AI behaviour.",
+    path: "ai-product/answer-checks/SKILL.md",
+    name: "answer-checks",
+    description: "Test whether an AI answer matches the original source, even after a model or prompt changes.",
     allowedTools: "Python, Node.js",
-    body: `# Evals
+    body: `# Checking AI answers
 
-- Write the test cases before changing the prompt.
-- Keep failures as regression cases.
-- Run them in CI alongside [[testing]].`,
+Imagine a meeting transcript says “I’ll send the draft on Friday.” A useful summary keeps Friday. If no one named the author, it leaves that detail open.
+
+## How I check
+1. Give the model a short transcript and a question.
+2. Compare its answer with the facts in the transcript.
+3. Save any mistakes as examples and run them again after each change.
+
+See also [[testing]] and [[ai-product]].`,
   },
   {
     path: "backend-data/SKILL.md",
@@ -152,7 +157,7 @@ Front-end work stays in [[frontend-ui]].`,
     allowedTools: "Java, Rust, WGPU, Three.js, Matplotlib, scikit-learn",
     body: `# Simulation and research
 
-- Parallel genetic algorithms and clustering optimisation in Java.
+- Genetic algorithms in Java. Several threads try different solutions, then combine the best parts of each. Try Gene Lab from the dock.
 - Physics simulation in Rust with WGPU.
 - Visualise model output with Three.js and Matplotlib, then hand the UI to [[frontend-ui]].
 
@@ -178,7 +183,7 @@ Results are only as good as the [[testing]] behind them.`,
 
 - Test behaviour, not implementation.
 - Every fixed bug gets a regression test.
-- AI behaviour gets [[evals]] as well.`,
+- Use [[answer-checks]] for AI features.`,
   },
   {
     path: "writing-skills/SKILL.md",

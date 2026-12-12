@@ -35,13 +35,14 @@ export default function SkillsApp() {
     setPeek({ skill, x: Math.min(Math.max(8, x - 20), root.current!.offsetWidth - 268), y: below ? bottom + 6 : top - 6, below });
   };
 
+  const label = (id: string) => id === "answer-checks" ? "Answer checks" : id;
   const link = (name: string, key: string): ReactNode => {
     const skill = SKILLS_BY_NAME.get(name);
     if (!skill) return <code key={key}>[[{name}]]</code>;
     return <button key={key} type="button" className={styles.link} aria-label={`Open the ${name} skill`}
       onPointerEnter={event => { if (event.pointerType === "mouse") show(skill, event.currentTarget); }}
       onPointerLeave={() => setPeek(null)} onFocus={event => show(skill, event.currentTarget)} onBlur={() => setPeek(null)}
-      onClick={() => open(skill)}>{name}</button>;
+      onClick={() => open(skill)}>{label(name)}</button>;
   };
   const inline = (text: string, key: string) => text.split(/(\[\[[a-z0-9-]+\]\]|`[^`]+`)/g).map((part, i) => {
     if (part.startsWith("[[")) return link(part.slice(2, -2), `${key}-${i}`);
@@ -77,11 +78,15 @@ export default function SkillsApp() {
         className={`${depth ? styles.child : styles.parent} ${skill === current ? styles.active : ""}`} aria-current={skill === current ? "page" : undefined}
         title={`${skill.path}`} onClick={() => open(skill)}>
         {depth ? <span className={styles.branch} aria-hidden="true">{last ? "└─" : "├─"}</span> : <span className={styles.icon} aria-hidden="true" />}
-        <span className={styles.folder}>{folder}</span>
+        <span className={styles.folder}>{label(folder)}</span>
       </button>)}
     </nav>
     <article ref={page} className={styles.page} onScroll={() => setPeek(null)}>
       <div className={styles.path}>~/.storm/skills/{current.path}</div>
+      <p className={styles.summary}>{inline(current.description, "intro")}</p>
+      {current.name==="simulation" && <button className={styles.link} type="button" onClick={()=>window.dispatchEvent(new Event("storm-gene-lab"))}>Open Gene Lab</button>}
+      <details key={current.name} className={styles.metadata}>
+      <summary>View skill metadata</summary>
       <pre className={styles.frontmatter} aria-label="Frontmatter">
         <span className={styles.rule}>---</span>{"\n"}
         <span className={styles.key}>name:</span> {current.name}{"\n"}
@@ -89,6 +94,7 @@ export default function SkillsApp() {
         {current.allowedTools && <><span className={styles.key}>allowed-tools:</span> {current.allowedTools}{"\n"}</>}
         <span className={styles.rule}>---</span>
       </pre>
+      </details>
       <div className={styles.body}>{body(current.body)}</div>
     </article>
     {peek && <aside className={`${styles.peek} ${peek.below ? "" : styles.above}`} style={{ left: peek.x, top: peek.y }} role="tooltip">

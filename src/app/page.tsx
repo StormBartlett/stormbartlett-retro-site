@@ -1,6 +1,8 @@
 "use client";
 
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import styles from "./Studio.module.css";
+import dynamic from "next/dynamic";
 import DesktopOS from "./DesktopOS";
 import FormingDesk from "./FormingDesk";
 import { opensInModel } from "./bootView";
@@ -14,21 +16,11 @@ import {
   writeStoredSetting,
 } from "./FullscreenContext";
 
+const GeneLab = dynamic(() => import("./lab/GeneLab"), { ssr: false });
+
 type ViewMode = "model" | "desktop";
 
 const MOBILE_VIEW_MODE_KEY = "nx-mobile-view-mode";
-
-const CHROME_STYLE: CSSProperties = {
-  position: "fixed",
-  zIndex: 10001,
-  minHeight: 44,
-  padding: "0 14px",
-  background: "#fff",
-  color: "#101010",
-  border: "2px solid #101010",
-  boxShadow: "3px 3px 0 rgba(0,0,0,.45)",
-  font: "inherit",
-};
 
 /** Screen-reader status only: what visitors see while the 3D code arrives is FormingDesk over the rain. */
 function ModelLoading() {
@@ -63,6 +55,12 @@ class ModelErrorBoundary extends Component<{ onError: () => void; children: Reac
 
 function HomeContent() {
   const isMobile = useIsMobileViewport();
+  const [labOpen,setLabOpen]=useState(false);
+  useEffect(()=>{
+    const showLab=()=>setLabOpen(true);
+    window.addEventListener("storm-gene-lab",showLab);
+    return ()=>window.removeEventListener("storm-gene-lab",showLab);
+  },[]);
   const isPortrait = useMediaQuery("(orientation: portrait)");
   const { isFullscreen, setFullscreen } = useFullscreen();
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -171,6 +169,7 @@ function HomeContent() {
 
   return (
     <>
+      {labOpen && <GeneLab close={()=>setLabOpen(false)}/>}
       {/* Hidden while the 3D screen loads; the host is moved out of here once its slot exists. */}
       <div ref={homeRef} data-flat-home style={{ width: "100%", height: "100%", display: viewMode === "model" ? "none" : "block" }}>
         <div ref={hostRef} style={{ width: "100%", height: "100%" }}>
@@ -186,7 +185,7 @@ function HomeContent() {
 
       {!modelFailed && (viewMode === "model" || modelVisited) && (
         <>
-          {viewMode === "model" && <MatrixBackground />}
+          {viewMode === "model" && <MatrixBackground colorMode="custom" hue={166} opacity={.26} density={.64} speed={.07} fontSize={13} saturation={54} background="#0a1a21" glowAmount={4} />}
           {viewMode === "model" && !sceneLive && <FormingDesk />}
           <ModelErrorBoundary onError={modelUnavailable}>
             <div aria-hidden={viewMode !== "model"} inert={viewMode !== "model"} style={{ position: "fixed", inset: 0, visibility: viewMode === "model" ? "visible" : "hidden", pointerEvents: viewMode === "model" ? "auto" : "none" }}>
@@ -196,18 +195,28 @@ function HomeContent() {
             </div>
           </ModelErrorBoundary>
           {/* Plain DOM so it works while the model loads, and if WebGL never starts. */}
-          {viewMode === "model" && <button
-            type="button"
-            onClick={enterDesktop}
-            style={{
-              ...CHROME_STYLE,
-              top: "calc(env(safe-area-inset-top, 0px) + 12px)",
-              right: "calc(env(safe-area-inset-right, 0px) + 12px)",
-              cursor: "pointer",
-            }}
-          >
-            Enter Desktop
-          </button>}
+          {viewMode === "model" && <>
+            <header className={styles.header}>
+              <div className={styles.brand}>
+                <svg className={styles.mark} viewBox="0 0 32 36" fill="currentColor" aria-hidden>
+                  <path d="M14 1h15L16 15h12L5 36l8-16H2z"/>
+                </svg>
+                <div><strong>Storm Bartlett</strong><small>Software engineer</small></div>
+              </div>
+              <button type="button" onClick={()=>setLabOpen(true)}>
+                <svg viewBox="0 0 32 18" aria-hidden className={styles.helix} stroke="currentColor" strokeWidth="1.6" fill="none">
+                  <path d="M1 3c10 0 10 12 20 12 5 0 8-4 10-7M1 15C11 15 11 3 21 3c5 0 8 4 10 7"/>
+                  <path d="M4 5v8m4-6v4m7-4v4m4-7v10m4-10v10m4-8v6" opacity=".65"/>
+                </svg>
+                Gene Lab
+              </button>
+              <button type="button" className={styles.enter} onClick={enterDesktop}>Enter Desktop</button>
+            </header>
+            <div className={styles.hints} aria-hidden>
+              <span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="2"/></svg>Drag to orbit</span>
+              <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Scroll to zoom</span>
+            </div>
+          </>}
         </>
       )}
     </>

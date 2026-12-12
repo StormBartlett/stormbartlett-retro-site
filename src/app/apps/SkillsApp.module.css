@@ -169,3 +169,8 @@
   .tree .branch { display: none; }
   .peek { width: min(240px, calc(100% - 16px)); }
 }
+
+.summary {font-size:14px;line-height:1.5;margin:12px 0}
+.metadata {margin:12px 0 18px}
+.metadata summary {cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.metadata pre {margin-top:8px}

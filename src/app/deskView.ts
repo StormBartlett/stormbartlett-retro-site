@@ -11,17 +11,17 @@ export const DESK_Y = -1.54;
 /** The slab itself: its top face is at DESK_Y. */
 export const DESK_SLAB = { center: [.45, DESK_Y - .05, .35] as [number, number, number], size: [9.6, .1, 5.6] as [number, number, number] };
 /** Desk finish per computer; the shared desk blends between them. */
-export const DESK_COLORS: Record<HardwareId, string> = { classic: "#aaa18d", laptop: "#aaa18d", rgb: "#292f38" };
+export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", laptop: "#e7edfb", rgb: "#9eaabb" };
 
 export const CAMERA_FOV = 28;
-export const FIXED_FRAMING = { target: [.45, -.15, .35] as [number, number, number], width: 6.2, height: 4.1, distance: 9.5 };
+export const FIXED_FRAMING = { target: [.28, -.28, .35] as [number, number, number], width: 6.2, height: 4.1, distance: 10.25 };
 /**
  * Portrait phones: centred on the computer's screen (every rig's screen sits at x 0), wide
  * enough for the sword's stone on the left. Pinch zoom brings anything else in.
  */
 export const PORTRAIT_FRAMING = { ...FIXED_FRAMING, target: [0, -.15, .35] as [number, number, number], width: 6 };
 /** The front view sits slightly to the right of straight-on and above the target. */
-const CAMERA_YAW = .16, CAMERA_RISE = .22;
+const CAMERA_YAW = .285, CAMERA_RISE = .267;
 
 /** Where the camera stands for the front view at a given viewport aspect. */
 export function frontCamera(aspect: number) {

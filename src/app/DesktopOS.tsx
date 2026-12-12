@@ -158,7 +158,7 @@ React, Next.js, TypeScript, JavaScript, HTML, CSS/Sass, Tailwind
 Component architecture, responsive and accessible UI, performance profiling, dashboards, search-backed UI, Chrome extensions
 
 AI & Product Systems:
-AI service integration, transcript and note workflows, indexed search, evaluation harnesses, regression suites, user-facing AI UX
+AI service integration, transcript and note workflows, indexed search, automated checks for AI answers and clear links back to sources
 
 Back-End & Data:
 Node.js/Express, Python/Flask/Django, REST APIs, WebSockets, JWT/OAuth
@@ -351,9 +351,13 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     const onHardwareClick = () => {
       const cursor=hardwareCursorRef.current;
       if(cursor && cursor.style.display === "block") {
-        const rect=cursor.getBoundingClientRect(), x=rect.left+1, y=rect.top+1;
+        // The bounding box of a rotated cursor starts outside the arrow.
+        const point=cursor.firstElementChild?.getBoundingClientRect();
+        if(!point)return;
+        const x=point.left, y=point.top;
         const hit=document.elementFromPoint(x,y);
-        const control=hit?.closest<HTMLElement>("button,a,input,textarea,select");
+        if(!hit || !desktopRef.current?.contains(hit))return;
+        const control=hit.closest<HTMLElement>("button,a,input,textarea,select");
         if(control) {control.focus();control.click();return;}
         if(hit && hit.closest(".desktop")) {
           hit.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId:999,pointerType:"mouse",button:0,clientX:x,clientY:y}));
@@ -1438,7 +1442,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
       </header>
 
       <main id="desktop" className="desktop" ref={desktopRef} data-dropzone="desktop" onContextMenu={onContextMenu} onMouseDown={onDesktopMouseDown}>
-        <div ref={hardwareCursorRef} className="hardware-screen-cursor" aria-hidden="true"/>
+        <div ref={hardwareCursorRef} className="hardware-screen-cursor" aria-hidden="true"><i style={{position:"absolute",top:1,left:1,width:0,height:0}}/></div>
         {icons.filter(icon => !isMobile || shownOnMobile(icon)).map((icon) => (
           <DesktopIcon
             key={icon.id}
@@ -1576,6 +1580,11 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
         <div className="dock-hotzone" aria-hidden="true" />
         <button type="button" className={`dock-handle${dockShown ? " is-hidden" : ""}`} aria-label="Show dock" aria-expanded={dockShown} onClick={() => setDockShown(shown => !shown)}><span aria-hidden="true" /></button>
         <nav className={`desktop-dock${dockShown ? " dock-shown" : ""}`} aria-label="Dock">
+          <DockButton label="Gene Lab" running={false} onClick={() => { setDockShown(false); window.dispatchEvent(new Event("storm-gene-lab")); }}>
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M7 2c0 12 14 12 14 24M21 2C21 14 7 14 7 26M7 5h14M10 9h8M10 19h8M7 23h14"/>
+            </svg>
+          </DockButton>
           {DOCK_PINNED.map(app => <DockButton key={app.id} label={app.label} running={!!windows[app.id]?.open} onClick={() => { openWin(app.id); setDockShown(false); }}><IconArtwork item={{ id: app.id, label: app.label, app: app.id }} size={28}/></DockButton>)}
           {/* Anything else that is open joins the dock while it runs, like macOS. */}
           {runningDockIds.length > 0 && <span className="dock-divider" aria-hidden="true" />}
