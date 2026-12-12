@@ -11,6 +11,25 @@ npm run dev
 
 Open the URL printed by Next.js. `npm run build` produces the production build; `npm start` serves it. `npm test` runs the Vim editor, filesystem integrity, and app-launch integration tests. `npm run lint` checks source.
 
+## Compare the desk renderers
+
+Use a production build for timings. Run `npm run build && npm start` and open [Rust with WebGPU](http://localhost:3000/?renderer=webgpu&rig=rgb) or [Three.js with WebGL](http://localhost:3000/?renderer=webgl&rig=rgb). Both links open the same workstation. The regular home page uses WebGL for 3D. WebGPU needs localhost or HTTPS and a compatible browser and adapter. If startup fails, the panel explains the switch back to WebGL.
+
+1. Choose **Run test** once the models finish loading. Keep the tab in front. You get half a second of warmup and four seconds of camera motion.
+2. Switch renderers in the panel and run again. The panel keeps each computer’s last two results for this visit, one per renderer. Match the pixel dimensions before comparing. Higher fps and lower p95 frame times are better. The browser can cap both at the display refresh rate.
+3. Select **GPU** for a close look at the fans. Drag the physical mouse to move the on-screen pointer. Hold Shift for fine control. Open **Gene Lab** to watch three web workers evolve routes through the same points.
+
+The Rust build owns the canvas through `wgpu`. The desktop, scene graph, camera and pointer handling stay shared in React and Three.js. The bridge caches geometry and submits transforms and materials to WebAssembly. The custom WGSL lighting differs from WebGL, so compare the appearance too. Frame timings include browser scheduling and JavaScript work.
+
+The generated files in `public/rust-gpu` are checked in. After changing Rust or shaders, install wasm-pack, add the `wasm32-unknown-unknown` target and run
+
+```sh
+cargo test --locked --manifest-path rust-gpu/Cargo.toml
+./rust-gpu/build.sh
+npm test
+npm run build
+```
+
 ## Explore
 
 - **About Storm / Project Manager:** portfolio and current Noteception / UNSW work, with a separate visitor task list.
@@ -52,7 +71,7 @@ Regenerate geometry and the manifest with Blender 4.1 or later:
 /Applications/Blender.app/Contents/MacOS/Blender --background --python assets/blender/build_hardware.py -- --output public/models
 ```
 
-Optional `--sources <directory>` saves editable `.blend` files. Models use local geometry/materials and no remote textures. Only the selected hardware is loaded; the scene still renders on demand. The three rigs use the same OS with responsive screen sizes rather than separate app implementations.
+Optional `--sources <directory>` saves editable `.blend` files. Models use local geometry/materials and no remote textures. The selected hardware loads first. Other models warm up in the background. The three rigs use the same OS with responsive screen sizes rather than separate app implementations.
 
 
 ## Retro interactions
