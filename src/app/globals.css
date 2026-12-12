@@ -542,7 +542,14 @@ html,body,#__next{height:100%}
 /* Native touch scrolling belongs to each app; only direct manipulation surfaces
    capture gestures. An ancestor touch-action:none blocks every child scroller. */
 body{touch-action:auto}.storm-desktop .desktop{touch-action:pan-x pan-y pinch-zoom}.storm-desktop .desktop-icon,.storm-desktop .titlebar,.storm-desktop .window-resize-handle{touch-action:none}.storm-desktop .window-body{overscroll-behavior:contain}
-.storm-desktop.mobile .menubar{height:calc(36px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}.storm-desktop.mobile .desktop{top:calc(36px + env(safe-area-inset-top))}
+/* Keep the notch outside the painted menu, only on the full phone desktop. */
+[data-flat-home] .storm-desktop.mobile { --phone-menu-height: 30px; }
+[data-flat-home] .storm-desktop.mobile .menubar {
+  top: env(safe-area-inset-top, 0px);
+  height: var(--phone-menu-height);
+}
+[data-flat-home] .storm-desktop.mobile .menu-trigger { padding-block: 4px; }
+[data-flat-home] .storm-desktop.mobile .desktop { top: calc(var(--phone-menu-height) + env(safe-area-inset-top, 0px)); }
 .app-star-patrol .window-body{background:#e8ebdf}.app-balloon-bastion .window-body{background:#eef0e0}.app-mossblade .window-body{background:#e8edde}
 .hardware-screen-cursor{display:none;position:absolute;left:0;top:0;will-change:transform;width:20px;height:24px;background:url('/cursor-light.svg') 0 0/20px 24px no-repeat;filter:drop-shadow(1px 1px 0 #fff);pointer-events:none;z-index:50000}
 .portfolio-app-window.app-star-patrol,.portfolio-app-window.app-balloon-bastion,.portfolio-app-window.app-mossblade{height:680px}
@@ -614,18 +621,18 @@ html[data-boot=model] [data-flat-home]{visibility:hidden}
 /* Phones: the pinned set plus running apps can outgrow the screen, so the dock scrolls sideways. */
 .storm-desktop.mobile .desktop-dock{overflow-x:auto;scrollbar-width:none}
 
-/* The WebGPU monitor has its own coordinate system, independent of phone safe areas. */
-[data-renderer="webgpu"] .model-screen { --monitor-menu-height: 22px; }
-[data-renderer="webgpu"] .model-screen .storm-desktop .menubar {
+/* The simulated monitor has its own coordinate system, independent of phone safe areas. */
+.r3f-wrap .model-screen { --monitor-menu-height: 22px; }
+.r3f-wrap .model-screen .storm-desktop .menubar {
   box-sizing: border-box;
   height: var(--monitor-menu-height);
   padding-block: 0;
   border-bottom-width: 1px;
   box-shadow: none;
 }
-[data-renderer="webgpu"] .model-screen .desktop { top: var(--monitor-menu-height) !important; }
-[data-renderer="webgpu"] .model-screen .storm-desktop .menu-trigger {
+.r3f-wrap .model-screen .desktop { top: var(--monitor-menu-height) !important; }
+.r3f-wrap .model-screen .storm-desktop .menu-trigger {
   padding-block: 0;
   line-height: 20px;
 }
-[data-renderer="webgpu"] .model-screen .launcher-trigger { font-size: 19px; }
+.r3f-wrap .model-screen .launcher-trigger { font-size: 19px; }
