@@ -5,7 +5,7 @@
 import * as React from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { fits, moveOnDesk, rotatedFootprint, transferMomentum, type DeskBody, type DeskWorld } from "./deskPhysics";
+import { fits, moveCursor, moveOnDesk, releaseDrag, rotatedFootprint, sampleDrag, transferMomentum, type DeskBody, type DeskWorld } from "./deskPhysics";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { applyPlasticFinish, boxProjectUVs } from "./hardwareScene";
 import { shellBand, shellGeometry, shellPoint, shellStrip, type ShellSpec } from "./peripheralGeometry";
@@ -21,7 +21,7 @@ export type RetroHardwareProps = {
   rotationY?: number;
   /** The device's whole footprint stays inside this area: the desk top, in parent coordinates. */
   bounds?: DeskBounds;
-  /** Mouse only: the stretch of desk that maps onto the screen, edge to edge, for its cursor. */
+  /** Mouse only: how much desk travel moves the cursor across one screen. */
   pad?: DeskBounds;
   onInteractionChange?: (active: boolean) => void;
 };
@@ -50,13 +50,17 @@ export function reportInteraction(callback: InteractionCallback | undefined, act
   } else interactionCounts.set(callback, count - 1);
 }
 
-type GestureActions = { onTap?: () => void; onEnd?: () => void; onDragStart?: () => void };
+type GestureActions = {
+  onTap?: () => void;
+  onEnd?: () => void;
+  onDragStart?: () => void;
+  onTravel?: (dx: number, dz: number, precise: boolean) => void;
+};
 type PointerCaptureTarget = {
   setPointerCapture: (pointerId: number) => void;
   releasePointerCapture: (pointerId: number) => void;
 };
 
-/** Pointer capture plus window fallbacks also covers a release outside the canvas. */
 /**
  * Off the desk, a device that can fall drops, tumbling, into the dark, then lands back at its
  * starting spot from above. `floor` is where it stops falling; `landing` is the drop back in.
@@ -86,7 +90,10 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
   }, [physics, bodyId, footprint.width, footprint.depth, footprint.angle]);
   const support = React.useRef(bounds);
   React.useLayoutEffect(() => { support.current = bounds; if (!canFall) body.current.bounds = bounds; }, [bounds, canFall]);
-  const { camera, gl, invalidate } = useThree();
+  const { camera, gl, invalidate, events } = useThree();
+  // The CSS3D screen has a cut-out in the event layer above the canvas.
+  // Pointer capture, cancellation and cursor styles belong to that layer.
+  const input = events.connected instanceof HTMLElement ? events.connected : gl.domElement;
   const latest = React.useRef({ onInteractionChange });
   React.useLayoutEffect(() => { latest.current = { onInteractionChange }; }, [onInteractionChange]);
   const state = React.useRef({
@@ -95,8 +102,9 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     downY: 0,
     offsetX: 0,
     offsetZ: 0,
-    lastX: 0,
-    lastZ: 0,
+    clientX: 0,
+    clientY: 0,
+    travel: 0,
     lastTime: 0,
     moved: false,
     capture: null as PointerCaptureTarget | null,
@@ -104,7 +112,6 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     interactionCallback: undefined as InteractionCallback | undefined,
     plane: new THREE.Plane(new THREE.Vector3(0, 1, 0)),
     hit: new THREE.Vector3(),
-    world: new THREE.Vector3(),
     ndc: new THREE.Vector2(),
     raycaster: new THREE.Raycaster(),
   });
@@ -119,7 +126,7 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     return moveOnDesk(self, x, z, physics.values());
   }, [physics]);
 
-  const finish = React.useCallback((cancelled: boolean) => {
+  const finish = React.useCallback((cancelled: boolean, time = performance.now()) => {
     const s = state.current;
     if (s.pointer === -1) return;
     const pointer = s.pointer;
@@ -127,49 +134,65 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     const wasTap = !s.moved && !cancelled;
     s.pointer = -1;
     s.actions = null;
-    if (cancelled || performance.now() - s.lastTime > 90) body.current.vx = body.current.vz = 0;
+    body.current.movable = true;
+    releaseDrag(body.current, cancelled ? 0 : s.travel, time - s.lastTime);
     try { s.capture?.releasePointerCapture(pointer); } catch { /* Capture can already be lost. */ }
     s.capture = null;
-    gl.domElement.style.cursor = "grab";
+    input.style.cursor = cancelled ? "" : "grab";
     reportInteraction(s.interactionCallback, false);
     s.interactionCallback = undefined;
     actions?.onEnd?.();
     if (wasTap) actions?.onTap?.();
     invalidate();
-  }, [gl, invalidate]);
+  }, [input, invalidate]);
 
   React.useEffect(() => {
     const onMove = (event: PointerEvent) => {
       const s = state.current;
       const root = group.current;
       if (event.pointerId !== s.pointer || !root) return;
-      if (event.cancelable) event.preventDefault();
+      if (event.clientX === s.clientX && event.clientY === s.clientY) return;
+      if (event.type === "pointermove" && event.cancelable) event.preventDefault();
       if (!s.moved) {
         const threshold = event.pointerType === "touch" ? 7 : 4;
         if (Math.hypot(event.clientX - s.downX, event.clientY - s.downY) < threshold) return;
         s.moved = true;
         s.actions?.onDragStart?.();
       }
-      const rect = gl.domElement.getBoundingClientRect();
+      const rect = input.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       s.ndc.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
       s.raycaster.setFromCamera(s.ndc, camera);
       if (!s.raycaster.ray.intersectPlane(s.plane, s.hit)) return;
       root.parent?.worldToLocal(s.hit);
       const self = body.current;
-      const resolved = move(s.hit.x + s.offsetX, s.hit.z + s.offsetZ);
-      const now = performance.now();
-      const dt = Math.max((now - s.lastTime) / 1000, 0.008);
-      self.vx = THREE.MathUtils.clamp((resolved.x - s.lastX) / dt * 0.65 + (self.vx ?? 0) * 0.35, -12, 12);
-      self.vz = THREE.MathUtils.clamp((resolved.z - s.lastZ) / dt * 0.65 + (self.vz ?? 0) * 0.35, -12, 12);
-      transferMomentum(self, self.vx, self.vz, resolved.pushed);
-      s.lastX = root.position.x = resolved.x;
-      s.lastZ = root.position.z = resolved.z;
-      s.lastTime = now;
+      const x = self.x, z = self.z;
+      // Near the horizon a ray can hit hundreds of units behind the desk.
+      // Leave room to drop the mouse, while keeping the grab recoverable.
+      const desk = support.current;
+      const resolved = move(
+        THREE.MathUtils.clamp(s.hit.x + s.offsetX, desk.minX - self.halfX, desk.maxX + self.halfX),
+        THREE.MathUtils.clamp(s.hit.z + s.offsetZ, desk.minZ - self.halfZ, desk.maxZ + self.halfZ),
+      );
+      const dx = resolved.x - x, dz = resolved.z - z;
+      sampleDrag(self, dx, dz, event.timeStamp - s.lastTime);
+      transferMomentum(self, self.vx ?? 0, self.vz ?? 0, resolved.pushed);
+      s.travel += Math.hypot(dx, dz);
+      s.clientX = event.clientX;
+      s.clientY = event.clientY;
+      s.lastTime = event.timeStamp;
+      root.position.x = resolved.x;
+      root.position.z = resolved.z;
+      s.actions?.onTravel?.(dx, dz, event.shiftKey);
       gl.shadowMap.needsUpdate = true;
       invalidate();
     };
-    const up = (event: PointerEvent) => { if (event.pointerId === state.current.pointer) finish(false); };
+    const up = (event: PointerEvent) => {
+      if (event.pointerId !== state.current.pointer) return;
+      // The last coalesced position may only be delivered on pointerup.
+      onMove(event);
+      finish(false, event.timeStamp);
+    };
     const cancel = (event: PointerEvent) => { if (event.pointerId === state.current.pointer) finish(true); };
     const blur = () => {body.current.vx = body.current.vz = body.current.spin = 0;finish(true);};
     window.addEventListener("pointermove", onMove, { passive: false });
@@ -177,18 +200,18 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("blur", blur);
     window.addEventListener("storm-hardware-cancel", blur);
-    gl.domElement.addEventListener("lostpointercapture", cancel);
+    input.addEventListener("lostpointercapture", cancel);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("blur", blur);
       window.removeEventListener("storm-hardware-cancel", blur);
-      gl.domElement.removeEventListener("lostpointercapture", cancel);
+      input.removeEventListener("lostpointercapture", cancel);
       finish(true);
-      gl.domElement.style.cursor = "";
+      input.style.cursor = "";
     };
-  }, [camera, finish, gl, invalidate, move]);
+  }, [camera, finish, gl, input, invalidate, move]);
 
   useFrame((_, delta) => {
     const root = group.current;
@@ -266,24 +289,25 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     const s = state.current;
     const root = group.current;
     if (!root || s.pointer !== -1 || air.current || (event.pointerType === "mouse" && event.button !== 0)) return false;
-    root.getWorldPosition(s.world);
-    s.plane.constant = -s.world.y;
-    if (!event.ray.intersectPlane(s.plane, s.hit)) return false;
+    // Keep the touched surface under the pointer, including tall keycaps
+    // and off-centre grabs seen through an oblique perspective camera.
+    s.plane.constant = -event.point.y;
+    s.hit.copy(event.point);
     root.parent?.worldToLocal(s.hit);
     s.offsetX = root.position.x - s.hit.x;
     s.offsetZ = root.position.z - s.hit.z;
-    s.downX = event.clientX;
-    s.downY = event.clientY;
-    s.lastX = root.position.x;
-    s.lastZ = root.position.z;
-    s.lastTime = performance.now();
+    s.downX = s.clientX = event.clientX;
+    s.downY = s.clientY = event.clientY;
+    s.travel = 0;
+    s.lastTime = event.nativeEvent.timeStamp;
+    body.current.movable = false;
     body.current.vx = body.current.vz = body.current.spin = 0;
     s.moved = false;
     s.actions = actions;
     s.pointer = event.pointerId;
     s.capture = event.target as unknown as PointerCaptureTarget;
     try { s.capture.setPointerCapture(event.pointerId); } catch { /* Window listeners remain a fallback. */ }
-    gl.domElement.style.cursor = "grabbing";
+    input.style.cursor = "grabbing";
     s.interactionCallback = latest.current.onInteractionChange;
     reportInteraction(s.interactionCallback, true);
     invalidate();
@@ -295,9 +319,9 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     begin,
     hover: (event: ThreeEvent<PointerEvent>) => {
       event.stopPropagation();
-      if (state.current.pointer === -1) gl.domElement.style.cursor = "grab";
+      if (state.current.pointer === -1) input.style.cursor = "grab";
     },
-    leave: () => { if (state.current.pointer === -1) gl.domElement.style.cursor = ""; },
+    leave: () => { if (state.current.pointer === -1) input.style.cursor = ""; },
   };
 }
 
@@ -641,16 +665,15 @@ export function RetroMouse({
   const { invalidate } = useThree();
   const button = React.useRef<THREE.Group>(null);
   const press = React.useRef({ held: false, until: 0 });
-  const lastPointer = React.useRef({x: NaN,z: NaN});
-  useFrame(() => {
-    const body = groupRef.current;
-    if (!body || (body.position.x === lastPointer.current.x && body.position.z === lastPointer.current.z)) return;
-    lastPointer.current.x = body.position.x; lastPointer.current.z = body.position.z;
-    window.dispatchEvent(new CustomEvent("storm-hardware-pointer", {detail:{
-      u: THREE.MathUtils.clamp((body.position.x - pad.minX)/(pad.maxX-pad.minX),0,1),
-      v: THREE.MathUtils.clamp((body.position.z - pad.minZ)/(pad.maxZ-pad.minZ),0,1),
-    }}));
-  });
+  // Track only hand motion. A collision, inertial slide or drop off the
+  // desk must not steal the cursor from a target just before a click.
+  const cursor = React.useRef({ u: .5, v: .5, dirty: false });
+  const publishCursor = () => {
+    const { u, v } = cursor.current;
+    cursor.current.dirty = false;
+    window.dispatchEvent(new CustomEvent("storm-hardware-pointer", { detail: { u, v } }));
+  };
+  useFrame(() => { if (cursor.current.dirty) publishCursor(); });
   // One-button box mouse: soft moulded corners and a button set into a shadow gap.
   const box = React.useMemo(() => shape !== "box" ? null : {
     sole: roundedSlab(0.4, 0.59, 0.027, 0.03, 0.004),
@@ -686,7 +709,14 @@ export function RetroMouse({
         ref={groupRef} position={position} rotation={[0, rotationY, 0]} onPointerOver={hover} onPointerOut={leave}
         onPointerDown={(event) => {
           const accepted = begin(event, {
-            onTap: () => window.dispatchEvent(new CustomEvent("storm-hardware-click")),
+            onTap: () => {
+              publishCursor();
+              window.dispatchEvent(new CustomEvent("storm-hardware-click"));
+            },
+            onTravel: (dx, dz, precise) => {
+              moveCursor(cursor.current, dx, dz, pad, precise);
+              cursor.current.dirty = true;
+            },
             onEnd: release,
             onDragStart: () => { press.current.until = 0; release(); },
           });

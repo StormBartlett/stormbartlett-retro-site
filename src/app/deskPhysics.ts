@@ -29,6 +29,37 @@ function within(value: number, min: number, max: number) {
   return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, value));
 }
 
+/** Velocity is measured from resolved travel, so pushing into a wall cannot wind up a throw. */
+export function sampleDrag(body: DeskBody, dx: number, dz: number, elapsedMs: number) {
+  const dt = Math.max(4, elapsedMs) / 1000;
+  // Continuous-time low-pass filter keeps a 120 Hz pen and a 60 Hz mouse comparable.
+  const retain = Math.exp(-dt / .026);
+  const vx = (body.vx ?? 0) * retain + dx / dt * (1 - retain);
+  const vz = (body.vz ?? 0) * retain + dz / dt * (1 - retain);
+  const scale = 14 / Math.max(14, Math.hypot(vx, vz));
+  body.vx = vx * scale;
+  body.vz = vz * scale;
+}
+
+/** Placing the device stays precise. Only a deliberate, recent flick carries through release. */
+export function releaseDrag(body: DeskBody, travel: number, stillMs: number) {
+  const vx = body.vx ?? 0, vz = body.vz ?? 0;
+  const speed = Math.hypot(vx, vz);
+  const coast = speed * Math.exp(-Math.max(0, stillMs - 12) / 30);
+  const factor = travel > .12 && coast > 2.2 ? .72 * (coast - 2.2) / speed : 0;
+  body.vx = factor ? vx * factor : 0;
+  body.vz = factor ? vz * factor : 0;
+  body.spin = 0;
+}
+
+/** The pad sets sensitivity. Relative motion keeps tracking anywhere on the desk,
+ * including the first movement back from a screen edge. */
+export function moveCursor(cursor: { u: number; v: number }, dx: number, dz: number, pad: DeskRect, precise: boolean) {
+  const gain = precise ? .22 : 1;
+  cursor.u = within(cursor.u + dx * gain / (pad.maxX - pad.minX), 0, 1);
+  cursor.v = within(cursor.v + dz * gain / (pad.maxZ - pad.minZ), 0, 1);
+}
+
 /** True when two footprints overlap (closer than the contact gap). */
 export function overlaps(a: DeskBody, b: DeskBody) {
   return Math.abs(a.x - b.x) < a.halfX + b.halfX + GAP - SKIN * 2 && Math.abs(a.z - b.z) < a.halfZ + b.halfZ + GAP - SKIN * 2;
@@ -132,13 +163,12 @@ export function moveOnDesk(body: DeskBody, x: number, z: number, obstacles: Iter
 export function transferMomentum(mover: DeskBody, vx: number, vz: number, pushes: DeskPush[]) {
   for (const { body, axis } of pushes) {
     const inertia = body.halfX * body.halfX + body.halfZ * body.halfZ || 1;
-    if (axis === "x") {
-      body.vx = vx * .9;
-      body.spin = (body.spin ?? 0) + (mover.z - body.z) * vx * .7 / inertia;
-    } else {
-      body.vz = vz * .9;
-      body.spin = (body.spin ?? 0) - (mover.x - body.x) * vz * .7 / inertia;
-    }
-    body.spin = Math.max(-4, Math.min(4, body.spin));
+    const speed = axis === "x" ? vx : vz;
+    const lever = axis === "x" ? mover.z - body.z : body.x - mover.x;
+    if (axis === "x") body.vx = speed * .9;
+    else body.vz = speed * .9;
+    // Sustained contact updates the same push. Adding spin on every event
+    // made a gentle nudge rotate the keyboard further on faster displays.
+    body.spin = Math.abs(speed) < .8 ? 0 : within(lever * speed * .46 / inertia, -2.4, 2.4);
   }
 }

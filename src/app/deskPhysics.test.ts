@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {fits,moveOnDesk,overlaps,rotatedFootprint,transferMomentum,type DeskBody} from "./deskPhysics";
+import {fits,moveCursor,moveOnDesk,overlaps,releaseDrag,rotatedFootprint,sampleDrag,transferMomentum,type DeskBody} from "./deskPhysics";
 const mouse = ():DeskBody => ({x:0,z:1,halfX:.22,halfZ:.31});
 const keyboard:DeskBody = {x:2,z:1,halfX:1.22,halfZ:.5};
 describe("desk collisions",()=>{
@@ -97,5 +97,63 @@ describe("corner slip",()=>{
   it("still stops at a face it hits square on",()=>{
     const body:DeskBody={x:0,z:0,halfX:.5,halfZ:.5},wall={x:2,z:0,halfX:.3,halfZ:2};
     expect(moveOnDesk(body,4,0,[wall]).hitX).toBe(true);
+  });
+});
+
+describe("hand motion and release", () => {
+  it("stops after a careful placement, a tiny twitch or a pause", () => {
+    for (const [speed, travel, pause] of [[1.6, .8, 0], [7, .09, 0], [8, .45, 80]]) {
+      const body: DeskBody = { ...mouse(), vx: speed, vz: -speed / 2, spin: 2 };
+      releaseDrag(body, travel, pause);
+      expect([body.vx, body.vz, body.spin]).toEqual([0, 0, 0]);
+    }
+  });
+
+  it("keeps the same diagonal flick across pointer sample rates", () => {
+    const flick = (interval: number) => {
+      const body = mouse();
+      for (let t = 0; t < 96; t += interval) sampleDrag(body, interval * .004, interval * -.003, interval);
+      releaseDrag(body, .48, 0);
+      return [body.vx!, body.vz!];
+    };
+    const slow = flick(16), fast = flick(4);
+    expect(slow[0]).toBeGreaterThan(1);
+    expect(fast[0]).toBeCloseTo(slow[0], 8);
+    expect(fast[1]).toBeCloseTo(slow[1], 8);
+    expect(fast[1] / fast[0]).toBeCloseTo(-.75, 8);
+  });
+
+  it("bounds simultaneous input bursts and settles against a wall", () => {
+    const body = mouse();
+    sampleDrag(body, 8, 6, 0);
+    expect(Math.hypot(body.vx!, body.vz!)).toBeCloseTo(14);
+    for (let i = 0; i < 8; i++) sampleDrag(body, 0, 0, 10);
+    releaseDrag(body, 1, 0);
+    expect([body.vx, body.vz]).toEqual([0, 0]);
+  });
+
+  it("sustained contact does not build up spin and a gripped body cannot be pushed", () => {
+    const hand = { ...mouse(), z: 1.3 };
+    const board = { ...keyboard, movable: false };
+    const { pushed, hitX } = moveOnDesk(hand, 1.5, 1.3, [board]);
+    expect(hitX).toBe(true);
+    expect(pushed).toHaveLength(0);
+    const body = { ...keyboard, movable: true, spin: 0 };
+    const nudge = () => transferMomentum(hand, 3, 0, [{ body, axis: "x" }]);
+    nudge();
+    const first = body.spin;
+    for (let i = 0; i < 40; i++) nudge();
+    expect(body.spin).toBe(first);
+  });
+
+  it("tracks relatively, responds immediately at the edge and scales precise movements", () => {
+    const cursor = { u: .5, v: .5 }, pad = { minX: 1, maxX: 3, minZ: 1, maxZ: 2 };
+    moveCursor(cursor, 2, -3, pad, false);
+    expect(cursor).toEqual({ u: 1, v: 0 });
+    moveCursor(cursor, -.2, .05, pad, false);
+    expect(cursor).toEqual({ u: .9, v: .05 });
+    moveCursor(cursor, -.2, .05, pad, true);
+    expect(cursor.u).toBeCloseTo(.878);
+    expect(cursor.v).toBeCloseTo(.061);
   });
 });
