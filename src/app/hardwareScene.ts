@@ -306,6 +306,7 @@ export function transitionAmount(now: number, start: number, reducedMotion: bool
  * cells, a cyan wash and bright cell edges. Incoming and outgoing rigs use complementary masks.
  */
 export function addPixelDissolve(material: THREE.Material, reveal: {value:number;outgoing?:{value:number}}) {
+  material.userData.stormReveal = reveal;
   material.onBeforeCompile = shader => {
     shader.uniforms.hardwareReveal = reveal;
     shader.uniforms.hardwareOutgoing = reveal.outgoing??{value:0};

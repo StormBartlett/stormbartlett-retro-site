@@ -1,7 +1,8 @@
 .stage{isolation:isolate;background:radial-gradient(ellipse at 50% 55%,#22272b44,transparent 65%)}
 .canvas,.screenOverlay,.screenLayer,.hitLayer{position:absolute;inset:0}.canvas,.screenOverlay,.screenLayer{pointer-events:none}.screenLayer{transform-origin:0 0}
 /* Layers, bottom to top: live screen, WebGL canvas (transparent where the glass is), pointer layer, sword hit areas. */
-.hitLayer{touch-action:none}
+.hitLayer{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.hitLayer:active{cursor:grabbing}
 /* Corner-pinned live screen: ScreenPin writes a projective matrix3d each rendered frame. */
 .screenPin{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none;background:#000}
 /* Transparent hit areas over the pedestal's real button and the sword's grip. */
@@ -57,3 +58,21 @@
  .selector {padding:3px;font-size:12px}
  .selector button {min-height:35px;padding:4px 8px}
 }
+
+.compare {
+  position:absolute;z-index:4;top:calc(env(safe-area-inset-top) + 96px);left:3vw;
+  display:grid;gap:6px;padding:10px 12px;min-width:242px;border-radius:13px;
+  color:#e3f2ee;background:#0a171bea;border:1px solid #b8dad336;font:12px/1.35 system-ui,sans-serif;
+}
+.compare div {display:flex;align-items:center;justify-content:space-between;gap:14px}
+.compare button {border:0;padding:8px 10px;border-radius:7px;background:#d7fff01a;color:#bff2dc;font:inherit;cursor:pointer}
+.compare button:hover {background:#d7fff02a}
+.compare button:disabled {opacity:.5;cursor:wait}
+.compare output {font:11px/1.3 ui-monospace,monospace}
+.trialShield {position:absolute;inset:0;z-index:3;cursor:progress}
+@media(max-width:780px),(max-height:620px){
+ .compare {top:calc(env(safe-area-inset-top) + 70px);left:12px;min-width:0;padding:6px 9px;gap:3px}
+ .compare div {gap:6px}
+ .compare button {padding:6px}
+}
+.compare small {font:11px/1.4 ui-monospace,monospace;color:#b8cfcb}

@@ -9,9 +9,15 @@
  */
 const MOBILE = "(max-width: 900px), (pointer: coarse)";
 
-export const MODEL_BOOT_TEST = `(matchMedia(${JSON.stringify(MOBILE)}).matches?(localStorage.getItem("nx-mobile-view-mode")==="model"||new URLSearchParams(location.search).get("view")==="model"):localStorage.getItem("nx-fullscreen")!=="1")`;
+export const MODEL_BOOT_TEST = `(/^(webgl|webgpu)$/.test(new URLSearchParams(location.search).get("renderer")) || (matchMedia(${JSON.stringify(MOBILE)}).matches?(localStorage.getItem("nx-mobile-view-mode")==="model"||new URLSearchParams(location.search).get("view")==="model"):localStorage.getItem("nx-fullscreen")!=="1"))`;
+
+export function rendererLink(search:string) {
+  const renderer=new URLSearchParams(search).get("renderer");
+  return renderer==="webgpu" || renderer==="webgl";
+}
 
 export function opensInModel(): boolean {
+  if (rendererLink(window.location.search)) return true;
   if (window.matchMedia(MOBILE).matches) {
     return window.localStorage.getItem("nx-mobile-view-mode") === "model" || new URLSearchParams(window.location.search).get("view") === "model";
   }

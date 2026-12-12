@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MODEL_BOOT_TEST, opensInModel } from "./bootView";
 
 const cases = [
+  { mobile: true, storage: {}, search: "?renderer=webgpu", expected: true },
+  { mobile: false, storage: { "nx-fullscreen": "1" }, search: "?renderer=webgl", expected: true },
+  { mobile: true, storage: {}, search: "?renderer=bogus", expected: false },
   { mobile: false, storage: {}, search: "", expected: true },
   { mobile: false, storage: { "nx-fullscreen": "1" }, search: "", expected: false },
   { mobile: true, storage: {}, search: "", expected: false },

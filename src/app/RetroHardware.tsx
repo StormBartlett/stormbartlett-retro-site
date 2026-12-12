@@ -285,7 +285,7 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
 
   const begin = (event: ThreeEvent<PointerEvent>, actions: GestureActions = {}) => {
     event.stopPropagation();
-    event.nativeEvent.preventDefault();
+    // Fiber registers pointerdown as passive. The hit layer owns touch-action.
     const s = state.current;
     const root = group.current;
     if (!root || s.pointer !== -1 || air.current || (event.pointerType === "mouse" && event.button !== 0)) return false;

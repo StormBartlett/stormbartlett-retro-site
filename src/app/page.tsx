@@ -5,7 +5,7 @@ import styles from "./Studio.module.css";
 import dynamic from "next/dynamic";
 import DesktopOS from "./DesktopOS";
 import FormingDesk from "./FormingDesk";
-import { opensInModel } from "./bootView";
+import { opensInModel, rendererLink } from "./bootView";
 import MatrixBackground from "./MatrixBackground";
 import {
   FullscreenProvider,
@@ -63,12 +63,14 @@ function HomeContent() {
   },[]);
   const isPortrait = useMediaQuery("(orientation: portrait)");
   const { isFullscreen, setFullscreen } = useFullscreen();
+  const [compareMode,setCompareMode]=useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [mobileViewMode, setMobileViewMode] = useState<ViewMode>("desktop");
 
   // Runs in the same effect flush as FullscreenProvider's load, so both settings apply in one render.
   useEffect(() => {
     // `?view=model` deep-links phones straight into the 3D desk without changing their saved choice.
+    setCompareMode(rendererLink(window.location.search));
     const linked = new URLSearchParams(window.location.search).get("view") === "model";
     if (linked || readStoredSetting(MOBILE_VIEW_MODE_KEY) === "model") setMobileViewMode("model");
     setSettingsLoaded(true);
@@ -76,7 +78,7 @@ function HomeContent() {
 
   // The server and first client render are always the usable flat desktop; phones stay on it by default.
   const [modelFailed, setModelFailed] = useState(false);
-  const viewMode: ViewMode = modelFailed || !settingsLoaded ? "desktop" : isMobile ? mobileViewMode : isFullscreen ? "desktop" : "model";
+  const viewMode: ViewMode = modelFailed || !settingsLoaded ? "desktop" : compareMode ? "model" : isMobile ? mobileViewMode : isFullscreen ? "desktop" : "model";
   // Allocate WebGL only after the first visit; retain its uploaded resources for instant returns.
   const [modelVisited, setModelVisited] = useState(false);
   // Until the scene draws its first frame, a 2D stand-in shows the desk forming where it will appear.
@@ -100,6 +102,7 @@ function HomeContent() {
 
   const changeViewMode = useCallback(
     (mode: ViewMode) => {
+      setCompareMode(false);
       if (mode === "model") setModelFailed(false);
       if (isMobile) {
         setMobileViewMode(mode);

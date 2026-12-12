@@ -1,6 +1,8 @@
 "use client";
 
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { rustRenderer } from "./rustRenderer";
+import { RendererTrial, type Result } from "./RendererTrial";
 import { workbenchFinish } from "./workbench";
 import { DeskControls } from "./DeskControls";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -27,8 +29,13 @@ type ScreenFx = {mode:TransitionMode;start:number;duration:number}|null;
 const mark=(name:string)=>{try{performance.mark(`storm:${name}`);}catch{}};
 mark("hardware-chunk");
 
+function initialHardware() {
+  const rig=new URLSearchParams(location.search).get("rig");
+  return HARDWARE_PROFILES.find(profile=>profile.id===rig) ?? hardwareProfile(readStoredSetting(HARDWARE_STORAGE_KEY));
+}
+
 export function preloadHardware() {
-  const chosen=hardwareProfile(readStoredSetting(HARDWARE_STORAGE_KEY));
+  const chosen=initialHardware();
   const soft=readStoredSetting("storm-mac-soft-case-v1")==="1";
   // Only the computer the visitor will see first; the others queue once it is ready,
   // so they never compete with it for bandwidth or parse time.
@@ -116,7 +123,7 @@ function HardwareModel({ profile, onInteractionChange, enabled, reveal, spin }: 
     let hit:THREE.Object3D|null=event.object;
     while(hit && !hit.userData.key && !hit.userData.control) hit=hit.parent;
     if(!enabled || !hit || (event.pointerType==="mouse" && event.button!==0)) return;
-    event.stopPropagation();event.nativeEvent.preventDefault();
+    event.stopPropagation();
     const key=hit.userData.control==="trackpad"?"Meta":hit.userData.key;
     if(press.current) return;
     const capture=event.target as unknown as {setPointerCapture(id:number):void;releasePointerCapture(id:number):void};
@@ -266,12 +273,12 @@ function ContactShadow({profile,deskY,reveal}:{profile:HardwareProfile;deskY:num
   </mesh>;
 }
 
-function StudioLighting(){
+function StudioLighting({rust}:{rust:boolean}){
   return <>
     <hemisphereLight intensity={.47} color="#d2e3ff" groundColor="#9b684d"/>
     <directionalLight castShadow position={[-3,6,4]} intensity={2.25} color="#ffeccf" shadow-mapSize={[2048,2048]} shadow-normalBias={.003} shadow-bias={-.0003} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5}/>
     <directionalLight position={[4,2,-4]} intensity={2.1} color="#a1deff"/>
-    <StudioEnvironment/>
+    {!rust && <StudioEnvironment/>}
   </>;
 }
 
@@ -703,12 +710,21 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   onFirstFrame?:()=>void;active?:boolean}) {
   const isMobile=useIsMobileViewport();
   const [profiles]=React.useState(()=>HARDWARE_PROFILES.map(profile=>profile.id==="classic"&&readStoredSetting("storm-mac-soft-case-v1")==="1"?{...profile,asset:ROUNDED_MAC_ASSET}:profile));
-  const [selected,setSelected]=React.useState(()=>hardwareProfile(readStoredSetting(HARDWARE_STORAGE_KEY)).id);
+  const [selected,setSelected]=React.useState(()=>initialHardware().id);
   const [current,setCurrent]=React.useState(()=>profiles.find(profile=>profile.id===selected)!);
   const [previous,setPrevious]=React.useState<HardwareProfile|null>(null);
   const [library,setLibrary]=React.useState(()=>[selected]);
   const [prepared,setPrepared]=React.useState<string[]>([]);
   const [failed,setFailed]=React.useState<string[]>([]);
+  const [requested]=React.useState(()=>new URLSearchParams(location.search).get("renderer"));
+  const compare=requested==="webgpu" || requested==="webgl";
+  const [rust,setRust]=React.useState(requested==="webgpu");
+  const [fallback,setFallback]=React.useState(false);
+  const [trial,setTrial]=React.useState(false);
+  const [samples,setSamples]=React.useState<Record<string,Result>>({});
+  const backend=rust?"webgpu":"webgl";
+  const other=rust?"webgl":"webgpu";
+  const sample=samples[current.id+backend], baseline=samples[current.id+other];
   const [canvasVersion,setCanvasVersion]=React.useState(0);
   /** No WebGL frame is drawn until FirstFrameGate has the first frames' programs linked. */
   const [shadersWarm,setShadersWarm]=React.useState(false);
@@ -749,14 +765,19 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const select=React.useCallback((id:typeof selected)=>{
     setInspecting(false);
     setLibrary(value=>value.includes(id)?value:[...value,id]);
-    setSelected(id);writeStoredSetting(HARDWARE_STORAGE_KEY,id);
+    setSelected(id);
+    const url=new URL(location.href);
+    if(url.searchParams.has("rig")){
+      url.searchParams.set("rig",id);
+      history.replaceState(history.state,"",url);
+    }else writeStoredSetting(HARDWARE_STORAGE_KEY,id);
   },[]);
   const index=profiles.findIndex(profile=>profile.id===selected);
   const available=profiles.filter(profile=>!failed.includes(profile.asset));
   const position=available.findIndex(profile=>profile.id===selected);
   const isLast=position===available.length-1;
   const following=available[position+1]??available[0]??current;
-  const busy=selected!==current.id||!!previous||pulling||intro!=="done";
+  const busy=trial||selected!==current.id||!!previous||pulling||intro!=="done";
   const warm=()=>{useGLTF.preload(following.asset);setLibrary(value=>value.includes(following.id)?value:[...value,following.id]);};
   const forward=()=>{
     if(busy)return;
@@ -804,10 +825,31 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     transition.current=null;swordCue.current=null;setPulling(false);setPrevious(null);setPrepared([]);setScreenFx(null);setIntro("loading");
     if(recoveryAttempts.current++===0){setShadersWarm(false);setCanvasVersion(value=>value+1);}else setContextFailed(true);
   },[]);
+  const switchRenderer=React.useCallback((next:boolean,failed=false)=>{
+    window.dispatchEvent(new Event("storm-hardware-cancel"));
+    transition.current=null;swordCue.current=null;setPulling(false);setPrevious(null);
+    setSelected(current.id);setPrepared([]);setScreenFx(null);setIntro("loading");
+    setSceneCompiled(false);setShadersWarm(false);setTrial(false);
+    setRust(next);setFallback(failed);setCanvasVersion(v=>v+1);
+    if(!failed){
+      const url=new URL(location.href);
+      url.searchParams.set("renderer",next?"webgpu":"webgl");
+      history.replaceState(history.state,"",url);
+    }
+  },[current.id]);
+  const factory=React.useCallback(({canvas}:{canvas:unknown})=>rustRenderer(canvas as HTMLCanvasElement,reason=>{
+    console.warn("Rust renderer unavailable. Switching to WebGL.",reason);
+    switchRenderer(false,true);
+  }),[switchRenderer]);
+  const finishTrial=React.useCallback((result:Result|null)=>{
+    if(result)setSamples(records=>({...records,[current.id+backend]:result}));
+    setTrial(false);
+  },[current.id,backend]);
+  React.useEffect(()=>{if(!active)setTrial(false);},[active]);
   const screen=React.useMemo(()=>screenFor(current),[current]);
   const fromScreen=React.useMemo(()=>previous?screenFor(previous):screen,[previous,screen]);
   if(contextFailed)throw new Error("The graphics context could not be restored.");
-  return <div ref={stageRef} className={`r3f-wrap ${styles.stage}`} data-intro={intro} data-hardware={current.id} data-prepared-models={prepared.length} data-transition={previous?transition.current?.mode??"dissolve":"idle"}>
+  return <div ref={stageRef} className={`r3f-wrap ${styles.stage}`} data-intro={intro} data-hardware={current.id} data-renderer={rust?"webgpu":"webgl"} data-prepared-models={prepared.length} data-transition={previous?transition.current?.mode??"dissolve":"idle"}>
     <div ref={screenLayerRef} className={styles.screenLayer}>
       {/* Never keyed by hardware: the desktop's DOM host and all app state survive every change. */}
       <div ref={screenPinRef} className={styles.screenPin}>
@@ -815,9 +857,9 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       </div>
     </div>
     <div className={styles.canvas}>
-      <Canvas key={canvasVersion} frameloop={active&&shadersWarm?"demand":"never"} shadows dpr={isMobile?[1,1.5]:[1,2]} eventSource={eventSourceRef} camera={{position:INITIAL_CAMERA,fov:CAMERA_FOV}} onCreated={state=>{mark("canvas-created");if(location.search.includes("perf"))Object.assign(window,{__stormThree:state});state.gl.shadowMap.autoUpdate=false;state.gl.shadowMap.needsUpdate=true;}}>
-        <StudioLighting key={lightingVersion}/>
-        <ContextRecovery onRestore={restoreLighting} onRecover={recoverContext} active={active}/>
+      <Canvas gl={rust?factory:undefined} key={canvasVersion} frameloop={active&&shadersWarm?"demand":"never"} shadows dpr={isMobile?[1,1.5]:[1,2]} eventSource={eventSourceRef} camera={{position:INITIAL_CAMERA,fov:CAMERA_FOV}} onCreated={state=>{mark("canvas-created");if(location.search.includes("perf"))Object.assign(window,{__stormThree:state});state.gl.shadowMap.autoUpdate=false;state.gl.shadowMap.needsUpdate=true;}}>
+        <StudioLighting key={lightingVersion} rust={rust}/>
+        {!rust&&<ContextRecovery onRestore={restoreLighting} onRecover={recoverContext} active={active}/>}
         {profiles.filter(profile=>library.includes(profile.id)).map(profile=><RigBoundary key={profile.asset} asset={profile.asset} onFailure={rigFailure}><React.Suspense fallback={null}>
           <ComputerRig home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
         </React.Suspense></RigBoundary>)}
@@ -830,8 +872,9 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <SharedDesk current={current} previous={previous} transition={transition} reduced={reduced} reveal={introReveal}/>
         <pointLight position={[2.5,.4,.6]} color="#77f7dd" intensity={current.id==="rgb"?1.3:0} distance={2.4}/><pointLight position={[2,-.3,.5]} color="#be91ff" intensity={current.id==="rgb"?.8:0} distance={2}/>
         <ScreenPin screen={screen} from={fromScreen} transition={transition} pinRef={screenPinRef} hitRef={eventSourceRef} reduced={reduced} introDone={intro==="done"} invalidateRef={invalidateRef} onSettled={screenResized}/>
-        <OrbitControls makeDefault ref={controlsRef} enabled={active} enableDamping dampingFactor={.09} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
-        <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active}/>
+        <OrbitControls makeDefault ref={controlsRef} enabled={active&&!trial} enableDamping dampingFactor={.09} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
+        <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active&&!trial}/>
+        {trial&&<RendererTrial finish={finishTrial}/>}
         <SceneFraming controlsRef={controlsRef} active={active} inspecting={inspecting} home={home} reduced={reduced}/>
         <ScreenAlignmentGuard overlayRef={screenLayerRef} screen={screen} transition={transition}/>
         <ShadowRefresh settled={`${current.asset}|${previous?.asset??""}|${intro}`}/>
@@ -839,8 +882,24 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       </Canvas>
     </div>
     {/* Pointer layer for the 3D scene; ScreenPin cuts the live screen's quad out of it. */}
+    {trial && <div className={styles.trialShield}/>}
     <div ref={eventSourceRef} className={styles.hitLayer}/>
     <div ref={screenOverlayRef} className={styles.screenOverlay}/>
+    {compare && <aside className={styles.compare} aria-label="Renderer comparison">
+      <div><strong>{rust?"Rust · WebGPU":"Three.js · WebGL"}</strong>
+        <button type="button" disabled={busy} onClick={()=>switchRenderer(!rust)}>{rust?"Try WebGL":"Try WebGPU"}</button>
+      </div>
+      {fallback && <span role="alert">WebGPU unavailable. Using WebGL.</span>}
+      <div>
+        <output data-engine={backend}>{trial?"Measuring orbit…":sample?
+          `${sample.fps.toFixed(1)} fps · ${sample.p95.toFixed(1)} ms p95`:"4 second orbit"}</output>
+        <button type="button" disabled={!trial&&(busy||prepared.length+failed.length<profiles.length)}
+          onClick={()=>{if(trial){finishTrial(null);return;}window.dispatchEvent(new Event("storm-hardware-cancel"));setTrial(true);}}>{trial?"Cancel":"Run test"}</button>
+      </div>
+      {baseline && <small>{rust?"WebGL":"WebGPU"} · {baseline.fps.toFixed(1)} fps · {baseline.p95.toFixed(1)} ms p95</small>}
+      {sample && <small>{sample.width} × {sample.height} · {sample.frames} frames</small>}
+      {sample && baseline && (sample.width!==baseline.width || sample.height!==baseline.height) && <span>Different resolutions. Rerun both tests.</span>}
+    </aside>}
     <DeskControls current={current.id} busy={busy} unavailable={profiles.filter(p=>failed.includes(p.asset)).map(p=>p.id)}
       select={select} inspecting={inspecting} inspect={()=>setInspecting(value=>!value)} reset={reset}/>
     <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}. Press the button on the sword's stone to switch computer.`}</span>
