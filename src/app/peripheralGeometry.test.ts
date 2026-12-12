@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { shellBand, shellGeometry, shellPoint, shellStrip, stoneGeometry, STONE_PROFILE, STONE_TOP, SWORD_BLADE, swordBladeGeometry, type ShellSpec } from "./peripheralGeometry";
+import { mouseButtons, wheelTread, shellBand, shellGeometry, shellPoint, shellStrip, stoneGeometry, STONE_PROFILE, STONE_TOP, SWORD_BLADE, swordBladeGeometry, type ShellSpec } from "./peripheralGeometry";
 
 const spec: ShellSpec = { halfWidth: .158, front: .31, back: .27, height: .16, apex: [-.035, .07], squareness: 2.5, wall: .72, slope: .92, taper: .86 };
 
@@ -35,6 +35,35 @@ describe("mouse shells", () => {
     expect(Math.abs(shellPoint(spec, -Math.PI / 2 + .6, 0).x)).toBeLessThan(Math.abs(shellPoint(spec, Math.PI / 2 - .6, 0).x));
     // Half-way up, the front has risen less than the side wall has.
     expect(shellPoint(spec, -Math.PI / 2, .5).y).toBeLessThan(shellPoint(spec, 0, .5).y);
+  });
+
+  it("fits the click plates over the front shell with two separate outward-facing surfaces", () => {
+    const plates = mouseButtons(spec);
+    const coordinates = plates.getAttribute("position"), index = plates.getIndex()!;
+    const half = coordinates.count / 2;
+    expect(facesOutward(plates, () => new THREE.Vector3(spec.apex[0], 0, spec.apex[1]))).toBe(true);
+    for (let i = 0; i < index.count; i += 3) {
+      const left = index.getX(i) < half;
+      if ((index.getX(i + 1) < half) !== left || (index.getX(i + 2) < half) !== left) {
+        throw new Error("A triangle crosses the button seam");
+      }
+    }
+    plates.computeBoundingBox();
+    const bounds = plates.boundingBox!;
+    expect(bounds.min.y).toBeGreaterThan(.01);
+    expect(bounds.max.z).toBeLessThan(spec.apex[1]);
+    expect(bounds.min.z).toBeGreaterThan(-spec.front - .008);
+    expect(bounds.max.y).toBeLessThan(spec.height + .008);
+    plates.dispose();
+  });
+
+  it("gives the scroll wheel a solid outer tread and clearance for the axle", () => {
+    const wheel = wheelTread(), position = wheel.getAttribute("position");
+    const radii = Array.from({ length: position.count }, (_, i) => Math.hypot(position.getX(i), position.getZ(i)));
+    expect(Math.max(...radii)).toBeCloseTo(1, 5);
+    expect(Math.min(...radii)).toBeCloseTo(.73, 5);
+    expect(radii.filter(r => Math.abs(r - .93) < .00001)).toHaveLength(56);
+    wheel.dispose();
   });
 
   it("lays seams and rim bands on the surface", () => {

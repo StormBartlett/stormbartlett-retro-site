@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { fits, moveCursor, moveOnDesk, releaseDrag, rotatedFootprint, sampleDrag, transferMomentum, type DeskBody, type DeskWorld } from "./deskPhysics";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { applyPlasticFinish, boxProjectUVs } from "./hardwareScene";
-import { shellBand, shellGeometry, shellPoint, shellStrip, type ShellSpec } from "./peripheralGeometry";
+import { mouseButtons, shellBand, shellGeometry, shellPoint, shellStrip, wheelTread, type ShellSpec } from "./peripheralGeometry";
 
 export type DeskBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type RetroHardwareProps = {
@@ -32,7 +32,7 @@ const DESK_AREA: DeskBounds = { minX: -4.3, maxX: 5.2, minZ: -2.4, maxZ: 3.1 };
 const MOUSE_PAD: DeskBounds = { minX: 0.85, maxX: 2.65, minZ: 0.7, maxZ: 2.35 };
 const NO_RAYCAST = () => null;
 const KEY_Y = 0.143;
-const KEY_LABEL_Y = KEY_Y + 0.0445;
+const KEY_LABEL_Y = KEY_Y + 0.0415;
 const KEY_TRAVEL = 0.024;
 
 type InteractionCallback = (active: boolean) => void;
@@ -362,8 +362,10 @@ function useHardwareResources(tone: "classic" | "modern" = "classic") {
     const dark = new THREE.MeshStandardMaterial({ color: "#817966", roughness: 0.84 });
     const cord = new THREE.MeshStandardMaterial({ color: "#aca28a", roughness: 0.77 });
     const keys = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.64 });
-    if(tone === "modern") {
-      cream.color.set("#303845");light.color.set("#495464");side.color.set("#151c24");dark.color.set("#0a1018");cord.color.set("#242b35");keys.color.set("#ffffff");keys.emissive.set("#333333");keys.emissiveIntensity=.25;
+    if (tone === "modern") {
+      cream.color.set("#303845"); light.color.set("#495464"); side.color.set("#151c24");
+      dark.color.set("#0a1018"); cord.color.set("#242b35");
+      cream.metalness = .38; cream.roughness = .42;
     }
     // Classic keyboard and mouse match the Mac's ivory plastic texture.
     if(tone === "classic") [cream, light, side, keys].forEach(applyPlasticFinish);
@@ -425,7 +427,8 @@ function HardwareCable({
       const u = 1 - t;
       const x = u * u * u * startX + 3 * u * u * t * controlX + 3 * u * t * t * control2X + t * t * t * endX;
       const z = u * u * u * startZ + 3 * u * u * t * controlZ + 3 * u * t * t * control2Z + t * t * t * endZ;
-      const y = startY * u + endY * t - Math.sin(Math.PI * t) * 0.025;
+      // Let the middle of a cable settle onto the desk without sinking through it.
+      const y = Math.max(endY - .025, startY * u + endY * t - Math.sin(Math.PI * t) * .046);
       const dx = 3 * u * u * (controlX - startX) + 6 * u * t * (control2X - controlX) + 3 * t * t * (endX - control2X);
       const dz = 3 * u * u * (controlZ - startZ) + 6 * u * t * (control2Z - controlZ) + 3 * t * t * (endZ - control2Z);
       const length = Math.hypot(dx, dz) || 1;
@@ -466,12 +469,12 @@ function keyboardLayout(): HardwareKey[] {
 }
 const KEYS = keyboardLayout();
 
-function makeLegends() {
+function makeLegends(tone: "modern" | "classic") {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1024;
   const context = canvas.getContext("2d");
   if (context) {
-    context.fillStyle = "#514e42";
+    context.fillStyle = tone === "modern" ? "#f1f8ff" : "#514e42";
     context.textAlign = "center";
     context.textBaseline = "middle";
     KEYS.forEach((key, index) => {
@@ -515,22 +518,26 @@ export function RetroKeyboard({
 }: RetroHardwareProps) {
   const { groupRef, begin, hover, leave } = useDeskDrag(bounds, { width: 2.48, depth: 1.01, angle: rotationY }, physics, onInteractionChange);
   const materials = useHardwareResources(tone);
-  const { invalidate } = useThree();
+  const { gl, invalidate } = useThree();
   const caps = React.useRef<THREE.InstancedMesh>(null);
   const animation = React.useRef({ held: -1, pulse: -1, until: 0, depths: new Float32Array(KEYS.length), matrix: new THREE.Object3D() });
   const geometries = React.useMemo(() => ({
-    base: roundedSlab(2.43, 0.91, 0.085, 0.008, 0.007),
-    deck: roundedSlab(2.38, 0.87, 0.026, 0.006, 0.004),
-    recess: roundedSlab(2.29, 0.772, 0.012, 0.004, 0.003),
-    key: roundedSlab(0.126, 0.126, 0.035, 0.002, 0.003),
+    base: roundedSlab(2.43, .91, .085, .024, .009, 2),
+    deck: roundedSlab(2.38, .87, .026, .022, .004, 2),
+    recess: roundedSlab(2.29, .772, .012, .009, .003),
+    key: roundedSlab(.126, .126, .035, .009, .006, 2),
   }), []);
-  const legends = React.useMemo(() => typeof document === "undefined" ? null : makeLegends(), []);
-  // Front light bar on the RGB board: one mesh, hue swept along its length.
+  const legends = React.useMemo(() => typeof document === "undefined" ? null : makeLegends(tone), [tone]);
+  // The same gradient behind the dark caps and across the front light pipe.
   const lightBar = React.useMemo(() => {
     if (tone !== "modern") return null;
-    const bar = new THREE.BoxGeometry(2.39, .025, .018, 24, 1, 1), position = bar.getAttribute("position"), color = new THREE.Color();
+    const bar = new THREE.BoxGeometry(2.37, .012, .014, 24, 1, 1);
+    const position = bar.getAttribute("position"), color = new THREE.Color();
     const colors = new Float32Array(position.count * 3);
-    for (let i = 0; i < position.count; i++) color.setHSL(position.getX(i) / 2.39 + .5, 1, .6).toArray(colors, i * 3);
+    for (let i = 0; i < position.count; i++) {
+      const t = position.getX(i) / 2.37 + .5;
+      color.setHSL(.485 + t * .41, .94, .62).toArray(colors, i * 3);
+    }
     bar.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return bar;
   }, [tone]);
@@ -543,7 +550,9 @@ export function RetroKeyboard({
       matrix.scale.set(key.width / 0.142, 1, 1);
       matrix.updateMatrix();
       caps.current!.setMatrixAt(index, matrix.matrix);
-      caps.current!.setColorAt(index, tone === "modern" ? new THREE.Color().setHSL((key.x / 2.5 + .5 + key.z * .16) % 1, .9, .64) : new THREE.Color(key.units > 1 && key.key !== " " ? "#d5cbb2" : "#e9dfc7"));
+      const modifier = key.units > 1 && key.key !== " ";
+      const modernColor = key.key === "Escape" ? "#286c72" : modifier ? "#242c38" : "#39434f";
+      caps.current!.setColorAt(index, new THREE.Color(tone === "modern" ? modernColor : modifier ? "#d5cbb2" : "#e9dfc7"));
     });
     caps.current.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     caps.current.instanceMatrix.needsUpdate = true;
@@ -582,6 +591,7 @@ export function RetroKeyboard({
       changed = true;
     }
     if (changed) {
+      gl.shadowMap.needsUpdate = true;
       caps.current.instanceMatrix.needsUpdate = true;
       if (vertices) vertices.needsUpdate = true;
     }
@@ -593,11 +603,14 @@ export function RetroKeyboard({
     <>
       <HardwareCable body={groupRef} offset={[0.82, 0.068, -0.46]} anchor={[0.63, position[1] + 0.035, -0.42]} material={materials.cord} />
       <group ref={groupRef} position={position} rotation={[0, rotationY, 0]} onPointerOver={hover} onPointerOut={leave} onPointerDown={(event) => begin(event)}>
-        {lightBar && <mesh geometry={lightBar} position={[0, .05, .456]} raycast={NO_RAYCAST}><meshBasicMaterial vertexColors /></mesh>}
+        {lightBar && <mesh geometry={lightBar} position={[0, .05, .462]} raycast={NO_RAYCAST}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>}
         <mesh geometry={geometries.base} material={materials.side} position={[0, 0.022, 0]} castShadow receiveShadow />
         <group rotation={[0.065, 0, 0]}>
           <mesh geometry={geometries.deck} material={materials.cream} position={[0, 0.095, 0]} castShadow receiveShadow />
           <mesh geometry={geometries.recess} material={materials.dark} position={[0, 0.12, 0]} receiveShadow />
+          {lightBar && <mesh geometry={lightBar} scale={[.95, .3, 54]} position={[0, .137, 0]} raycast={NO_RAYCAST}>
+            <meshBasicMaterial vertexColors color="#b2c1cc" toneMapped={false} />
+          </mesh>}
           <instancedMesh
             ref={caps} args={[geometries.key, materials.keys, KEYS.length]} castShadow receiveShadow
             onPointerDown={(event) => {
@@ -643,13 +656,17 @@ function buildWirelessMouse(shape: "pebble" | "ergo") {
   const wheelAt = shellPoint(spec, FRONT, .64);
   return {
     wheelAt, sideWheelAt: shellPoint(spec, Math.PI * .96, .42),
-    shell: shellGeometry(spec),
-    seam: shellStrip(spec, [FRONT, .12], [FRONT, .84], .004),
-    wheel: new THREE.CylinderGeometry(1, 1, 1, 24),
+    shell: shellGeometry(spec, 56, 16),
+    buttons: mouseButtons(spec),
+    seam: shellStrip(spec, [FRONT, .12], [FRONT, .84], .003),
+    wheel: wheelTread(),
+    axle: new THREE.CylinderGeometry(.76, .76, 1.04, 24),
+    grip: shellBand(spec, .026, ergo ? .22 : .078, .0015, 56),
     // The ergo's rim glows through the rig's teal-to-pink range; the pebble gets a plain dark foot.
     rim: ergo ? shellBand(spec, 0, .012, .003, 44, [.47, .88]) : shellBand(spec, 0, .03, .002),
     thumb: ergo ? shellGeometry(ERGO_THUMB, 32, 8) : null,
-    body: new THREE.MeshStandardMaterial(ergo ? { color: "#2b2e34", roughness: .5, metalness: .15 } : { color: "#c6c9cd", roughness: .36, metalness: .6 }),
+    body: new THREE.MeshStandardMaterial(ergo ? { color: "#303947", roughness: .52, metalness: .12 } : { color: "#b2bac3", roughness: .39, metalness: .54 }),
+    button: new THREE.MeshStandardMaterial(ergo ? { color: "#455361", roughness: .36, metalness: .32 } : { color: "#e6eaee", roughness: .3, metalness: .28 }),
     rubber: new THREE.MeshStandardMaterial({ color: "#16181c", roughness: .88 }),
     metal: new THREE.MeshStandardMaterial({ color: "#a9afb7", roughness: .26, metalness: .9 }),
     glow: ergo ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) : null,
@@ -662,7 +679,7 @@ export function RetroMouse({
 }: RetroHardwareProps) {
   const { groupRef, begin, hover, leave } = useDeskDrag(bounds, { width: .444, depth: .636, angle: rotationY }, physics, onInteractionChange, true);
   const materials = useHardwareResources(tone);
-  const { invalidate } = useThree();
+  const { gl, invalidate } = useThree();
   const button = React.useRef<THREE.Group>(null);
   const press = React.useRef({ held: false, until: 0 });
   // Track only hand motion. A collision, inertial slide or drop off the
@@ -676,10 +693,12 @@ export function RetroMouse({
   useFrame(() => { if (cursor.current.dirty) publishCursor(); });
   // One-button box mouse: soft moulded corners and a button set into a shadow gap.
   const box = React.useMemo(() => shape !== "box" ? null : {
-    sole: roundedSlab(0.4, 0.59, 0.027, 0.03, 0.004),
+    sole: roundedSlab(.392, .582, .023, .036, .006, 2),
+    skirt: roundedSlab(.398, .588, .013, .036, .005, 2),
     shell: roundedSlab(0.386, 0.576, 0.085, 0.034, 0.012, 3),
     recess: roundedSlab(0.352, 0.268, 0.003, 0.014, 0.001),
-    button: roundedSlab(0.33, 0.246, 0.012, 0.012, 0.004, 2),
+    button: roundedSlab(.332, .246, .014, .019, .004, 2),
+    grip: roundedSlab(.116, .006, .001, .002, .0008),
   }, [shape]);
   const wireless = React.useMemo(() => shape === "box" ? null : buildWirelessMouse(shape), [shape]);
   React.useEffect(() => () => {
@@ -689,7 +708,7 @@ export function RetroMouse({
     if (!button.current) return;
     const pulse = performance.now() < press.current.until;
     const active = press.current.held || pulse;
-    const target = active ? (wireless ? -0.006 : -0.013) : 0;
+    const target = active ? (wireless ? -.005 : -.011) : 0;
     const current = button.current.position.y;
     if (current === target) {
       if (!press.current.held && pulse) invalidate();
@@ -698,6 +717,7 @@ export function RetroMouse({
     let y = THREE.MathUtils.damp(current, target, 40, Math.min(delta, 0.04));
     if (Math.abs(y - target) < 0.00015) y = target;
     button.current.position.y = y;
+    if (!wireless) gl.shadowMap.needsUpdate = true;
     if (y !== target || (!press.current.held && pulse)) invalidate();
   });
   const release = () => { press.current.held = false; invalidate(); };
@@ -728,24 +748,30 @@ export function RetroMouse({
       >
         {wireless && <group position={[ergo ? .04 : 0, .006, 0]}>
           <mesh geometry={wireless.shell} material={wireless.body} castShadow receiveShadow />
+          <mesh geometry={wireless.grip} material={wireless.rubber} raycast={NO_RAYCAST} />
           <mesh geometry={wireless.rim} material={wireless.glow ?? wireless.rubber} raycast={NO_RAYCAST} />
           {wireless.thumb && <>
             {/* Thumb rest tucked under the left flank, with a metal side wheel above it. */}
             <mesh geometry={wireless.thumb} material={wireless.body} position={[-.13, 0, .05]} castShadow />
-            <mesh geometry={wireless.wheel} material={wireless.metal} position={[wireless.sideWheelAt.x + .012, wireless.sideWheelAt.y, wireless.sideWheelAt.z]} rotation={[Math.PI / 2, 0, 0]} scale={[.017, .03, .017]} raycast={NO_RAYCAST} />
+            <mesh geometry={wireless.wheel} material={wireless.metal} position={[wireless.sideWheelAt.x + .008, wireless.sideWheelAt.y, wireless.sideWheelAt.z]} rotation={[Math.PI / 2, 0, 0]} scale={[.019, .04, .019]} raycast={NO_RAYCAST} />
           </>}
+          <mesh geometry={wireless.seam} material={wireless.rubber} raycast={NO_RAYCAST} />
           <group ref={button}>
-            {/* Seam between the two buttons, with the scroll wheel sunk into it. */}
-            <mesh geometry={wireless.seam} material={wireless.rubber} raycast={NO_RAYCAST} />
-            <mesh geometry={wireless.wheel} material={ergo ? wireless.metal : wireless.rubber} position={[wireless.wheelAt.x, wireless.wheelAt.y - .012, wireless.wheelAt.z]} rotation={[0, 0, Math.PI / 2]} scale={[.03, ergo ? .028 : .02, .03]} castShadow />
+            <mesh geometry={wireless.buttons} material={wireless.button} receiveShadow />
+          </group>
+          <group position={[wireless.wheelAt.x, wireless.wheelAt.y - .009, wireless.wheelAt.z]} rotation={[0, 0, Math.PI / 2]} scale={[.035, ergo ? .034 : .027, .035]}>
+            <mesh geometry={wireless.axle} material={wireless.metal} />
+            <mesh geometry={wireless.wheel} material={wireless.rubber} castShadow />
           </group>
         </group>}
         {box && <>
-          <mesh geometry={box.sole} material={materials.dark} position={[0, 0.016, 0]} castShadow receiveShadow />
+          <mesh geometry={box.sole} material={materials.dark} position={[0, .007, 0]} castShadow receiveShadow />
+          <mesh geometry={box.skirt} material={materials.side} position={[0, .026, 0]} receiveShadow />
           <mesh geometry={box.shell} material={materials.cream} position={[0, 0.052, 0]} castShadow receiveShadow />
           <mesh geometry={box.recess} material={materials.dark} position={[0, 0.1475, -0.128]} raycast={NO_RAYCAST} />
           <group ref={button}>
-            <mesh geometry={box.button} material={materials.light} position={[0, 0.147, -0.128]} castShadow receiveShadow />
+            <mesh geometry={box.button} material={materials.light} position={[0, .147, -.128]} castShadow receiveShadow />
+            {[-.189, -.174, -.159].map(z => <mesh key={z} geometry={box.grip} material={materials.side} position={[0, .165, z]} raycast={NO_RAYCAST} />)}
           </group>
           <mesh position={[0, 0.07, -0.326]} rotation={[Math.PI / 2, 0, 0]} material={materials.side} castShadow><cylinderGeometry args={[0.016, 0.02, 0.06, 10]} /></mesh>
           {[-0.018, 0, 0.018].map((z) => <mesh key={z} position={[0, 0.07, -0.347 + z]} material={materials.dark} raycast={NO_RAYCAST}><torusGeometry args={[0.018, 0.002, 5, 10]} /></mesh>)}

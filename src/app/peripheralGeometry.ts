@@ -61,6 +61,53 @@ export function shellGeometry(spec: ShellSpec, around = 44, rings = 12) {
   return geometry;
 }
 
+/** Two raised click plates following the front of the shell. A narrow chamfer rolls
+ * their edges down into the body. Keeping both in one mesh makes button travel cheap. */
+export function mouseButtons(spec: ShellSpec) {
+  const positions: number[] = [], indices: number[] = [];
+  const point = new THREE.Vector3(), along = new THREE.Vector3(), across = new THREE.Vector3();
+  const rows = 14, cols = 14, stride = cols + 1;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row <= rows; row++) for (let col = 0; col <= cols; col++) {
+      const u = side === -1 ? 1 - col / cols : col / cols;
+      const t = row / rows;
+      const v = THREE.MathUtils.lerp(.116 + u * .045, .814 - .17 * u * u, t);
+      const theta = -Math.PI / 2 + side * THREE.MathUtils.lerp(.014 + .035 * t, 1 + t * .24, u);
+      shellPoint(spec, theta, v, point);
+      shellPoint(spec, theta, v + .001, along).sub(point);
+      shellPoint(spec, theta + .001, v, across).sub(point);
+      const edge = Math.min(row, col, rows - row, cols - col);
+      point.addScaledVector(along.cross(across).normalize(), edge === 0 ? .001 : .007);
+      const a = positions.length / 3, b = a + 1;
+      positions.push(point.x, point.y, point.z);
+      if (row < rows && col < cols) indices.push(a, a + stride, b, b, a + stride, b + stride);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** A single lathed tread with 28 grip ridges. The axle runs along local Y. */
+export function wheelTread() {
+  const segments = 56;
+  const profile = [[.73, -.5], [.9, -.5], [1, -.38], [1, .38], [.9, .5], [.73, .5]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  const geometry = new THREE.LatheGeometry(profile, segments);
+  const positions = geometry.getAttribute("position");
+  for (let i = 1; i < segments; i += 2) {
+    for (const ring of [2, 3]) {
+      const vertex = i * profile.length + ring;
+      positions.setX(vertex, positions.getX(vertex) * .93);
+      positions.setZ(vertex, positions.getZ(vertex) * .93);
+    }
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /**
  * A thin strip lying on the shell between two (theta, v) points, e.g. the seam between two
  * buttons. `lift` stands it just proud of the surface so it never z-fights.
