@@ -613,3 +613,19 @@ html[data-boot=model] [data-flat-home]{visibility:hidden}
 .storm-desktop.mobile .portfolio-app-window:is(.app-project-tasks,.app-preferences){height:auto;max-height:calc(100% - 88px)}
 /* Phones: the pinned set plus running apps can outgrow the screen, so the dock scrolls sideways. */
 .storm-desktop.mobile .desktop-dock{overflow-x:auto;scrollbar-width:none}
+
+/* The WebGPU monitor has its own coordinate system, independent of phone safe areas. */
+[data-renderer="webgpu"] .model-screen { --monitor-menu-height: 22px; }
+[data-renderer="webgpu"] .model-screen .storm-desktop .menubar {
+  box-sizing: border-box;
+  height: var(--monitor-menu-height);
+  padding-block: 0;
+  border-bottom-width: 1px;
+  box-shadow: none;
+}
+[data-renderer="webgpu"] .model-screen .desktop { top: var(--monitor-menu-height) !important; }
+[data-renderer="webgpu"] .model-screen .storm-desktop .menu-trigger {
+  padding-block: 0;
+  line-height: 20px;
+}
+[data-renderer="webgpu"] .model-screen .launcher-trigger { font-size: 19px; }
