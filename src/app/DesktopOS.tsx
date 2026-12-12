@@ -1324,7 +1324,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   ].filter(Boolean).join(" ");
 
   // Compute default bin position if not set; ensure it's inside the desktop container
-  const defaultBinPos = binPos || getDefaultBinPosition();
+  const defaultBinPos = binPos ?? (iconsReady ? getDefaultBinPosition() : DESKTOP_BIN_POSITION);
   const toggleViewMode = () => {
     const nextMode: ViewMode = currentViewMode === "desktop" ? "model" : "desktop";
     if (onViewModeChange) {

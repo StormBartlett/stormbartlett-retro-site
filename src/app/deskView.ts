@@ -16,10 +16,9 @@ export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", lap
 export const CAMERA_FOV = 28;
 export const FIXED_FRAMING = { target: [.28, -.28, .35] as [number, number, number], width: 6.2, height: 4.1, distance: 10.25 };
 /**
- * Portrait phones: centred on the computer's screen (every rig's screen sits at x 0), wide
- * enough for the sword's stone on the left. Pinch zoom brings anything else in.
+ * Leave room on portrait phones for both the tower and the sword pedestal.
  */
-export const PORTRAIT_FRAMING = { ...FIXED_FRAMING, target: [0, -.15, .35] as [number, number, number], width: 6 };
+export const PORTRAIT_FRAMING = { ...FIXED_FRAMING, target: [.55, -.15, .35] as [number, number, number], width: 6.65 };
 /** The front view sits slightly to the right of straight-on and above the target. */
 const CAMERA_YAW = .285, CAMERA_RISE = .267;
 
