@@ -68,12 +68,12 @@ type PointerCaptureTarget = {
 type Airborne = { vx: number; vy: number; vz: number; rx: number; rz: number; landing: boolean };
 const GRAVITY = 16;
 
-function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: number; angle: number }, physics?: DeskWorld, onInteractionChange?: (active: boolean) => void, canFall = false) {
+export function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: number; angle: number }, physics?: DeskWorld, onInteractionChange?: (active: boolean) => void, canFall = false, heavy = false) {
   const group = React.useRef<THREE.Group>(null);
   const bodyId = React.useId();
   // The shared body is the truth for position and momentum: other devices push it by writing here.
   // A device that can fall has no edge to stop at: the desk only decides whether it is held up.
-  const body = React.useRef<DeskBody>({ x: 0, z: 0, movable: true, vx: 0, vz: 0, spin: 0, bounds: canFall ? undefined : bounds, ...rotatedFootprint(footprint.width, footprint.depth, footprint.angle) });
+  const body = React.useRef<DeskBody>({ x: 0, z: 0, movable: !heavy, vx: 0, vz: 0, spin: 0, bounds: canFall ? undefined : bounds, ...rotatedFootprint(footprint.width, footprint.depth, footprint.angle) });
   const turn = React.useRef(0);
   const home = React.useRef(new THREE.Vector3());
   const air = React.useRef<Airborne | null>(null);
@@ -134,8 +134,8 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     const wasTap = !s.moved && !cancelled;
     s.pointer = -1;
     s.actions = null;
-    body.current.movable = true;
-    releaseDrag(body.current, cancelled ? 0 : s.travel, time - s.lastTime);
+    body.current.movable = !heavy;
+    releaseDrag(body.current, cancelled || heavy ? 0 : s.travel, time - s.lastTime);
     try { s.capture?.releasePointerCapture(pointer); } catch { /* Capture can already be lost. */ }
     s.capture = null;
     input.style.cursor = cancelled ? "" : "grab";
@@ -144,7 +144,7 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
     actions?.onEnd?.();
     if (wasTap) actions?.onTap?.();
     invalidate();
-  }, [input, invalidate]);
+  }, [heavy, input, invalidate]);
 
   React.useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -176,7 +176,7 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
       );
       const dx = resolved.x - x, dz = resolved.z - z;
       sampleDrag(self, dx, dz, event.timeStamp - s.lastTime);
-      transferMomentum(self, self.vx ?? 0, self.vz ?? 0, resolved.pushed);
+      if (!heavy) transferMomentum(self, self.vx ?? 0, self.vz ?? 0, resolved.pushed);
       s.travel += Math.hypot(dx, dz);
       s.clientX = event.clientX;
       s.clientY = event.clientY;
@@ -211,7 +211,7 @@ function useDeskDrag(bounds: DeskBounds, footprint: { width: number; depth: numb
       finish(true);
       input.style.cursor = "";
     };
-  }, [camera, finish, gl, input, invalidate, move]);
+  }, [camera, finish, gl, heavy, input, invalidate, move]);
 
   useFrame((_, delta) => {
     const root = group.current;

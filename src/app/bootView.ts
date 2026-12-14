@@ -1,7 +1,6 @@
 /**
- * Whether this visit opens on the 3D view. Desktops do unless they chose the flat desktop
- * (`nx-fullscreen`); phones also do unless they chose the flat view (`nx-mobile-view-mode`) or follow a
- * `?view=model` link. page.tsx decides the same way after hydration.
+ * Whether this visit opens on the 3D view. Default to 3D unless the visitor saved the flat
+ * desktop. A model link overrides the phone preference. page.tsx agrees after hydration.
  *
  * It runs twice: as an inline script before first paint (so the flat desktop is never painted
  * only to be swapped for the 3D view), and at module load to start the 3D code early. The inline

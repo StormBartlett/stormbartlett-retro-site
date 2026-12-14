@@ -545,7 +545,7 @@ body{touch-action:auto}.storm-desktop .desktop{touch-action:pan-x pan-y pinch-zo
 /* Keep the notch outside the painted menu, only on the full phone desktop. */
 [data-flat-home] .storm-desktop.mobile { --phone-menu-height: 30px; }
 [data-flat-home] .storm-desktop.mobile .menubar {
-  top: env(safe-area-inset-top, 0px);
+  top: env(safe-area-inset-top, 0px) !important;
   height: var(--phone-menu-height);
 }
 [data-flat-home] .storm-desktop.mobile .menu-trigger { padding-block: 4px; }
@@ -651,6 +651,7 @@ html[data-boot=model] [data-flat-home]{visibility:hidden}
   .storm-desktop.mobile .menubar-right:has(.exit-desktop) .menu-clock {display:none}
 }
 @media(max-width:430px){
-  .exit-desktop span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  .storm-desktop.mobile .exit-desktop {width:32px;justify-content:center}
+  .exit-desktop .exit-suffix {display:none}
+  .storm-desktop.mobile .exit-desktop {padding-inline:5px;justify-content:center}
+  .storm-desktop.mobile .exit-desktop svg {display:none}
 }

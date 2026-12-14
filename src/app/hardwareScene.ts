@@ -363,3 +363,10 @@ export function quadMatrix3d(w: number, h: number, quad: [number, number][]) {
   const values = [m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]];
   return `matrix3d(${values.map(v => +v.toPrecision(12)).join(",")})`;
 }
+
+/** A compiled model is still hidden until the intro starts. */
+export function rigReveal(loading:boolean, asset:string, current:string, outgoing:string|undefined, progress:number) {
+  if (loading) return 0;
+  if (asset === outgoing) return 1 - progress;
+  return asset === current ? progress : 0;
+}

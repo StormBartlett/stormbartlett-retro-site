@@ -1438,9 +1438,9 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
             </div>
           </button>
           <span className="menu-clock">{clock}</span>
-          {currentViewMode === "desktop" && <button type="button" className="exit-desktop" onClick={toggleViewMode} title="Return to the 3D desk">
+          {currentViewMode === "desktop" && <button type="button" className="exit-desktop" aria-label="Exit to Desktop" onClick={toggleViewMode} title="Return to the 3D desk">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5h5V1m9 10h-5v4M6 5 2 1m8 10 4 4"/></svg>
-            <span>Exit to Desktop</span>
+            <span>Exit<span className="exit-suffix"> to Desktop</span></span>
           </button>}
         </div>
       </header>

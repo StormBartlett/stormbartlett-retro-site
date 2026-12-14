@@ -2,7 +2,7 @@ import {describe,it,expect} from "vitest";
 import * as THREE from "three";
 import {HARDWARE_PROFILES,keyboardStart} from "./hardwareProfiles";
 import {rotatedFootprint} from "./deskPhysics";
-import {alignedDeskObstacles,roundedRect,seamlessCrtBezel,seatSideVents,quadMatrix3d,DESK_Y,FIXED_SCREEN,mergeStaticMeshes,prepareFanRotors,rigAlignment,SCREEN_SCALE,screenFor,SWITCH_POSITION,switchObstacle,transitionAmount,TRANSITION_MS,WARP_MS} from "./hardwareScene";
+import {rigReveal,alignedDeskObstacles,roundedRect,seamlessCrtBezel,seatSideVents,quadMatrix3d,DESK_Y,FIXED_SCREEN,mergeStaticMeshes,prepareFanRotors,rigAlignment,SCREEN_SCALE,screenFor,SWITCH_POSITION,switchObstacle,transitionAmount,TRANSITION_MS,WARP_MS} from "./hardwareScene";
 import {cueActive,swordPose} from "./SwordPedestal";
 import {CAMERA_FOV,DESK_SLAB,deskOutline,frontCamera} from "./deskView";
 
@@ -166,5 +166,19 @@ describe("2D desk placeholder",()=>{
       const p=new THREE.Vector3(x,DESK_Y,z).project(camera);
       expect(outline[i][0]).toBeCloseTo((p.x+1)/2*width,3);expect(outline[i][1]).toBeCloseTo((1-p.y)/2*height,3);
     });
+  });
+});
+
+describe("rig reveal", () => {
+  it("never paints a warm model in the gap before the intro", () => {
+    expect(rigReveal(true, "mac", "mac", undefined, 1)).toBe(0);
+    expect(rigReveal(false, "mac", "mac", "", 0)).toBe(0);
+    expect(rigReveal(false, "mac", "mac", "", .25)).toBe(.25);
+    expect(rigReveal(false, "mac", "mac", undefined, 1)).toBe(1);
+  });
+  it("keeps background models hidden during a swap", () => {
+    expect(rigReveal(false, "pc", "pc", "mac", .25)).toBe(.25);
+    expect(rigReveal(false, "mac", "pc", "mac", .25)).toBe(.75);
+    expect(rigReveal(false, "laptop", "pc", "mac", .25)).toBe(0);
   });
 });
