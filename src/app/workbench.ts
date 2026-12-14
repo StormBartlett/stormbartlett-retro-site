@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /** One local texture for the entire top. Use a fixed seed so grain never shifts on swaps. */
-export function workbenchFinish() {
+export function workbenchFinish(oak: HTMLImageElement) {
   const canvas = document.createElement("canvas");
   canvas.width = 1920;
   canvas.height = 1120;
@@ -12,33 +12,12 @@ export function workbenchFinish() {
     return seed / 4294967296;
   }
 
-  // Long fibres, with the grain sweeping around alternating knots in the veneer.
-  const wood = c.createLinearGradient(0, 0, 0, canvas.height);
-  wood.addColorStop(0, "#452c1f");
-  wood.addColorStop(.55, "#65442f");
-  wood.addColorStop(1, "#50311f");
-  c.fillStyle = wood;
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < 5200; i++) {
-    const y = noise() * 1160 - 20;
-    const start = noise() * 2500 - 650;
-    c.lineWidth = .4 + noise() ** 5 * 3;
-    c.strokeStyle = noise() < .55 ? "#27160c" : "#d6a570";
-    c.globalAlpha = .03 + noise() ** 3 * .19;
-    c.beginPath();
-    const length = start + noise() * 1150;
-    for (let x = start; x < length; x += 18) {
-      const skew = Math.sin(x * .007 + Math.sin(y / 70)) * 5 + Math.sin(x * .019 + y * .026) * 2;
-      const bend = Math.exp(-(((x - 243) / 165) ** 2 + ((y - 692) / 65) ** 2));
-      c.lineTo(x, y + skew + (y - 692) * bend + noise() * .7);
-    }
-    c.stroke();
-  }
-  c.globalAlpha = 1;
+  // Use a single photographed board run across the top, with no repeated knots.
+  c.drawImage(oak, 0, 0, canvas.width, canvas.height);
 
   // A flush inset keeps the playing surface at exactly the collision plane.
   const mat = new Path2D();
-  mat.roundRect(277, 112, 1352, 863, 40);
+  mat.roundRect(277, 112, 1238, 863, 40);
   c.save();
   c.shadowColor = "#170d08ba";
   c.shadowBlur = 13;
@@ -61,7 +40,7 @@ export function workbenchFinish() {
   for (let i = 0; i < 35; i++) {
     c.beginPath();
     for (let y = 80; y < 1030; y += 5) {
-      const x = 1410 + i * 15 + 53 * Math.sin(y / 100 + i / 23) + 21 * Math.sin(y / 47 + i / 19) + 7 * Math.cos(y / 26);
+      const x = 1300 + i * 15 + 53 * Math.sin(y / 100 + i / 23) + 21 * Math.sin(y / 47 + i / 19) + 7 * Math.cos(y / 26);
       c.lineTo(x, y);
     }
     c.stroke();
@@ -74,7 +53,7 @@ export function workbenchFinish() {
   c.lineWidth = 1.6;
   c.setLineDash([5, 4]);
   c.beginPath();
-  c.roundRect(290, 125, 1326, 837, 30);
+  c.roundRect(290, 125, 1212, 837, 30);
   c.stroke();
   c.setLineDash([]);
   c.fillStyle = "#91a19b";

@@ -3,92 +3,136 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useDeskDrag, type DeskBounds } from "./RetroHardware";
 import type { DeskWorld } from "./deskPhysics";
-import { advanceCoffee, freshCoffee } from "./coffee";
+import { advanceCoffee, CUP_BOTTOM, disturbCoffee, freshCoffee, RADIUS, RIM, type Coffee } from "./coffee";
+import { makeSpill } from "./coffeeSpill";
+import { rustLogoPath } from "./rustLogo";
+
+function corkTexture(){
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=256;
+  const c=canvas.getContext("2d")!;
+  c.fillStyle="#795134";c.fillRect(0,0,256,256);
+  let seed=761;
+  const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<16384;i++){
+    c.fillStyle=noise()<.47?"#34190681":"#d7a9786a";
+    c.beginPath();c.ellipse(noise()*256,noise()*256,.4+noise()*2,.3+noise(),noise()*Math.PI,0,2*Math.PI);c.fill();
+  }
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;return map;
+}
 
 function crema(){
   const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
   const c=canvas.getContext("2d")!;
   c.translate(256,256);
-  const g=c.createRadialGradient(0,0,80,0,0,255);
-  g.addColorStop(0,"#bc7235");g.addColorStop(.75,"#d88b48");g.addColorStop(.94,"#ffcf82");g.addColorStop(1,"#704328");
+  const g=c.createRadialGradient(-18,12,40,0,0,256);
+  g.addColorStop(0,"#fff1d4");g.addColorStop(.73,"#f7dfb9");g.addColorStop(.84,"#e5ad70");
+  g.addColorStop(.95,"#ab602b");g.addColorStop(1,"#724125");
   c.fillStyle=g;c.fillRect(-256,-256,512,512);
-  c.fillStyle="#fff4cf";
-  for(let i=0;i<11;i++)for(const sign of [-1,1]){
-    const y=132-i*24,w=165-i*10;
-    c.save();c.scale(sign,1);c.beginPath();c.moveTo(0,y+28);
-    c.bezierCurveTo(w*.65,y+33,w*1.28,y-43,w,y-108);
-    c.bezierCurveTo(w*.93,y-43,w*.39,y-4,0,y+7);c.fill();c.restore();
-  }
-  c.beginPath();c.moveTo(0,196);c.quadraticCurveTo(-24,26,0,-150);c.quadraticCurveTo(24,26,0,196);c.fill();
-  for(const x of [-21,21]){c.beginPath();c.arc(x,-148,30,0,Math.PI*2);c.fill();}
-  for(let i=0;i<520;i++){
-    const a=i*2.39996,r=213+35*Math.sin(i*i);
-    c.fillStyle=i%2?"#ffefbe88":"#70421c66";c.beginPath();c.arc(Math.cos(a)*r,Math.sin(a)*r,.6+i%4*.56,0,Math.PI*2);c.fill();
+  // Centre the original SVG viewBox and dust the foam through a cocoa stencil.
+  c.save();c.scale(14.4,14.4);
+  c.translate(41.583546-27.781801/2,-3.0484439-27.781572/2);
+  c.fillStyle="#602a14";c.fill(new Path2D(rustLogoPath),"evenodd");c.restore();
+  let seed=419;
+  const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<4800;i++){
+    const a=noise()*Math.PI*2,r=i<2900?252*Math.sqrt(noise()):211+noise()*40;
+    const x=Math.cos(a)*r,y=Math.sin(a)*r,size=.5+noise()**4*(r>190?5:2);
+    c.fillStyle=r>190?"#7b401b64":"#ab69312b";c.beginPath();c.arc(x,y,size,0,Math.PI*2);c.fill();
+    c.fillStyle="#fff8dd9a";c.beginPath();c.arc(x-size*.28,y-size*.3,size*.49,0,Math.PI*2);c.fill();
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;
 }
-const wall=[[0,0],[.16,0],[.19,.014],[.198,.046],[.235,.093],[.265,.22],[.275,.411],[.27,.427],[.258,.433],[.245,.42],[.238,.20],[.19,.075],[0,.07]].map(([r,y])=>new THREE.Vector2(r,y));
-const handle=new THREE.CatmullRomCurve3([[.235,.338],[.388,.334],[.41,.22],[.35,.132],[.225,.116]].map(p=>new THREE.Vector3(p[0],p[1],0)));
+const wall=[[0,0],[.188,0],[.21,.008],[.234,.028],[.248,.078],[.257,.412],[.254,.426],[.246,.43],[.238,.425],[.234,.41],[.228,.1],[.21,.068],[0,.062]].map(([r,y])=>new THREE.Vector2(r,y));
+const handle=new THREE.CatmullRomCurve3([[.235,.335],[.368,.334],[.405,.22],[.36,.125],[.227,.111]].map(([x,y])=>new THREE.Vector3(x,y,0)));
+
+// A radial grid keeps the milk in contact with the inner wall as its slope changes.
+function milkSurface(){
+  const geometry=new THREE.RingGeometry(.0001,RADIUS,56,11);
+  geometry.rotateX(-Math.PI/2);
+  return geometry;
+}
+function ripple(surface:THREE.BufferGeometry,c:Coffee){
+  const p=surface.getAttribute("position");
+  const sx=c.x+Math.tan(c.tilt),sz=c.z;
+  const amplitude=Math.min(.017,.025*Math.hypot(c.x,c.z)+.002*Math.hypot(c.vx,c.vz));
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z)/RADIUS;
+    const wave=amplitude*Math.sin(r*9-c.time*18+z*7);
+    const cap=.009*(1-r*r)+.007*r**10;
+    p.setY(i,THREE.MathUtils.clamp(c.level+sx*x+sz*z+wave+cap,CUP_BOTTOM-.004,RIM-.001));
+  }
+  p.needsUpdate=true;surface.computeVertexNormals();
+}
 
 export function Cappuccino({desk,physics,interaction,origin,scale}:{
   desk:DeskBounds;physics:DeskWorld;interaction:(active:boolean)=>void;origin:[number,number,number];scale:number
 }){
   const {groupRef,begin,hover,leave}=useDeskDrag(desk,{width:.62/scale,depth:.54/scale,angle:0},physics,interaction);
   const {invalidate,gl}=useThree();
-  const cup=React.useRef<THREE.Group>(null!),foam=React.useRef<THREE.Mesh>(null!),drops=React.useRef<THREE.InstancedMesh>(null!);
-  const art=React.useMemo(()=>crema(),[]);
-  React.useEffect(()=>()=>art.dispose(),[art]);
-  const sim=React.useRef(freshCoffee()),last=React.useRef({x:origin[0],z:origin[2],vx:0,vz:0});
-  const shade=React.useMemo(()=>new THREE.Color(),[]);
+  const cup=React.useRef<THREE.Group>(null!),drops=React.useRef<THREE.InstancedMesh>(null!),pool=React.useRef<THREE.Mesh>(null!);
+  const cork=React.useMemo(()=>corkTexture(),[]);
+  const art=React.useMemo(()=>crema(),[]),foam=React.useMemo(()=>milkSurface(),[]),spill=React.useMemo(()=>makeSpill(),[]);
+  React.useEffect(()=>()=>{art.dispose();foam.dispose();spill.map.dispose();cork.dispose();},[art,foam,spill,cork]);
+  const sim=React.useRef(freshCoffee()),last=React.useRef({x:origin[0],z:origin[2],vx:0,vz:0,awake:true,paint:-1});
   const probe=React.useMemo(()=>new THREE.Object3D(),[]);
   useFrame((_,delta)=>{
     if(!groupRef.current)return;
     const p=groupRef.current.position,prev=last.current,c=sim.current;
     const dt=Math.max(.008,Math.min(.05,delta));
     const vx=THREE.MathUtils.clamp((p.x-prev.x)*scale/dt,-5,5),vz=THREE.MathUtils.clamp((p.z-prev.z)*scale/dt,-5,5);
+    const displaced=disturbCoffee(c,physics,scale);
+    if(!prev.awake&&!displaced&&!vx&&!vz&&!c.pour)return;
     c.vx+=.87*(prev.vx-vx);c.vz+=.87*(prev.vz-vz);
     Object.assign(prev,{x:p.x,z:p.z,vx,vz});
     const active=advanceCoffee(c,dt,p.x*scale,p.z*scale,vx,vz);
+    const distance=Math.hypot(p.x-origin[0],p.z-origin[2])*scale;
     cup.current.rotation.z=-c.tilt;
-    cup.current.position.y=.165*Math.sin(c.tilt);
-    foam.current.position.y=c.level;
-    foam.current.rotation.set(-Math.PI/2,0,0);
-    foam.current.rotateOnWorldAxis(probe.position.set(0,0,1),THREE.MathUtils.clamp(c.x+c.tilt,-.6,.7));
-    foam.current.rotateOnWorldAxis(probe.position.set(1,0,0),-THREE.MathUtils.clamp(c.z,-.6,.6));
+    cup.current.position.y=.19*Math.abs(Math.sin(c.tilt))+.032*(1-THREE.MathUtils.smoothstep(distance,.28,.55));
+    ripple(foam,c);
     let n=0;
     for(const d of c.drops){
-      if(d.x<desk.minX*scale||d.x>desk.maxX*scale||d.z<desk.minZ*scale||d.z>desk.maxZ*scale)continue;
-      const spread=1+(d.r<.019?1.25:3.1)*(1-Math.exp(-6*d.age));
-      probe.position.set(d.x,d.y+.006,d.z);
-      probe.scale.set(d.r*spread,d.y>0?d.r*1.6:.004+d.r*.14,d.r*spread*.9);
-      probe.updateMatrix();
-      const brightness=d.r<.019?1.8:.75+9*d.r;
-      drops.current.setColorAt(n,shade.setRGB(brightness,brightness,brightness));
-      drops.current.setMatrixAt(n++,probe.matrix);
+      if(d.y<=0)continue;
+      probe.position.set(d.x,d.y,d.z);
+      probe.scale.set(d.r*.79,d.r*(1.18+Math.abs(d.vy)*.5),d.r*.8);
+      probe.quaternion.setFromUnitVectors(up,direction.set(d.vx,d.vy,d.vz).normalize());
+      probe.updateMatrix();drops.current.setMatrixAt(n++,probe.matrix);
     }
-    if(drops.current.instanceColor)drops.current.instanceColor.needsUpdate=true;
     drops.current.count=n;drops.current.instanceMatrix.needsUpdate=true;
-    if(active||vx||vz){gl.shadowMap.needsUpdate=true;invalidate();}
+    if(c.dirty&&(!active||c.time-prev.paint>=1/30)){
+      spill.paint(c.drops,desk,scale,pool.current);prev.paint=c.time;c.dirty=false;
+    }
+    prev.awake=active||!!vx||!!vz;
+    if(prev.awake){gl.shadowMap.needsUpdate=true;invalidate();}
   });
   return <>
+    <group position={origin} scale={1/scale}>
+      <mesh position={[0,.016,0]} receiveShadow><cylinderGeometry args={[.368,.36,.032,64]}/><meshStandardMaterial map={cork} roughness={.94}/></mesh>
+      <mesh position={[0,.031,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[.346,.007,6,64]}/><meshStandardMaterial color="#573a27" roughness={.84}/></mesh>
+    </group>
     <group name="cappuccino" ref={groupRef} position={origin} onPointerOver={hover} onPointerOut={leave}
-      onPointerDown={e=>begin(e,{onTap:()=>{const c=sim.current;if(c.level>.205){c.pour=1.1;invalidate();}}})}>
+      onPointerDown={e=>begin(e,{onTap:()=>{
+        const c=sim.current;
+        if(c.level>CUP_BOTTOM&&!c.pour){
+          c.direction=(groupRef.current?.position.x??0)>(desk.minX+desk.maxX)/2?-1:1;
+          c.pour=1.1;invalidate();
+        }
+      }})}>
       <group scale={1/scale}>
         <group ref={cup}>
-          <mesh castShadow receiveShadow><latheGeometry args={[wall,56]}/><meshStandardMaterial color="#24262c" roughness={.24}/></mesh>
-          <mesh castShadow><tubeGeometry args={[handle,30,.038,10,false]}/><meshStandardMaterial color="#202127" roughness={.22}/></mesh>
-          {[.065,.36,.408].map((y,i)=><mesh key={y} position={[0,y,0]} rotation={[Math.PI/2,0,0]}>
-            <torusGeometry args={[i===0?.214:i===1?.274:.276,i===1?.006:.009,6,48]}/>
-            <meshStandardMaterial color="#aa8e61" metalness={.63} roughness={.27}/></mesh>)}
-          <mesh position={[0,.222,.262]} rotation={[.13,0,.15]}><circleGeometry args={[.084,24]}/><meshStandardMaterial color="#c2ac7e"/></mesh>
-          <mesh position={[.026,.243,.269]} rotation={[.13,0,0]}><circleGeometry args={[.068,24]}/><meshStandardMaterial color="#22242a"/></mesh>
-          <mesh ref={foam} rotation={[-Math.PI/2,0,0]} position={[0,.391,0]}><circleGeometry args={[.249,64]}/><meshStandardMaterial map={art} roughness={.33}/></mesh>
+          <mesh castShadow receiveShadow><latheGeometry args={[wall,64]}/><meshStandardMaterial color="#581627" roughness={.235}/></mesh>
+          <mesh castShadow><tubeGeometry args={[handle,32,.035,12,false]}/><meshStandardMaterial color="#581627" roughness={.235}/></mesh>
+          <mesh geometry={foam} name="milk-foam"><meshStandardMaterial map={art} roughness={.57} side={THREE.DoubleSide}/></mesh>
         </group>
       </group>
     </group>
-    <instancedMesh ref={drops} name="spilled-coffee" args={[undefined,undefined,160]} frustumCulled={false}
-      raycast={()=>{}} position={[0,origin[1],0]} scale={1/scale}>
-      <sphereGeometry args={[1,10,6]}/><meshStandardMaterial color="#673012" roughness={.13} metalness={.12}/>
-    </instancedMesh>
+    <group position={[0,origin[1],0]} scale={1/scale}>
+      <instancedMesh ref={drops} name="spilled-coffee" args={[undefined,undefined,420]} frustumCulled={false} raycast={()=>{}}>
+        <sphereGeometry args={[1,10,6]}/><meshStandardMaterial color="#764020" roughness={.17}/>
+      </instancedMesh>
+      <mesh ref={pool} name="coffee-puddle" visible={false} rotation={[-Math.PI/2,0,0]} raycast={()=>{}} renderOrder={2}>
+        <planeGeometry/><meshBasicMaterial map={spill.map} transparent depthWrite={false} toneMapped={false}/>
+      </mesh>
+    </group>
   </>;
 }
+const up=new THREE.Vector3(0,1,0),direction=new THREE.Vector3();

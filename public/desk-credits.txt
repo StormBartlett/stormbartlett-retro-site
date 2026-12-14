@@ -1,0 +1,2 @@
+- [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks) by Dimitrios Savva via Poly Haven (CC0), cropped and darkened.
+- [Rust Project logo](https://github.com/rust-lang/rust-artwork/blob/master/logo/rust-logo-single-path.svg) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recolored as cocoa on simulated foam.

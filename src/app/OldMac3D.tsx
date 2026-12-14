@@ -6,7 +6,7 @@ import { RendererTrial, type Result } from "./RendererTrial";
 import { workbenchFinish } from "./workbench";
 import { Cappuccino } from "./Cappuccino";
 import { DeskControls } from "./DeskControls";
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as React from "react";
@@ -594,12 +594,20 @@ function ScreenAlignmentGuard({overlayRef,screen,transition}:{overlayRef:React.R
 /** One level desk for every computer; only its finish blends during a switch. */
 function SharedDesk({current,previous,transition,reduced,reveal}:{current:HardwareProfile;previous:HardwareProfile|null;transition:React.RefObject<Transition|null>;reduced:boolean;reveal:{value:number;outgoing:{value:number}}}) {
   const material=React.useRef<THREE.MeshStandardMaterial>(null!);
-  const surface=React.useMemo(()=>workbenchFinish(),[]);
+  const oak=useLoader(THREE.ImageLoader,"/aged-oak.jpg");
+  const surface=React.useMemo(()=>workbenchFinish(oak),[oak]);
   const slab=React.useMemo(()=>{
     const geometry=new RoundedBoxGeometry(...DESK_SLAB.size,3,.032);
     // Project from above so the veneer continues around the bevel without wrapping a second mat onto the edge.
     const {position,uv}=geometry.attributes;
-    for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/DESK_SLAB.size[0]+.5,.5-position.getZ(i)/DESK_SLAB.size[2]);
+    const [width,height,depth]=DESK_SLAB.size;
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),z=position.getZ(i),drop=height/2-position.getY(i);
+      // Fold a strip of oak down the sides so the grain has depth at the lip.
+      const u=x-Math.sign(x)*drop*Math.abs(geometry.attributes.normal.getX(i));
+      const v=z-Math.sign(z)*drop*Math.abs(geometry.attributes.normal.getZ(i));
+      uv.setXY(i,u/width+.5,.5-v/depth);
+    }
     return geometry;
   },[]);
   React.useEffect(()=>()=>{surface.dispose();slab.dispose();},[surface,slab]);
@@ -727,7 +735,7 @@ function ComputerRig({placement,reset,loading,profile,current,previous,transitio
     </CaseBody>)}
     {shown&&<React.Fragment key={home}>
       <Cappuccino desk={desk} physics={physics} interaction={interaction} scale={alignment.scale}
-        origin={[(-1.98-alignment.offset.x)/alignment.scale,alignment.deskY,(1.74-alignment.offset.z)/alignment.scale]}/>
+        origin={[(3.71-alignment.offset.x)/alignment.scale,alignment.deskY,(1.94-alignment.offset.z)/alignment.scale]}/>
       {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} bounds={desk} physics={physics} onInteractionChange={interaction}/>}
       <RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":profile.id==="laptop"?"pebble":"box"} physics={physics} onInteractionChange={interaction}/>
     </React.Fragment>}

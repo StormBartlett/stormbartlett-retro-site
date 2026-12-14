@@ -77,11 +77,16 @@ Optional `--sources <directory>` saves editable `.blend` files. Models use local
 ## On the desk
 
 - Drag a case, monitor or tower by its housing. The live screen stays clickable. Dropping a computer beyond the edge restores the setup.
-- Tap the mug to pour. A sudden stop or a collision can spill coffee too. The simulation uses damped surface motion and ballistic droplets that settle into a puddle. Reset clears the spill and refills the mug.
+- Tap the mug to pour. A sudden stop or a collision can spill coffee too. Watch the foam drop with each pour. Droplets merge into a puddle you can push around with the physical mouse or keyboard. Reset clears the spill and refills the mug.
 - Pull the sword to cycle through the three computers. The pedestal button advances until the workstation.
 - **Enter Desktop** maximizes the Mac. **Exit to Desktop** returns to the desk without closing any apps.
 
 The Git branches `archive/portfolio-live-20261214` and `archive/portfolio-trial-20261214` preserve the previous production source and renderer experiment respectively.
+
+## Desk artwork
+
+- [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks) by Dimitrios Savva via Poly Haven (CC0), cropped and darkened.
+- [Rust Project logo](https://github.com/rust-lang/rust-artwork/blob/master/logo/rust-logo-single-path.svg) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recolored as cocoa on simulated foam.
 
 ## Retro interactions
 

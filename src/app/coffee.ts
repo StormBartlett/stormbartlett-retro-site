@@ -1,41 +1,70 @@
-/** Local coordinates in cup units. The two surface slopes respond to acceleration,
- * then decay as a damped gravity wave. Integrate in short steps even on a slow GPU. */
+import type { DeskBody, DeskWorld } from "./deskPhysics";
+
+/** Coordinates on the desk, in world units relative to the rig's origin. */
 export type Drop = {x:number;y:number;z:number;vx:number;vy:number;vz:number;r:number;age:number};
+export const CUP_BOTTOM=.068, RIM=.43, RADIUS=.236;
 export function freshCoffee(){
-  return {x:0,z:0,vx:0,vz:0,level:.391,time:0,tilt:0,pour:0,drops:[] as Drop[],seed:17};
+  return {x:0,z:0,vx:0,vz:0,level:.399,time:0,tilt:0,pour:0,direction:1,drops:[] as Drop[],seed:17,
+    tracked:new Map<DeskBody,{x:number;z:number}>(),dirty:false};
 }
 export type Coffee=ReturnType<typeof freshCoffee>;
+
+/** A moving base pushes wet coffee ahead of it and leaves a thinner wake.
+ * Sample along each sweep so even a fast mouse flick catches the spill. */
+export function disturbCoffee(c:Coffee,world:DeskWorld,scale:number){
+  let moved=false;
+  for(const body of world.values()){
+    const x=body.x*scale,z=body.z*scale,prev=c.tracked.get(body);
+    if(!prev){c.tracked.set(body,{x,z});continue;}
+    const dx=x-prev.x,dz=z-prev.z,len=Math.hypot(dx,dz);
+    if(len<.0001)continue;
+    for(const d of c.drops){
+      if(d.y>0)continue;
+      const t=Math.max(0,Math.min(1,((d.x-prev.x)*dx+(d.z-prev.z)*dz)/(len*len)));
+      const u=(d.x-prev.x-t*dx)/(scale*body.halfX+d.r),v=(d.z-prev.z-t*dz)/(scale*body.halfZ+d.r);
+      if(Math.abs(u)>1||Math.abs(v)>1)continue;
+      const drag=.23+Math.min(.64,d.r*16),impulse=Math.min(1.3,len*10);
+      d.x+=dx*drag*(1-.7*t);d.z+=dz*drag*(1-.7*t);
+      d.vx=impulse*(dx/len+u*.7);d.vz=impulse*(dz/len+v*.7);
+      d.age=Math.min(d.age,.38);moved=c.dirty=true;
+    }
+    prev.x=x;prev.z=z;
+  }
+  return moved;
+}
+
 export function advanceCoffee(c:Coffee, seconds:number, x:number,z:number,vx:number,vz:number) {
   function noise(){c.seed=(Math.imul(1664525,c.seed)+1013904223)>>>0;return c.seed/4294967296;}
   const dt=Math.min(.06,seconds);
   const count=Math.max(1,Math.ceil(dt*120)),h=dt/count;
   for(let i=0;i<count;i++){
     c.time+=h;
-    c.vx+=(-125*c.x-5.2*c.vx)*h;
-    c.vz+=(-125*c.z-5.2*c.vz)*h;
+    c.vx+=(-120*c.x-5.6*c.vx)*h;
+    c.vz+=(-120*c.z-5.6*c.vz)*h;
     c.x+=c.vx*h;c.z+=c.vz*h;
     c.pour=Math.max(0,c.pour-h);
-    c.tilt=.93*Math.sin(Math.PI*c.pour/1.1)**2;
-    const sx=c.x+Math.sin(c.tilt),sz=c.z, slope=Math.hypot(sx,sz);
-    const overflow=slope*.247+c.level-.423;
-    if(overflow>0 && c.level>.20 && c.drops.length<160){
-      const bead=noise()<.18;
-      const a=Math.atan2(sz,sx)+(noise()-.5)*(bead?1.52:.43), dx=Math.cos(a),dz=Math.sin(a);
-      const speed=.37+noise()*(bead?1.8:.48)+Math.min(1.3,slope),r=bead?.009+noise()*.009:.02+noise()*.021;
-      const lip=.262*Math.cos(c.tilt)+.43*Math.sin(c.tilt);
-      c.drops.push({x:x+dx*lip,y:.43*Math.cos(c.tilt)-.097*Math.sin(c.tilt),z:z+dz*.262,
-        vx:dx*speed+vx*.52,vy:noise()*(bead?1.65:.54)+.08,vz:dz*speed+vz*.52,r,age:0});
-      c.level-=Math.min(.003,overflow*.045);
+    // A less full mug needs to tip further before the liquid reaches the lip.
+    c.tilt=c.direction*(.77+(.399-c.level)*1.15)*Math.sin(Math.PI*c.pour/1.1)**2;
+    const sx=c.x+Math.tan(c.tilt),sz=c.z,slope=Math.hypot(sx,sz);
+    const overflow=slope*RADIUS+c.level-RIM;
+    if(overflow>0 && c.level>CUP_BOTTOM && c.drops.length<420){
+      const bead=noise()<.24;
+      const a=Math.atan2(sz,sx)+(noise()-.5)*(bead?1.65:.36), dx=Math.cos(a),dz=Math.sin(a);
+      const speed=.33+noise()*(bead?1.35:.44)+Math.min(1,slope),r=bead?.008+noise()*.009:.019+noise()*.016;
+      const lip=.254*Math.cos(c.tilt)+RIM*Math.abs(Math.sin(c.tilt));
+      c.drops.push({x:x+dx*lip,y:RIM*Math.cos(c.tilt)-.074*Math.abs(Math.sin(c.tilt)),z:z+dz*.255,
+        vx:dx*speed+vx*.44,vy:noise()*(bead?1.25:.38),vz:dz*speed+vz*.44,r,age:0});
+      c.level=Math.max(CUP_BOTTOM,c.level-Math.min(.00175,overflow*.033)*(bead?.3:1));
     }
     for(const d of c.drops){
       if(d.y>0){
         d.vy-=12*h;d.x+=d.vx*h;d.z+=d.vz*h;d.y+=d.vy*h;
-        if(d.y<=0){d.y=0;d.vx*=.19;d.vz*=.19;}
-      }else if(d.age<1.5){
-        d.age+=h;const friction=Math.exp(-15*h);
-        d.vx*=friction;d.vz*=friction;d.x+=d.vx*h;d.z+=d.vz*h;
+        if(d.y<=0){d.y=0;d.vx*=.22;d.vz*=.22;c.dirty=true;}
+      }else if(d.age<1.3){
+        d.age+=h;const friction=Math.exp(-12*h);
+        d.vx*=friction;d.vz*=friction;d.x+=d.vx*h;d.z+=d.vz*h;c.dirty=true;
       }
     }
   }
-  return c.pour>0 || Math.hypot(c.x,c.z,c.vx,c.vz)>.002 || c.drops.some(d=>d.age<1.5);
+  return c.pour>0 || Math.hypot(c.x,c.z,c.vx,c.vz)>.002 || c.drops.some(d=>d.age<1.3);
 }
