@@ -394,9 +394,21 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
       zoomTo(current()*Math.exp(THREE.MathUtils.clamp(event.deltaY*unit,-240,240)*(event.ctrlKey?.01:.0012)));
     };
     let pinch:{span:number;from:number}|null=null;
+    let rotating:OrbitControlsImpl|null=null;
+    const finishPinch=()=>{
+      pinch=null;
+      if(rotating)rotating.enableRotate=true;
+      rotating=null;
+    };
     const span=(touches:TouchList)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
     const start=(event:TouchEvent)=>{
       if(event.touches.length!==2)return;
+      // If one finger lands on the desktop and one on the canvas, orbit
+      // sees a single contact. Do not let it turn the camera during a pinch.
+      if(controlsRef.current?.enableRotate){
+        rotating=controlsRef.current;
+        rotating.enableRotate=false;
+      }
       pinch={span:Math.max(1,span(event.touches)),from:current()};
       // A second finger turns whatever the first one was doing (a drag, an orbit) into a pinch.
       window.dispatchEvent(new Event("storm-hardware-cancel"));
@@ -406,7 +418,7 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
       if(event.cancelable)event.preventDefault();
       zoomTo(pinch.from*pinch.span/Math.max(1,span(event.touches)));
     };
-    const end=(event:TouchEvent)=>{if(event.touches.length<2)pinch=null;};
+    const end=(event:TouchEvent)=>{if(event.touches.length<2)finishPinch();};
     const gesture=(event:Event)=>event.preventDefault();
     const options={passive:false,capture:true};
     window.addEventListener("storm-hardware-cancel",cancelZoom);
@@ -421,7 +433,7 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
       stage.removeEventListener("touchstart",start,options);stage.removeEventListener("touchmove",move,options);
       stage.removeEventListener("touchend",end,options);stage.removeEventListener("touchcancel",end,options);
       stage.removeEventListener("gesturestart",gesture,options);stage.removeEventListener("gesturechange",gesture,options);
-      pinch=null;
+      finishPinch();
     };
   },[stageRef,screenRef,controlsRef,camera,invalidate,active]);
   // After orbit (-1), before framing (-.5) and the DOM screen projection (0).
