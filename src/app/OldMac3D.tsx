@@ -229,6 +229,8 @@ function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,inval
     const clip=hole.current.visible?`polygon(evenodd,0 0,${size.width}px 0,${size.width}px ${size.height}px,0 ${size.height}px,0 0,${quad.map(([x,y])=>`${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")},${quad[0][0].toFixed(1)}px ${quad[0][1].toFixed(1)}px,0 0)`:"none";
     if(clip!==scratch.clip&&hitRef.current){scratch.clip=clip;hitRef.current.style.clipPath=clip;}
     if(key===scratch.last)return;
+    // A WebKit viewport correction is valid only for the quad it was measured on.
+    if(pin.parentElement?.style.transform)pin.parentElement.style.transform="";
     scratch.last=key;frame.style.width=`${cssWidth}px`;frame.style.height=`${cssHeight}px`;pin.style.transform=transform;
     // The desktop re-clamps its windows once, at the final size.
     if(t>=1&&cssWidth!==scratch.settled){scratch.settled=cssWidth;queueMicrotask(onSettled);}
@@ -377,7 +379,8 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
   const offset=React.useMemo(()=>new THREE.Vector3(),[]);
   React.useEffect(()=>{
     const stage=stageRef.current;
-    if(!stage||!active)return;
+    if(!stage||!active){goal.current=null;return;}
+    const cancelZoom=()=>{goal.current=null;};
     const current=()=>{const controls=controlsRef.current;return goal.current??(controls?camera.position.distanceTo(controls.target):0);};
     const zoomTo=(distance:number)=>{
       const controls=controlsRef.current;
@@ -406,12 +409,14 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
     const end=(event:TouchEvent)=>{if(event.touches.length<2)pinch=null;};
     const gesture=(event:Event)=>event.preventDefault();
     const options={passive:false,capture:true};
+    window.addEventListener("storm-hardware-cancel",cancelZoom);
     stage.addEventListener("wheel",wheel,options);
     stage.addEventListener("touchstart",start,options);stage.addEventListener("touchmove",move,options);
     stage.addEventListener("touchend",end,options);stage.addEventListener("touchcancel",end,options);
     // Safari's own pinch gesture would scale the page.
     stage.addEventListener("gesturestart",gesture,options);stage.addEventListener("gesturechange",gesture,options);
     return()=>{
+      window.removeEventListener("storm-hardware-cancel",cancelZoom);
       stage.removeEventListener("wheel",wheel,options);
       stage.removeEventListener("touchstart",start,options);stage.removeEventListener("touchmove",move,options);
       stage.removeEventListener("touchend",end,options);stage.removeEventListener("touchcancel",end,options);
@@ -419,7 +424,8 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
       pinch=null;
     };
   },[stageRef,screenRef,controlsRef,camera,invalidate,active]);
-  // After OrbitControls' own update (priority -1): only the distance changes, never the direction.
+  // After orbit (-1), before framing (-.5) and the DOM screen projection (0).
+  // Otherwise the desktop uses the preceding frame’s camera during a zoom.
   useFrame((_,delta)=>{
     const controls=controlsRef.current,target=goal.current;
     if(!controls||target===null)return;
@@ -429,7 +435,7 @@ function ZoomGestures({controlsRef,stageRef,screenRef,active}:{controlsRef:Contr
     offset.setLength(done?target:next);camera.position.copy(controls.target).add(offset);
     if(done)goal.current=null;
     invalidate();
-  });
+  },-.75);
   return null;
 }
 
