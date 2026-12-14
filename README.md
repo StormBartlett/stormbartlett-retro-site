@@ -13,11 +13,11 @@ Open the URL printed by Next.js. `npm run build` produces the production build; 
 
 ## Compare the desk renderers
 
-Use a production build for timings. Run `npm run build && npm start` and open [Rust with WebGPU](http://localhost:3000/?renderer=webgpu&rig=rgb) or [Three.js with WebGL](http://localhost:3000/?renderer=webgl&rig=rgb). Both links open the same workstation. The regular home page uses WebGL for 3D. WebGPU needs localhost or HTTPS and a compatible browser and adapter. If startup fails, the panel explains the switch back to WebGL.
+Use a production build for timings. Run `npm run build && npm start` and open [Rust with WebGPU](http://localhost:3000/?renderer=webgpu&rig=rgb) or [Three.js with WebGL](http://localhost:3000/?renderer=webgl&rig=rgb). Both links open the same workstation. The regular home page starts with Rust and WebGPU on supported devices, then falls back to WebGL or the flat desktop. The comparison panel appears only on renderer links. WebGPU needs localhost or HTTPS and a compatible browser and adapter. If startup fails, the panel explains the switch back to WebGL.
 
 1. Choose **Run test** once the models finish loading. Keep the tab in front. You get half a second of warmup and four seconds of camera motion.
 2. Switch renderers in the panel and run again. The panel keeps each computer’s last two results for this visit, one per renderer. Match the pixel dimensions before comparing. Higher fps and lower p95 frame times are better. The browser can cap both at the display refresh rate.
-3. Select **GPU** for a close look at the fans. Drag the physical mouse to move the on-screen pointer. Hold Shift for fine control. Open **Gene Lab** to watch three web workers evolve routes through the same points.
+3. Select **GPU** for a close look at the fans. Drag the physical mouse to move the on-screen pointer. Hold Shift for fine control.
 
 The Rust build owns the canvas through `wgpu`. The desktop, scene graph, camera and pointer handling stay shared in React and Three.js. The bridge caches geometry and submits transforms and materials to WebAssembly. The custom WGSL lighting differs from WebGL, so compare the appearance too. Frame timings include browser scheduling and JavaScript work.
 
@@ -59,7 +59,7 @@ Notes, task lists, artwork, postcard drafts, compositions, preferences, and scor
 
 `PortfolioApps.tsx` is the lazy-loaded app registry and shared launcher. Each mini app owns its component and CSS module under `src/app/apps`. `finderModel.ts` validates stored visitor files and rejects filesystem cycles and app injection. `DesktopOS.tsx` owns windows and legacy desktop interactions; `storm-app-focus` pauses background games. `RetroHardware.tsx` creates the keyboard and mouse using instanced keys and a local label atlas; its gesture events connect to desktop actions. The physical mouse moves a screen pointer and activates controls; physical keys type into the last focused input. Drag/throw either device, or use Reset desk to bring them back.
 
-The 3D scene is optional. Phone desktop mode avoids a WebGL dependency. Desktop/model view and CSS3D screen alignment need real-device checks in iOS Safari, Chrome iOS, and embedded webviews before claiming complete cross-browser parity. See `docs/portfolio-review.md` for the review findings.
+The default desktop and phone view is 3D. The flat desktop preference is remembered separately for each. Desktop/model view and CSS3D screen alignment need real-device checks in iOS Safari, Chrome iOS, and embedded webviews before claiming complete cross-browser parity. See `docs/portfolio-review.md` for the review findings.
 
 ## Hardware collection
 
@@ -73,6 +73,15 @@ Regenerate geometry and the manifest with Blender 4.1 or later:
 
 Optional `--sources <directory>` saves editable `.blend` files. Models use local geometry/materials and no remote textures. The selected hardware loads first. Other models warm up in the background. The three rigs use the same OS with responsive screen sizes rather than separate app implementations.
 
+
+## On the desk
+
+- Drag a case, monitor or tower by its housing. The live screen stays clickable. Dropping a computer beyond the edge restores the setup.
+- Tap the mug to pour. A sudden stop or a collision can spill coffee too. The simulation uses damped surface motion and ballistic droplets that settle into a puddle. Reset clears the spill and refills the mug.
+- Pull the sword to cycle through the three computers. The pedestal button advances until the workstation.
+- **Enter Desktop** maximizes the Mac. **Exit to Desktop** returns to the desk without closing any apps.
+
+The Git branches `archive/portfolio-live-20261214` and `archive/portfolio-trial-20261214` preserve the previous production source and renderer experiment respectively.
 
 ## Retro interactions
 
