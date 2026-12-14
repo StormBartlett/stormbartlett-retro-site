@@ -107,8 +107,8 @@ function useSwordParts() {
   return parts;
 }
 
-export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, onWarm, deskY, oldDeskY, scale, oldScale, transition, cue, reduced, portalRef, reveal }: {
-  index: number; label: string; isLast: boolean; busy: boolean; onForward: () => void; onPull: () => void; onWarm: () => void;
+export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward, onPull, onWarm, deskY, oldDeskY, scale, oldScale, transition, cue, reduced, portalRef, reveal }: {
+  index: number; label: string; isLast: boolean; rewindTo?: string; busy: boolean; onForward: () => void; onPull: () => void; onWarm: () => void;
   deskY: number; oldDeskY: number; scale: number; oldScale: number; transition: React.RefObject<SwitchTransition | null>;
   cue: React.RefObject<SwordCue | null>; reduced: boolean; portalRef: React.RefObject<HTMLDivElement>;
   /** Shared intro reveal: the pedestal materialises with the first computer. */
@@ -169,11 +169,11 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
       sparkPose.updateMatrix();sparks.current.setMatrixAt(i,sparkPose.matrix);
     }
     sparks.current.instanceMatrix.needsUpdate=true;
-    // The last machine's gem glows faintly: the only visible hint that the sword does something.
-    const idleHint = isLast && !busy ? .55 + .25 * Math.sin(now / 700) : .15;
+    // Only the machines with an earlier era get a glowing hint.
+    const idleHint = rewindTo && !busy ? .55 + .25 * Math.sin(now / 700) : .15;
     const power = Math.max(idleHint, pose.hum * 2.4, pose.lift * 4, HARDWARE_FX.glow.value * 4);
     gem.current.emissiveIntensity = power;
-    rune.current.emissiveIntensity = Math.max(isLast ? .35 : .05, pose.hum * 1.8, HARDWARE_FX.glow.value * 3, pose.lift * 2);
+    rune.current.emissiveIntensity = Math.max(rewindTo ? .35 : .05, pose.hum * 1.8, HARDWARE_FX.glow.value * 3, pose.lift * 2);
     const press = Math.max(0, pressed.current - now) / 140;
     button.current.emissiveIntensity = busy ? .9 : .45 + press;
     // The hint pulse rides on frames that render anyway (the RTX fans); it never requests its own.
@@ -218,15 +218,15 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
       <mesh geometry={brass} castShadow>{gold}</mesh>
       {/* Hidden handle target: drag up (or click/Enter) to pull the sword. */}
       <Html transform center wrapperClass={styles.htmlPortal} portal={portalRef} position={[0, .15, .05]} scale={.36} zIndexRange={[150, 101]}>
-        <button type="button" className={styles.swordHit} aria-label="Pull the sword" title="Pull to change computers"
+        {rewindTo && <button type="button" className={styles.swordHit} disabled={busy} aria-label={`Pull the sword to return to ${rewindTo}`} title={`Go back to ${rewindTo}`}
           onPointerDown={event => { stop(event); drag.current = { id: event.pointerId, y: event.clientY, done: false }; try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} }}
           onPointerMove={event => { const d = drag.current; if (d && d.id === event.pointerId && !d.done && d.y - event.clientY > 14) { d.done = true; pull(); } }}
           onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }} onPointerCancel={() => { drag.current = null; }}
-          onClick={event => { stop(event); if (!drag.current?.done) pull(); }} />
+          onClick={event => { stop(event); if (!drag.current?.done) pull(); }} />}
       </Html>
     </group>
     <Html transform center wrapperClass={styles.htmlPortal} portal={portalRef} position={[0, .14, .34]} scale={.36} zIndexRange={[150, 101]}>
-      <button type="button" className={styles.switchHit} aria-label={isLast ? `Next computer. Current: ${label}, the last one` : `Next computer. Current: ${label}`} title="Next computer"
+      <button type="button" className={styles.switchHit} disabled={busy} aria-label={isLast ? "Hint for going back in time" : `Next computer. Current: ${label}`} title={isLast ? "Pull the sword to go back" : "Next computer"}
         onFocus={onWarm} onPointerEnter={onWarm} onPointerDown={stop} onClick={event => { stop(event); forward(); }} />
     </Html>
   </group>;

@@ -12,7 +12,8 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as React from "react";
 import * as THREE from "three";
 import { reportInteraction, RetroKeyboard, RetroMouse, useDeskDrag, type DeskBounds } from "./RetroHardware";
-import type { DeskWorld, DeskBody } from "./deskPhysics";
+import { useSurfaceGesture } from "./useSurfaceGesture";
+import { moveCursor, type DeskWorld, type DeskBody } from "./deskPhysics";
 import { readStoredSetting, useIsMobileViewport, useMediaQuery, writeStoredSetting } from "./FullscreenContext";
 import { CAMERA_FOV, DESK_SLAB, frontCamera } from "./deskView";
 import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, keyboardStart, ROUNDED_MAC_ASSET, type HardwareProfile } from "./hardwareProfiles";
@@ -132,13 +133,27 @@ function HardwareModel({ tower, profile, onInteractionChange, enabled, reveal, s
     window.addEventListener("pointerup",end);window.addEventListener("pointercancel",end);window.addEventListener("blur",blur);window.addEventListener("storm-hardware-cancel",blur);
     return()=>{end();window.removeEventListener("pointerup",end);window.removeEventListener("pointercancel",end);window.removeEventListener("blur",blur);window.removeEventListener("storm-hardware-cancel",blur);};
   },[invalidate]);
+  const gesture=useSurfaceGesture(onInteractionChange);
+  const cursor=React.useRef({u:.5,v:.5});
+  const publish=()=>window.dispatchEvent(new CustomEvent("storm-hardware-pointer",{detail:{...cursor.current}}));
   const down=(event:ThreeEvent<PointerEvent>)=>{
     let hit:THREE.Object3D|null=event.object;
     while(hit && !hit.userData.key && !hit.userData.control) hit=hit.parent;
     if(!enabled || !hit || (event.pointerType==="mouse" && event.button!==0)) return;
     event.stopPropagation();
-    const key=hit.userData.control==="trackpad"?"Meta":hit.userData.key;
     if(press.current) return;
+    if(hit.userData.control==="trackpad"){
+      // Relative motion lets a finger lift and continue, even on a small phone.
+      const width=THREE.MathUtils.clamp(gl.domElement.clientWidth*.18,100,270);
+      const pad={minX:0,maxX:width,minZ:0,maxZ:width*.6};
+      gesture(event,(dx,dy,precise)=>{
+        moveCursor(cursor.current,dx,dy,pad,precise);publish();
+      },()=>{
+        publish();window.dispatchEvent(new CustomEvent("storm-hardware-click"));
+      });
+      publish();return;
+    }
+    const key=hit.userData.key;
     const capture=event.target as unknown as {setPointerCapture(id:number):void;releasePointerCapture(id:number):void};
     try{capture.setPointerCapture(event.pointerId);}catch{}
     press.current={object:hit,y:hit.position.y,key,pointer:event.pointerId,x:event.clientX,cy:event.clientY,capture};
@@ -737,7 +752,7 @@ function ComputerRig({placement,reset,loading,profile,current,previous,transitio
       <Cappuccino desk={desk} physics={physics} interaction={interaction} scale={alignment.scale}
         origin={[(3.71-alignment.offset.x)/alignment.scale,alignment.deskY,(1.94-alignment.offset.z)/alignment.scale]}/>
       {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} bounds={desk} physics={physics} onInteractionChange={interaction}/>}
-      <RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":profile.id==="laptop"?"pebble":"box"} physics={physics} onInteractionChange={interaction}/>
+      {profile.id!=="laptop"&&<RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":"box"} physics={physics} onInteractionChange={interaction}/>}
     </React.Fragment>}
   </group>;
 }
@@ -838,21 +853,19 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const available=profiles.filter(profile=>!failed.includes(profile.asset));
   const position=available.findIndex(profile=>profile.id===selected);
   const isLast=position===available.length-1;
-  const following=available[position+1]??available[0]??current;
+  const following=available[position+1],earlier=available[position-1];
   const busy=trial||selected!==current.id||!!previous||pulling||intro!=="done";
-  const warm=()=>{useGLTF.preload(following.asset);setLibrary(value=>value.includes(following.id)?value:[...value,following.id]);};
+  const warm=()=>{if(!following)return;useGLTF.preload(following.asset);setLibrary(value=>value.includes(following.id)?value:[...value,following.id]);};
   const forward=()=>{
     if(busy)return;
     if(isLast){swordCue.current={kind:"hum",start:performance.now()};setNotice("The sword hums.");return;}
     mark(`switch-click:${following.id}`);pendingMode.current="scan";setNotice("");select(following.id);
   };
   const pull=()=>{
-    if(busy)return;
-    if(available.length<2){swordCue.current={kind:"rattle",start:performance.now()};setNotice("The sword will not budge.");return;}
-    const first=following;
-    mark(`switch-click:${first.id}`);swordCue.current={kind:"pull",start:performance.now()};setPulling(true);setNotice("");
-    setLibrary(value=>value.includes(first.id)?value:[...value,first.id]);
-    setTimeout(()=>{pendingMode.current="warp";select(first.id);},reduced?0:PULL_RISE_MS);
+    if(busy||!earlier)return;
+    mark(`switch-click:${earlier.id}`);swordCue.current={kind:"pull",start:performance.now()};setPulling(true);setNotice("");
+    setLibrary(value=>value.includes(earlier.id)?value:[...value,earlier.id]);
+    setTimeout(()=>{pendingMode.current="warp";select(earlier.id);},reduced?0:PULL_RISE_MS);
   };
   const rigFailure=React.useCallback((asset:string)=>{
     setFailed(value=>value.includes(asset)?value:[...value,asset]);
@@ -934,7 +947,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <FirstFrameGate onWarm={warmed}/>
         <SceneCompileGate ready={prepared.includes(current.asset)} onCompiled={()=>setSceneCompiled(true)}/>
         <FxDriver transition={transition} reduced={reduced} intro={introReveal} introDone={intro==="done"} onFirstFrame={onFirstFrame}/>
-        <SwordPedestal portalRef={screenOverlayRef} index={index} label={PLAQUE_LABELS[profiles[index].id]} isLast={isLast} busy={busy} onForward={forward} onPull={pull} onWarm={warm}
+        <SwordPedestal portalRef={screenOverlayRef} index={index} label={PLAQUE_LABELS[profiles[index].id]} isLast={isLast} rewindTo={earlier?.label} busy={busy} onForward={forward} onPull={pull} onWarm={warm}
           deskY={DESK_Y} oldDeskY={DESK_Y} scale={1} oldScale={1} transition={transition} cue={swordCue} reduced={reduced} reveal={introReveal}/>
         <TimeWarpFX transition={transition} cue={swordCue} reduced={reduced} deskY={DESK_Y} oldDeskY={DESK_Y} forming={intro==="loading"}/>
         <SharedDesk current={current} previous={previous} transition={transition} reduced={reduced} reveal={introReveal}/>
@@ -970,6 +983,6 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     </aside>}
     <DeskControls current={current.id} busy={busy} unavailable={profiles.filter(p=>failed.includes(p.asset)).map(p=>p.id)}
       select={select} reset={reset}/>
-    <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}. Press the button on the sword's stone to switch computer.`}</span>
+    <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}. ${earlier?"Pull the sword to go back. ":""}${following?"Press the stone button to move forward.":""}`}</span>
   </div>;
 }

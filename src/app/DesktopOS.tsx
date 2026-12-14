@@ -343,7 +343,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     };
     const onHardwarePointer = (event: Event) => {
       const {u,v} = (event as CustomEvent<{u:number;v:number}>).detail ?? {};
-      const cursor=hardwareCursorRef.current, desktop=desktopRef.current;
+      const cursor=hardwareCursorRef.current, desktop=cursor?.parentElement;
       if(!cursor || !desktop || !Number.isFinite(u) || !Number.isFinite(v)) return;
       cursor.style.transform = `translate(${Math.max(0,Math.min(1,u)) * (desktop.clientWidth - 20)}px,${Math.max(0,Math.min(1,v)) * (desktop.clientHeight - 24)}px)`;
       cursor.style.display="block";
@@ -356,7 +356,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
         if(!point)return;
         const x=point.left, y=point.top;
         const hit=document.elementFromPoint(x,y);
-        if(!hit || !desktopRef.current?.contains(hit))return;
+        if(!hit || !cursor.parentElement?.contains(hit))return;
         const control=hit.closest<HTMLElement>("button,a,input,textarea,select");
         if(control) {control.focus();control.click();return;}
         if(hit && hit.closest(".desktop")) {
@@ -1337,6 +1337,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
 
   return (
     <div className={rootClass || undefined}>
+      <div ref={hardwareCursorRef} className="hardware-screen-cursor" aria-hidden="true"><i style={{position:"absolute",top:1,left:1,width:0,height:0}}/></div>
       <header ref={menubarRef} className="menubar" role="banner" aria-label="Menu Bar">
         <nav className="menubar-left" aria-label="Primary">
           <div className={`menu ${openMenu === "apple" ? "is-open" : ""}`}>
@@ -1446,7 +1447,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
       </header>
 
       <main id="desktop" className="desktop" ref={desktopRef} data-dropzone="desktop" onContextMenu={onContextMenu} onMouseDown={onDesktopMouseDown}>
-        <div ref={hardwareCursorRef} className="hardware-screen-cursor" aria-hidden="true"><i style={{position:"absolute",top:1,left:1,width:0,height:0}}/></div>
         {icons.filter(icon => !isMobile || shownOnMobile(icon)).map((icon) => (
           <DesktopIcon
             key={icon.id}
