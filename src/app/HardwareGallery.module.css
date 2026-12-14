@@ -8,7 +8,7 @@
 /* Transparent hit areas over the pedestal's real button and the sword's grip. */
 .switchHit,.swordHit{display:block;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .switchHit{width:34px;height:30px}
-.swordHit{width:24px;height:44px;cursor:grab}
+.swordHit{width:38px;height:62px;cursor:grab}
 .swordHit:active{cursor:grabbing}
 .switchHit:focus-visible,.swordHit:focus-visible{outline:2px dashed #fff4c6;outline-offset:2px}
 .switchHit:active{background:#0002}

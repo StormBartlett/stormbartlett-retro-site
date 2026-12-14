@@ -15,8 +15,8 @@ export type SwordCue = { kind: "rattle" | "hum" | "pull"; start: number };
 
 /** Guard height above the desk; .55 of blade shows above the stone, .35 stays buried. */
 const GUARD_Y = .93;
-const PULL_LIFT = .58;
-const PULL_RISE_MS = 300;
+const PULL_LIFT = .94;
+export const PULL_RISE_MS = 430;
 const CUE_MS = { rattle: 420, hum: 1300 };
 /** Deterministic motes: same layout every visit, and pure for React. */
 function seeded(seed: number) {
@@ -28,7 +28,9 @@ const smooth = (t: number) => { const x = THREE.MathUtils.clamp(t, 0, 1); return
 export function swordPose(now: number, cue: SwordCue | null, change: SwitchTransition | null, reduced: boolean) {
   let lift = 0, shake = 0, hum = 0;
   if (cue?.kind === "pull") {
-    lift = reduced ? PULL_LIFT : PULL_LIFT * smooth((now - cue.start) / PULL_RISE_MS);
+    const phase = (now - cue.start) / PULL_RISE_MS;
+    lift = reduced ? PULL_LIFT : PULL_LIFT * smooth((phase - .16) / .84);
+    if (!reduced) shake = .034 * Math.sin(phase * 21) * (1 - smooth(phase * 1.6));
     if (change?.mode === "warp") {
       const t = transitionAmount(now, change.start, reduced, change.duration);
       lift *= 1 - smooth((t - .72) / .28);
@@ -92,7 +94,27 @@ function useSwordParts() {
       new THREE.BoxGeometry(.008, length, .004).rotateZ(angle).translate(x, y, 0).rotateX(FACE.tilt).translate(0, FACE.y, FACE.apothem + .001).rotateY((face + 1) * Math.PI / 4))).flat())!;
     // Flat faces, not corners, point at the camera.
     const stone = stoneGeometry().rotateY(Math.PI / 8);
-    return { bladeGeometry: swordBladeGeometry(), guardGeometry, brass, grip, wraps, gems, runes, stone };
+    const edging = mergeGeometries([[.327,.098],[.267,.126],[.241,.326],[.248,.374]].map(([r,y])=>
+      new THREE.TorusGeometry(r,.009,6,8).rotateX(Math.PI/2).rotateY(Math.PI/8).translate(0,y,0)))!;
+    const crystals = mergeGeometries(Array.from({length:14},(_,i)=>{
+      const angle=(i+1)*Math.PI*2/15;
+      const size=.035+.025*Math.sin(i*7)**2;
+      return new THREE.OctahedronGeometry(size).scale(.82,1.25+.87*Math.cos(i*3)**2,1)
+        .rotateX(.27).translate(0,.145,.283).rotateY(angle);
+    }))!;
+    const filigree = mergeGeometries([-1,1].flatMap(side=>[
+      new THREE.BoxGeometry(.009,.61,.002).toNonIndexed().translate(0,-.386,.012*side),
+      ...[0,1,2].map(i=>new THREE.OctahedronGeometry(.021-i*.003).scale(.83,1.6,.26).translate(0,-.112-i*.074,.014*side)),
+      new THREE.OctahedronGeometry(.027).scale(.9,1.38,.55).translate(.157*side,.052,.024)
+    ]))!;
+    const spiral = mergeGeometries([0,Math.PI].map(phase=>{
+      const path=Array.from({length:65},(_,i)=>{
+        const t=i/64,angle=t*9.5+phase,r=.105+.18*Math.sin(t*Math.PI);
+        return new THREE.Vector3(r*Math.cos(angle),t*1.62,r*Math.sin(angle));
+      });
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),72,.009,5,false);
+    }))!;
+    return { spiral,edging,crystals,filigree,bladeGeometry: swordBladeGeometry(), guardGeometry, brass, grip, wraps, gems, runes, stone };
   }, []);
   React.useEffect(() => () => Object.values(parts).forEach(geometry => geometry.dispose()), [parts]);
   return parts;
@@ -106,11 +128,23 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
   reveal?: { value: number; outgoing?: { value: number } };
 }) {
   const invalidate = useThree(state => state.invalidate);
-  const { bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
+  const { spiral,edging,crystals,filigree,bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
   const plaque = React.useMemo(() => plaqueTexture(index), [index]);
   React.useEffect(() => () => plaque.dispose(), [plaque]);
   const root = React.useRef<THREE.Group>(null!), sword = React.useRef<THREE.Group>(null!);
   const gem = React.useRef<THREE.MeshStandardMaterial>(null!), rune = React.useRef<THREE.MeshStandardMaterial>(null!), button = React.useRef<THREE.MeshStandardMaterial>(null!);
+  const vortex=React.useRef<THREE.Group>(null!);
+  const aura=React.useRef<THREE.MeshBasicMaterial>(null!);
+  const halo=React.useMemo(()=>{
+    const canvas=document.createElement("canvas");canvas.width=canvas.height=128;
+    const ctx=canvas.getContext("2d")!,light=ctx.createRadialGradient(64,64,0,64,64,64);
+    light.addColorStop(0,"#ffffff");light.addColorStop(.26,"#489cffb0");light.addColorStop(1,"#0045ff00");
+    ctx.fillStyle=light;ctx.fillRect(0,0,128,128);
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;return map;
+  },[]);
+  React.useEffect(()=>()=>halo.dispose(),[halo]);
+  const sparks=React.useRef<THREE.InstancedMesh>(null!);
+  const sparkPose=React.useMemo(()=>new THREE.Object3D(),[]);
   const pressed = React.useRef(0);
   React.useLayoutEffect(() => {
     if (!reveal) return;
@@ -127,7 +161,27 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
     const pose = swordPose(now, cue.current, change, reduced);
     sword.current.position.y = GUARD_Y + pose.lift;
     sword.current.rotation.z = pose.shake;
-    sword.current.rotation.y = pose.lift * 1.6;
+    const strength=pose.lift/PULL_LIFT;
+    const phase=cue.current?.kind==="pull"?(now-cue.current.start)/1000:0;
+    sword.current.rotation.y = reduced ? 0 : strength*(Math.sin(phase*4)*.5+.4);
+    if(!reduced)sword.current.position.y+=strength*Math.sin(phase*7)*.036;
+    // Real geometry works in both renderers. As the relic lifts, the points
+    // leave the garnet facets and climb around the open socket.
+    const flare=reduced?0:Math.max(strength,pose.hum);
+    vortex.current.visible=flare>.01;
+    vortex.current.scale.setScalar(Math.max(.001,flare));
+    vortex.current.rotation.y=phase*5;
+    aura.current.opacity=flare*.9;
+    for(let i=0;i<36;i++){
+      const fraction=(i*.61803+phase*.92)%1,angle=i*2.4+phase*3;
+      const radius=.26+flare*(.09+.13*Math.sin(i*2+phase*4));
+      const pulse=.5+.5*Math.sin(i*19+(reduced?0:now*.005));
+      const size=(.004+.016*pulse**6)*(1+flare);
+      sparkPose.position.set(radius*Math.sin(angle),.14+fraction*(.25+flare*1.72),radius*Math.cos(angle));
+      sparkPose.scale.set(size*.65,size*(1.4+flare*1.8),size*.65);
+      sparkPose.updateMatrix();sparks.current.setMatrixAt(i,sparkPose.matrix);
+    }
+    sparks.current.instanceMatrix.needsUpdate=true;
     // The last machine's gem glows faintly: the only visible hint that the sword does something.
     const idleHint = isLast && !busy ? .55 + .25 * Math.sin(now / 700) : .15;
     const power = Math.max(idleHint, pose.hum * 2.4, pose.lift * 4, HARDWARE_FX.glow.value * 4);
@@ -145,8 +199,24 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
   const gold = <meshStandardMaterial color="#c9a24d" metalness={.85} roughness={.3} envMapIntensity={1.3} />;
   return <group position={[SWITCH_POSITION[0], deskY, SWITCH_POSITION[2]]} ref={root}>
     {/* Stone: one stepped octagonal plinth with carved marks on every face but the plaque's. */}
-    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.96} /></mesh>
-    <mesh geometry={runes}><meshStandardMaterial ref={rune} color="#1d3a4a" emissive="#57d6ff" emissiveIntensity={.05} roughness={.6} /></mesh>
+    <group ref={vortex} position={[0,STONE_TOP,0]} visible={false}>
+      <mesh geometry={spiral}><meshBasicMaterial color="#54d6ff" transparent opacity={.83} blending={THREE.AdditiveBlending} depthWrite={false}/></mesh>
+      <mesh position={[0,.007,0]} rotation={[-Math.PI/2,0,0]}><torusGeometry args={[.26,.012,6,48]}/><meshBasicMaterial color="#b9ffff"/></mesh>
+      {[0,Math.PI/2].map(angle=><mesh key={angle} position={[0,.67,0]} rotation={[0,angle,0]}>
+        <planeGeometry args={[1.15,2.58]}/><meshBasicMaterial map={halo} side={THREE.DoubleSide} transparent opacity={.69} depthWrite={false} blending={THREE.AdditiveBlending}/>
+      </mesh>)}
+    </group>
+    <mesh position={[0,.014,0]} rotation={[-Math.PI/2,0,0]}>
+      <planeGeometry args={[2.8,2.8]}/><meshBasicMaterial ref={aura} map={halo} transparent depthWrite={false} blending={THREE.AdditiveBlending}/>
+    </mesh>
+    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.28} metalness={.28}/></mesh>
+    <mesh geometry={edging}>{gold}</mesh>
+    <mesh geometry={crystals} castShadow><meshStandardMaterial color="#c41638" emissive="#ab031a" emissiveIntensity={.49} roughness={.12} metalness={.32} flatShading/></mesh>
+    <instancedMesh ref={sparks} args={[undefined,undefined,36]} frustumCulled={false} raycast={()=>{}}>
+      <octahedronGeometry args={[1]}/><meshStandardMaterial color="#fff4dc" emissive={busy?"#45cfff":"#ffa589"} emissiveIntensity={1.2}/>
+    </instancedMesh>
+    <mesh position={[0,STONE_TOP+.003,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[.115,.009,6,32]}/>{gold}</mesh>
+    <mesh geometry={runes}><meshStandardMaterial ref={rune} color="#ffc37c" emissive="#42d8ff" emissiveIntensity={.05} roughness={.6} /></mesh>
     {/* Slot in the cap where the blade enters. */}
     <mesh position={[0, STONE_TOP + .001, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[.12, .036]} /><meshBasicMaterial color="#151614" /></mesh>
     {/* Plaque and the forward button, set into the front faces. */}
@@ -157,14 +227,15 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
     </group>
     <group ref={sword} position={[0, GUARD_Y, 0]}>
       <mesh geometry={bladeGeometry} castShadow><meshStandardMaterial vertexColors metalness={.82} roughness={.2} envMapIntensity={1.6} /></mesh>
-      <mesh geometry={guardGeometry} castShadow><meshStandardMaterial color="#27488a" metalness={.6} roughness={.28} envMapIntensity={1.2} /></mesh>
+      <mesh geometry={filigree}><meshStandardMaterial color="#1787c7" emissive="#14bfff" emissiveIntensity={1.4} roughness={.14}/></mesh>
+      <mesh geometry={guardGeometry} castShadow><meshStandardMaterial color="#244dc7" metalness={.6} roughness={.28} envMapIntensity={1.2} /></mesh>
       <mesh geometry={gems}><meshStandardMaterial ref={gem} color="#2b8fb0" emissive="#6ee6ff" emissiveIntensity={.2} roughness={.12} flatShading /></mesh>
       <mesh geometry={grip} castShadow><meshStandardMaterial color="#1a2542" roughness={.88} /></mesh>
-      <mesh geometry={wraps}><meshStandardMaterial color="#3d5ea6" roughness={.7} /></mesh>
+      <mesh geometry={wraps}><meshStandardMaterial color="#dab476" roughness={.7} /></mesh>
       <mesh geometry={brass} castShadow>{gold}</mesh>
       {/* Hidden handle target: drag up (or click/Enter) to pull the sword. */}
       <Html transform center wrapperClass={styles.htmlPortal} portal={portalRef} position={[0, .15, .05]} scale={.36} zIndexRange={[150, 101]}>
-        <button type="button" className={styles.swordHit} aria-label="Pull the sword" title=""
+        <button type="button" className={styles.swordHit} aria-label="Pull the sword" title="Pull to change computers"
           onPointerDown={event => { stop(event); drag.current = { id: event.pointerId, y: event.clientY, done: false }; try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} }}
           onPointerMove={event => { const d = drag.current; if (d && d.id === event.pointerId && !d.done && d.y - event.clientY > 14) { d.done = true; pull(); } }}
           onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }} onPointerCancel={() => { drag.current = null; }}
@@ -233,13 +304,13 @@ export function TimeWarpFX({ transition, cue, reduced, deskY: targetDeskY, oldDe
     // Eases in while forming and back out under the warp-in, so the two never step.
     idle.current = THREE.MathUtils.damp(idle.current, forming && !reduced ? .42 : 0, 5, Math.min(delta, .05));
     if (!forming && idle.current < .004) idle.current = 0;
-    const glow = reduced ? 0 : Math.max(idle.current * (.88 + .12 * Math.sin(now / 300)), warp ? Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.08)), .7) : pose.lift / PULL_LIFT * .35);
+    const glow = reduced ? 0 : Math.max(idle.current * (.88 + .12 * Math.sin(now / 300)), warp ? Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.08)), .7) : pose.lift / PULL_LIFT * .78);
     HARDWARE_FX.glow.value = glow;
     group.current.visible = glow > .002;
     if (!group.current.visible) { light.current.intensity = 0; return; }
     const time = now / 1000, deskY = THREE.MathUtils.lerp(oldDeskY, targetDeskY, change ? transitionAmount(now, change.start, reduced, change.duration) : 1);
     motes.material.uniforms.time.value = time; motes.material.uniforms.glow.value = glow; motes.material.uniforms.pixel.value = gl.getPixelRatio();
-    motes.material.uniforms.origin.value.set(.25, deskY, .2);
+    motes.material.uniforms.origin.value.set(cue.current?.kind==="pull"?SWITCH_POSITION[0]:.25, deskY, .2);
     beam.uniforms.glow.value = glow; beam.uniforms.time.value = time;
     column.current.position.set(SWITCH_POSITION[0], deskY + STONE_TOP + 2.6, SWITCH_POSITION[2]);
     column.current.scale.set(.6 + glow * 1.2, 1, .6 + glow * 1.2);

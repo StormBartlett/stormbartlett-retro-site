@@ -191,13 +191,13 @@ export const STONE_PROFILE: [number, number][] = [
 export const STONE_TOP = STONE_PROFILE[STONE_PROFILE.length - 1][1];
 
 /**
- * Stepped octagonal plinth as one faceted mesh. Each face gets a slightly different grey so it
+ * Stepped octagonal plinth as one faceted mesh. Each face gets a slightly different garnet hue so it
  * reads as hewn stone; the layout is seeded, so it is identical on every visit.
  */
 export function stoneGeometry(sides = 8, seed = 1986) {
   let state = seed;
   const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
-  const positions: number[] = [], colors: number[] = [], base = new THREE.Color("#6d706c"), color = new THREE.Color();
+  const positions: number[] = [], colors: number[] = [], base = new THREE.Color("#921432"), color = new THREE.Color();
   const corner = (radius: number, y: number, side: number) => {
     const angle = side / sides * Math.PI * 2;
     return [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
@@ -212,7 +212,7 @@ export function stoneGeometry(sides = 8, seed = 1986) {
     const tier = .92 + .16 * y0 / STONE_TOP;
     for (let side = 0; side < sides; side++) {
       const a = corner(r0, y0, side), b = corner(r0, y0, side + 1), c = corner(r1, y1, side), d = corner(r1, y1, side + 1);
-      face([a, b, d, a, d, c], tier * (.94 + random() * .12));
+      face([a, b, d, a, d, c], tier * (.45 + random() * .9));
     }
   }
   const [rim, top] = STONE_PROFILE[STONE_PROFILE.length - 1];

@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { rustRenderer } from "./rustRenderer";
 import { RendererTrial, type Result } from "./RendererTrial";
 import { workbenchFinish } from "./workbench";
+import { Cappuccino } from "./Cappuccino";
 import { DeskControls } from "./DeskControls";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
@@ -16,7 +17,7 @@ import { readStoredSetting, useIsMobileViewport, useMediaQuery, writeStoredSetti
 import { CAMERA_FOV, DESK_SLAB, frontCamera } from "./deskView";
 import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, keyboardStart, ROUNDED_MAC_ASSET, type HardwareProfile } from "./hardwareProfiles";
 import { addPixelDissolve, alignedDeskObstacles, disposeMergedGeometry, mergeStaticMeshes, seamlessCrtBezel, seatSideVents, addMouldedPlastic, DESK_COLORS, DESK_Y, HARDWARE_FX, prepareFanRotors, quadMatrix3d, rigAlignment, rigReveal, roundedRect, screenFor, switchObstacle, transitionAmount, TRANSITION_MS, WARP_MS, type TransitionMode } from "./hardwareScene";
-import { SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from "./SwordPedestal";
+import { PULL_RISE_MS, SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from "./SwordPedestal";
 import styles from "./HardwareGallery.module.css";
 
 const INITIAL_CAMERA: [number,number,number] = [1.2,1.3,9];
@@ -713,6 +714,8 @@ function ComputerRig({placement,reset,loading,profile,current,previous,transitio
       </group>
     </CaseBody>)}
     {shown&&<React.Fragment key={home}>
+      <Cappuccino desk={desk} physics={physics} interaction={interaction} scale={alignment.scale}
+        origin={[(-1.98-alignment.offset.x)/alignment.scale,alignment.deskY,(1.74-alignment.offset.z)/alignment.scale]}/>
       {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} bounds={desk} physics={physics} onInteractionChange={interaction}/>}
       <RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":profile.id==="laptop"?"pebble":"box"} physics={physics} onInteractionChange={interaction}/>
     </React.Fragment>}
@@ -828,11 +831,11 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   };
   const pull=()=>{
     if(busy)return;
-    if(!isLast||available.length<2){swordCue.current={kind:"rattle",start:performance.now()};setNotice("The sword will not budge.");return;}
-    const first=available[0];
+    if(available.length<2){swordCue.current={kind:"rattle",start:performance.now()};setNotice("The sword will not budge.");return;}
+    const first=following;
     mark(`switch-click:${first.id}`);swordCue.current={kind:"pull",start:performance.now()};setPulling(true);setNotice("");
     setLibrary(value=>value.includes(first.id)?value:[...value,first.id]);
-    setTimeout(()=>{pendingMode.current="warp";select(first.id);},reduced?0:300);
+    setTimeout(()=>{pendingMode.current="warp";select(first.id);},reduced?0:PULL_RISE_MS);
   };
   const rigFailure=React.useCallback((asset:string)=>{
     setFailed(value=>value.includes(asset)?value:[...value,asset]);
