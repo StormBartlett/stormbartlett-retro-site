@@ -94,19 +94,6 @@ function useSwordParts() {
       new THREE.BoxGeometry(.008, length, .004).rotateZ(angle).translate(x, y, 0).rotateX(FACE.tilt).translate(0, FACE.y, FACE.apothem + .001).rotateY((face + 1) * Math.PI / 4))).flat())!;
     // Flat faces, not corners, point at the camera.
     const stone = stoneGeometry().rotateY(Math.PI / 8);
-    const edging = mergeGeometries([[.327,.098],[.267,.126],[.241,.326],[.248,.374]].map(([r,y])=>
-      new THREE.TorusGeometry(r,.009,6,8).rotateX(Math.PI/2).rotateY(Math.PI/8).translate(0,y,0)))!;
-    const crystals = mergeGeometries(Array.from({length:14},(_,i)=>{
-      const angle=(i+1)*Math.PI*2/15;
-      const size=.035+.025*Math.sin(i*7)**2;
-      return new THREE.OctahedronGeometry(size).scale(.82,1.25+.87*Math.cos(i*3)**2,1)
-        .rotateX(.27).translate(0,.145,.283).rotateY(angle);
-    }))!;
-    const filigree = mergeGeometries([-1,1].flatMap(side=>[
-      new THREE.BoxGeometry(.009,.61,.002).toNonIndexed().translate(0,-.386,.012*side),
-      ...[0,1,2].map(i=>new THREE.OctahedronGeometry(.021-i*.003).scale(.83,1.6,.26).translate(0,-.112-i*.074,.014*side)),
-      new THREE.OctahedronGeometry(.027).scale(.9,1.38,.55).translate(.157*side,.052,.024)
-    ]))!;
     const spiral = mergeGeometries([0,Math.PI].map(phase=>{
       const path=Array.from({length:65},(_,i)=>{
         const t=i/64,angle=t*9.5+phase,r=.105+.18*Math.sin(t*Math.PI);
@@ -114,7 +101,7 @@ function useSwordParts() {
       });
       return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),72,.009,5,false);
     }))!;
-    return { spiral,edging,crystals,filigree,bladeGeometry: swordBladeGeometry(), guardGeometry, brass, grip, wraps, gems, runes, stone };
+    return { spiral, bladeGeometry: swordBladeGeometry(), guardGeometry, brass, grip, wraps, gems, runes, stone };
   }, []);
   React.useEffect(() => () => Object.values(parts).forEach(geometry => geometry.dispose()), [parts]);
   return parts;
@@ -128,7 +115,7 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
   reveal?: { value: number; outgoing?: { value: number } };
 }) {
   const invalidate = useThree(state => state.invalidate);
-  const { spiral,edging,crystals,filigree,bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
+  const { spiral, bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
   const plaque = React.useMemo(() => plaqueTexture(index), [index]);
   React.useEffect(() => () => plaque.dispose(), [plaque]);
   const root = React.useRef<THREE.Group>(null!), sword = React.useRef<THREE.Group>(null!);
@@ -166,9 +153,9 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
     sword.current.rotation.y = reduced ? 0 : strength*(Math.sin(phase*4)*.5+.4);
     if(!reduced)sword.current.position.y+=strength*Math.sin(phase*7)*.036;
     // Real geometry works in both renderers. As the relic lifts, the points
-    // leave the garnet facets and climb around the open socket.
+    // leave the stone and climb around the open socket.
     const flare=reduced?0:Math.max(strength,pose.hum);
-    vortex.current.visible=flare>.01;
+    sparks.current.visible=vortex.current.visible=flare>.01;
     vortex.current.scale.setScalar(Math.max(.001,flare));
     vortex.current.rotation.y=phase*5;
     aura.current.opacity=flare*.9;
@@ -209,14 +196,11 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
     <mesh position={[0,.014,0]} rotation={[-Math.PI/2,0,0]}>
       <planeGeometry args={[2.8,2.8]}/><meshBasicMaterial ref={aura} map={halo} transparent depthWrite={false} blending={THREE.AdditiveBlending}/>
     </mesh>
-    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.28} metalness={.28}/></mesh>
-    <mesh geometry={edging}>{gold}</mesh>
-    <mesh geometry={crystals} castShadow><meshStandardMaterial color="#c41638" emissive="#ab031a" emissiveIntensity={.49} roughness={.12} metalness={.32} flatShading/></mesh>
+    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.96} /></mesh>
+    <mesh geometry={runes}><meshStandardMaterial ref={rune} color="#1d3a4a" emissive="#57d6ff" emissiveIntensity={.05} roughness={.6} /></mesh>
     <instancedMesh ref={sparks} args={[undefined,undefined,36]} frustumCulled={false} raycast={()=>{}}>
-      <octahedronGeometry args={[1]}/><meshStandardMaterial color="#fff4dc" emissive={busy?"#45cfff":"#ffa589"} emissiveIntensity={1.2}/>
+      <octahedronGeometry args={[1]}/><meshStandardMaterial color="#fff4dc" emissive="#45cfff" emissiveIntensity={1.2}/>
     </instancedMesh>
-    <mesh position={[0,STONE_TOP+.003,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[.115,.009,6,32]}/>{gold}</mesh>
-    <mesh geometry={runes}><meshStandardMaterial ref={rune} color="#ffc37c" emissive="#42d8ff" emissiveIntensity={.05} roughness={.6} /></mesh>
     {/* Slot in the cap where the blade enters. */}
     <mesh position={[0, STONE_TOP + .001, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[.12, .036]} /><meshBasicMaterial color="#151614" /></mesh>
     {/* Plaque and the forward button, set into the front faces. */}
@@ -227,11 +211,10 @@ export function SwordPedestal({ index, label, isLast, busy, onForward, onPull, o
     </group>
     <group ref={sword} position={[0, GUARD_Y, 0]}>
       <mesh geometry={bladeGeometry} castShadow><meshStandardMaterial vertexColors metalness={.82} roughness={.2} envMapIntensity={1.6} /></mesh>
-      <mesh geometry={filigree}><meshStandardMaterial color="#1787c7" emissive="#14bfff" emissiveIntensity={1.4} roughness={.14}/></mesh>
-      <mesh geometry={guardGeometry} castShadow><meshStandardMaterial color="#244dc7" metalness={.6} roughness={.28} envMapIntensity={1.2} /></mesh>
+      <mesh geometry={guardGeometry} castShadow><meshStandardMaterial color="#27488a" metalness={.6} roughness={.28} envMapIntensity={1.2} /></mesh>
       <mesh geometry={gems}><meshStandardMaterial ref={gem} color="#2b8fb0" emissive="#6ee6ff" emissiveIntensity={.2} roughness={.12} flatShading /></mesh>
       <mesh geometry={grip} castShadow><meshStandardMaterial color="#1a2542" roughness={.88} /></mesh>
-      <mesh geometry={wraps}><meshStandardMaterial color="#dab476" roughness={.7} /></mesh>
+      <mesh geometry={wraps}><meshStandardMaterial color="#3d5ea6" roughness={.7} /></mesh>
       <mesh geometry={brass} castShadow>{gold}</mesh>
       {/* Hidden handle target: drag up (or click/Enter) to pull the sword. */}
       <Html transform center wrapperClass={styles.htmlPortal} portal={portalRef} position={[0, .15, .05]} scale={.36} zIndexRange={[150, 101]}>

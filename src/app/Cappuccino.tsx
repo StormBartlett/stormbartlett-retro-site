@@ -75,13 +75,13 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
       onPointerDown={e=>begin(e,{onTap:()=>{const c=sim.current;if(c.level>.205){c.pour=1.1;invalidate();}}})}>
       <group scale={1/scale}>
         <group ref={cup}>
-          <mesh castShadow receiveShadow><latheGeometry args={[wall,56]}/><meshStandardMaterial color="#127476" roughness={.24}/></mesh>
-          <mesh castShadow><tubeGeometry args={[handle,30,.038,10,false]}/><meshStandardMaterial color="#126060" roughness={.22}/></mesh>
+          <mesh castShadow receiveShadow><latheGeometry args={[wall,56]}/><meshStandardMaterial color="#24262c" roughness={.24}/></mesh>
+          <mesh castShadow><tubeGeometry args={[handle,30,.038,10,false]}/><meshStandardMaterial color="#202127" roughness={.22}/></mesh>
           {[.065,.36,.408].map((y,i)=><mesh key={y} position={[0,y,0]} rotation={[Math.PI/2,0,0]}>
             <torusGeometry args={[i===0?.214:i===1?.274:.276,i===1?.006:.009,6,48]}/>
-            <meshStandardMaterial color="#ffc36a" metalness={.63} roughness={.27}/></mesh>)}
-          <mesh position={[0,.222,.262]} rotation={[.13,0,.15]}><circleGeometry args={[.084,24]}/><meshStandardMaterial color="#f6cd84"/></mesh>
-          <mesh position={[.026,.243,.269]} rotation={[.13,0,0]}><circleGeometry args={[.068,24]}/><meshStandardMaterial color="#126669"/></mesh>
+            <meshStandardMaterial color="#aa8e61" metalness={.63} roughness={.27}/></mesh>)}
+          <mesh position={[0,.222,.262]} rotation={[.13,0,.15]}><circleGeometry args={[.084,24]}/><meshStandardMaterial color="#c2ac7e"/></mesh>
+          <mesh position={[.026,.243,.269]} rotation={[.13,0,0]}><circleGeometry args={[.068,24]}/><meshStandardMaterial color="#22242a"/></mesh>
           <mesh ref={foam} rotation={[-Math.PI/2,0,0]} position={[0,.391,0]}><circleGeometry args={[.249,64]}/><meshStandardMaterial map={art} roughness={.33}/></mesh>
         </group>
       </group>
