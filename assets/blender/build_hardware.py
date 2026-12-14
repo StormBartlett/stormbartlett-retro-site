@@ -289,7 +289,7 @@ def pc():
     cube('PSU shroud',(0,-.918,0),(.90,.424,1.39),'graphite',.022,parent=tower)
     cube('Shroud cap',(0,-.709,0),(.919,.042,1.39),'silver',.009,parent=tower)
     ribs('Power supply vents',(.452,-.92,-.635),(.012,.201,.015),(0,0,.034),21,'black',tower)
-    text('PSU mark','850W',(.46,-.916,.35),.10,'label',tower,(0,math.pi/2,0))
+    text('PSU mark','1600W',(.46,-.916,.35),.10,'label',tower,(0,math.pi/2,0))
     # Front intakes sit behind a single thin sheet of tinted glass.
     cube('Intake plate',(0,0,.669),(.866,2.26,.04),'rubber',.012,parent=tower)
     for i,col in enumerate(('teal','violet','pink')):
