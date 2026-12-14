@@ -48,7 +48,7 @@ const handle=new THREE.CatmullRomCurve3([[.235,.335],[.368,.334],[.405,.22],[.36
 
 // A radial grid keeps the milk in contact with the inner wall as its slope changes.
 function milkSurface(){
-  const geometry=new THREE.RingGeometry(0,RADIUS,64,16);
+  const geometry=new THREE.RingGeometry(0,RADIUS,112,40);
   geometry.rotateX(-Math.PI/2);
   // Cover every fill level when raycasting, even after the mug drains.
   geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,(RIM+CUP_BOTTOM)*.5,0),.31);
@@ -65,7 +65,10 @@ function ripple(surface:THREE.BufferGeometry,c:Coffee){
     // Transport the stencil in UV space. Pin the outer crema ring to the cup.
     const weight=1-r*r;
     const u=x/RADIUS-f.x*offset*weight,v=z/RADIUS-f.z*offset*weight;
-    const angle=f.angle*(1-r**8)+wave*2;
+    // Faster rotation in the middle pulls cocoa into long curved streaks.
+    // Keep a memory of the mixing even after the liquid settles.
+    const swirl=f.mixed*(10*weight*weight+.53*weight*Math.sin(11*r+4*v));
+    const angle=swirl+f.angle*(1-r**8)+wave*2;
     const sin=Math.sin(angle),cos=Math.cos(angle);
     uv.setXY(i,.5+.5*(cos*u+sin*v),.5-.5*(cos*v-sin*u));
     const cap=.009*(1-r*r)+.007*r**10;
@@ -92,7 +95,9 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
     const dt=Math.max(.008,Math.min(.05,delta));
     const vx=THREE.MathUtils.clamp((p.x-prev.x)*scale/dt,-5,5),vz=THREE.MathUtils.clamp((p.z-prev.z)*scale/dt,-5,5);
     const displaced=disturbCoffee(c,physics,scale);
-    if(!prev.awake&&!displaced&&!vx&&!vz&&!c.pour)return;
+    if(!prev.awake&&!displaced&&!vx&&!vz&&!c.pour){
+      spill.reflect(pool.current,camera);return;
+    }
     c.vx+=.87*(prev.vx-vx);c.vz+=.87*(prev.vz-vz);
     Object.assign(prev,{x:p.x,z:p.z,vx,vz});
     const active=advanceCoffee(c,dt,p.x*scale,p.z*scale,vx,vz);
@@ -112,6 +117,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
     if(c.dirty&&(!active||c.time-prev.paint>=1/30)){
       spill.paint(c.drops,desk,scale,pool.current);prev.paint=c.time;c.dirty=false;
     }
+    spill.reflect(pool.current,camera);
     prev.awake=active||!!vx||!!vz;
     if(prev.awake){gl.shadowMap.needsUpdate=true;invalidate();}
   });
@@ -140,7 +146,10 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
             gesture(event,(dx,dy)=>{
               stirCoffee(sim.current,(dx*right.x-dy*right.z)/radius,(dx*right.z+dy*right.x)/radius);
               last.current.awake=true;invalidate();
-            },pour);
+            },()=>{
+              stirCoffee(sim.current,.6,.14);
+              last.current.awake=true;invalidate();
+            });
           }}><meshStandardMaterial map={art} roughness={.57} side={THREE.DoubleSide}/></mesh>
         </group>
       </group>
@@ -150,7 +159,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
         <sphereGeometry args={[1,10,6]}/><meshStandardMaterial color="#764020" roughness={.17}/>
       </instancedMesh>
       <mesh ref={pool} name="coffee-puddle" visible={false} rotation={[-Math.PI/2,0,0]} raycast={()=>{}} renderOrder={2}>
-        <planeGeometry/><meshBasicMaterial map={spill.map} transparent depthWrite={false} toneMapped={false}/>
+        <planeGeometry args={[1,1,128,128]}/><meshStandardMaterial map={spill.map} roughness={.23} transparent depthWrite={false}/>
       </mesh>
     </group>
   </>;

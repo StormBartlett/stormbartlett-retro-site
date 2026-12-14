@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import {makeSpill} from "./coffeeSpill";
 import {describe,it,expect} from "vitest";
 import {freshCoffee,advanceCoffee,disturbCoffee,stirCoffee,CUP_BOTTOM} from "./coffee";
 
@@ -18,6 +20,8 @@ describe("coffee",()=>{
     expect(c.drops).toHaveLength(0);
     expect(advanceCoffee(c,1/60,0,0,0,0)).toBe(false);
     expect(c.foam.x).toBeCloseTo(0,3);
+    expect(c.foam.mixed).toBeGreaterThan(0);
+    expect(freshCoffee().foam.mixed).toBe(0);
   });
   it("gives drops a trailing edge along their impact velocity",()=>{
     const c=freshCoffee();c.pour=1.1;c.direction=-1;
@@ -53,6 +57,24 @@ describe("coffee",()=>{
     expect(drop.vx).toBeGreaterThan(0);
     expect(c.drops.slice(1).every(d=>d.x===0)).toBe(true);
     expect(disturbCoffee(c,world,1)).toBe(false);
+  });
+  it("gives the spill depth and moves the reflection only when the view changes",()=>{
+    const spill=makeSpill(),camera=new THREE.PerspectiveCamera();
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1,32,32),new THREE.MeshStandardMaterial());
+    spill.paint([{x:0,y:0,z:0,vx:0,vy:0,vz:0,r:.03,age:2}],{minX:-1,maxX:1,minZ:-1,maxZ:1},1,mesh);
+    const p=mesh.geometry.getAttribute("position");
+    expect(p.getZ(16*33+16)).toBeGreaterThan(.005);
+    expect(p.getZ(0)).toBe(0);
+    camera.position.set(0,4,5);
+    spill.reflect(mesh,camera);
+    const pixels=spill.map.image.data!;
+    const version=spill.map.version,original=pixels.slice();
+    spill.reflect(mesh,camera);
+    expect(spill.map.version).toBe(version);
+    camera.position.set(3,1,4);
+    spill.reflect(mesh,camera);
+    expect(original.some((v,i)=>v!==pixels[i])).toBe(true);
+    mesh.geometry.dispose();mesh.material.dispose();spill.map.dispose();
   });
   it("bounds the particle count during repeated knocks",()=>{
     const c=freshCoffee();

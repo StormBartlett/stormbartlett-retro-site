@@ -5,13 +5,15 @@ export type Drop = {x:number;y:number;z:number;vx:number;vy:number;vz:number;r:n
 export const CUP_BOTTOM=.068, RIM=.43, RADIUS=.236;
 export function freshCoffee(){
   return {x:0,z:0,vx:0,vz:0,level:.399,time:0,tilt:0,pour:0,direction:1,drops:[] as Drop[],seed:17,
-    foam:{x:0,z:0,vx:0,vz:0,angle:0,spin:0},tracked:new Map<DeskBody,{x:number;z:number}>(),dirty:false};
+    foam:{x:0,z:0,vx:0,vz:0,angle:0,spin:0,mixed:0},tracked:new Map<DeskBody,{x:number;z:number}>(),dirty:false};
 }
 export type Coffee=ReturnType<typeof freshCoffee>;
 
 /** Keep the cocoa inside the rim while the milk carries it around. */
 export function stirCoffee(c:Coffee,dx:number,dz:number){
   const f=c.foam;
+  // Stirring mixes cocoa permanently, even when the surface stops moving.
+  f.mixed=Math.min(1,f.mixed+.36*Math.hypot(dx,dz));
   f.x+=dx;f.z+=dz;
   const limit=Math.max(1,Math.hypot(f.x,f.z)/.28);
   f.x/=limit;f.z/=limit;
@@ -59,6 +61,7 @@ export function advanceCoffee(c:Coffee, seconds:number, x:number,z:number,vx:num
     f.x+=f.vx*h;f.z+=f.vz*h;
     f.spin+=(-6*f.angle-3*f.spin+1.6*(c.vx*c.z-c.vz*c.x)+1.5*c.tilt)*h;
     f.angle+=f.spin*h;
+    f.mixed=Math.min(1,f.mixed+h*(.82*Math.abs(c.tilt)+.6*Math.max(0,Math.hypot(c.x,c.z)-.12)));
     c.pour=Math.max(0,c.pour-h);
     // A less full mug needs to tip further before the liquid reaches the lip.
     c.tilt=c.direction*(.77+(.399-c.level)*1.15)*Math.sin(Math.PI*c.pour/1.1)**2;

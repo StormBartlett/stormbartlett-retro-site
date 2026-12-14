@@ -77,13 +77,13 @@ Optional `--sources <directory>` saves editable `.blend` files. Models use local
 ## On the desk
 
 - Drag a case, monitor or tower by its housing. The live screen stays clickable. Dropping a computer beyond the edge restores the setup.
-- Drag the Rust logo to stir the milk, drag the mug by its body to move it or tap to pour. A sudden stop or a collision can spill coffee too. Watch the foam drop with each pour. Droplets merge into a puddle you can push around with the physical mouse or keyboard. Reset clears the spill and refills the mug.
+- [Optional coffee mode](https://stormbartlett.com/?coffee) adds the mug and coaster. Tap or drag the Rust logo to stir cocoa into the milk. The swirl lasts until reset. Drag the mug by its body to move it or tap the body to pour. A sudden stop or a collision can spill coffee too. Watch the foam drop with each pour. Droplets merge into a puddle you can push around with the physical mouse or keyboard. Reset clears the spill and refills the mug.
 - The stone button moves forward from Classic to Laptop to Workstation. Pull the sword to step back one machine. The sword stays locked on Classic.
 - **Enter Desktop** maximizes the Mac. **Exit to Desktop** returns to the desk without closing any apps.
 
 The Git branches `archive/portfolio-live-20261214` and `archive/portfolio-trial-20261214` preserve the previous production source and renderer experiment respectively.
 
-The puddle uses a filtered thickness field and estimates the surface slope for highlights. This adapts ideas from [Screen Space Fluid Rendering with Curvature Flow](https://pure.rug.nl/ws/portalfiles/portal/14497408/05c5.pdf#page=8) to a small texture in desk coordinates shared by both renderers.
+The puddle uses a filtered thickness field to raise a mesh above the desk. Impacts send ripples through it and the studio reflection moves with the camera. This adapts ideas from [Screen Space Fluid Rendering with Curvature Flow](https://pure.rug.nl/ws/portalfiles/portal/14497408/05c5.pdf#page=8) to a small texture in desk coordinates shared by both renderers.
 
 ## Desk artwork
 

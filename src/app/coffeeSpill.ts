@@ -18,7 +18,9 @@ function noise(x:number,z:number){
  * nearby splashes join, with a thin caramel edge and an espresso core. */
 export function makeSpill(){
   const N=256,field=new Float32Array(N*N),rgba=new Uint8Array(N*N*4);
-  const blur=new Float32Array(N*N),height=new Float32Array(N*N);
+  const blur=new Float32Array(N*N),height=new Float32Array(N*N),waves=new Float32Array(N*N);
+  const pigment=new Uint8Array(rgba.length);
+  const eye=new THREE.Vector3(),lastEye=new THREE.Vector3();
   const map=new THREE.DataTexture(rgba,N,N);
   map.colorSpace=THREE.SRGBColorSpace;
   map.magFilter=map.minFilter=THREE.LinearFilter;
@@ -34,10 +36,12 @@ export function makeSpill(){
     plane.visible=x1>x0&&z1>z0;
     if(!plane.visible)return;
     const w=x1-x0,h=z1-z0,dx=w/N,dz=h/N;
-    plane.position.set((x0+x1)/2,.006,(z0+z1)/2);
+    plane.position.set((x0+x1)/2,.0015,(z0+z1)/2);
     plane.scale.set(w,h,1);
-    field.fill(0);rgba.fill(0);
-    for(const d of drops){
+    field.fill(0);pigment.fill(0);waves.fill(0);
+    let rippleCount=0;
+    for(let index=drops.length-1;index>=0;index--){
+      const d=drops[index];
       if(d.y>0)continue;
       // Let a splash overshoot, retract and leave a thin tail in the direction
       // it arrived from. Spread the same volume over a larger contact patch.
@@ -49,6 +53,18 @@ export function makeSpill(){
       const length=r*stretch,width=r/Math.sqrt(stretch);
       const volume=720*d.r**3/(length*width);
       const a=(d.x-x0)/dx,b=(z1-d.z)/dz;
+      // Impact ripples travel across the neighbouring film and die away.
+      if(d.age<.52&&d.r>.023&&rippleCount<6){
+        rippleCount++;
+        const radius=.58*d.age, extent=radius+.065;
+        const amplitude=.0018*Math.exp(-6*d.age);
+        for(let j=Math.max(0,Math.floor(b-extent/dz));j<Math.min(N,b+extent/dz);j++){
+          for(let i=Math.max(0,Math.floor(a-extent/dx));i<Math.min(N,a+extent/dx);i++){
+            const delta=Math.sqrt(((i-a)*dx)**2+((j-b)*dz)**2)-radius;
+            if(Math.abs(delta)<.065)waves[j*N+i]+=amplitude*Math.cos(delta*85)*Math.exp(-delta*delta*880);
+          }
+        }
+      }
       const rx=length*1.2/dx,rz=length*1.2/dz;
       for(let j=Math.max(0,Math.floor(b-rz));j<Math.min(N,b+rz);j++){
         for(let i=Math.max(0,Math.floor(a-rx));i<Math.min(N,a+rx);i++){
@@ -72,27 +88,57 @@ export function makeSpill(){
       // The contact line pins unevenly in the grain, especially in shallow areas.
       const wet=depth*(1+.55*noise(x*12,z*12)+.19*noise(x*35,z*35));
       field[k]=wet;
-      height[k]=.0065*(1-Math.exp(-Math.max(0,wet-.024)*4));
+      height[k]=(.009+Math.max(-.004,Math.min(.004,waves[k])))*(1-Math.exp(-Math.max(0,wet-.024)*4));
     }
     for(let k=0;k<field.length;k++){
       const wet=field[k];if(wet<=.024)continue;
       const x=x0+(k%N)*dx,z=z1-Math.floor(k/N)*dz;
       const swirl=noise(6*x,6*z)+.46*noise(21*x,21*z)+.16*noise(85*x,85*z);
       const edge=Math.exp(-wet*2.5),cream=Math.max(0,swirl-.5)*Math.exp(-wet*.28);
-      // Estimate the normal from neighbouring heights. Reflect a long, soft
-      // studio strip on one side, breaking the highlight along the wet rim.
+      // Absorption increases with depth. Leave the grain visible through thin coffee.
+      const at=k*4;
+      pigment[at]=49+43*edge+9*swirl+41*cream;
+      pigment[at+1]=24+24*edge+6*swirl+32*cream;
+      pigment[at+2]=12+11*edge+3*swirl+20*cream;
+      pigment[at+3]=Math.min(248,(1-Math.exp(-wet*7))*188+53*(1-edge));
+    }
+    // Displace the wet surface itself. Normals face the same studio lights as
+    // the mug so reflections follow the camera even after the simulation sleeps.
+    const geometry=plane.geometry,position=geometry.getAttribute("position"),uv=geometry.getAttribute("uv");
+    for(let i=0;i<position.count;i++){
+      const x=Math.round(uv.getX(i)*(N-1)),y=Math.round(uv.getY(i)*(N-1));
+      position.setZ(i,height[y*N+x]);
+    }
+    position.needsUpdate=true;
+    geometry.computeVertexNormals();
+    lastEye.setScalar(Infinity);
+  }
+
+  // Reflect a long window and its mullions on the meniscus. Cache the
+  // pigment separately so an orbit never needs to re-simulate the liquid.
+  function reflect(plane:THREE.Mesh,camera:THREE.Camera){
+    if(!plane.visible)return;
+    plane.getWorldPosition(eye).sub(camera.position).normalize();
+    if(eye.distanceToSquared(lastEye)<.00001)return;
+    lastEye.copy(eye);
+    const dx=plane.scale.x/N,dz=plane.scale.y/N;
+    rgba.set(pigment);
+    for(let k=0;k<field.length;k++){
+      const at=k*4;
+      if(!pigment[at+3])continue;
       const nx=((k%N?height[k-1]:0)-(k%N===N-1?0:height[k+1]))/(2*dx);
       const nz=((height[k+N]??0)-(height[k-N]??0))/(2*dz);
-      const strip=(nx+.095)**2*32+(nz+.17+.04*swirl)**2*145;
-      const light=Math.exp(-strip)*(.82+.18*swirl);
-      const shade=Math.max(0,nx+nz)*48;
-      const at=k*4;
-      rgba[at]=THREE.MathUtils.clamp(59+43*edge+13*swirl+45*cream+148*light-shade,0,255);
-      rgba[at+1]=THREE.MathUtils.clamp(29+24*edge+9*swirl+43*cream+153*light-shade,0,255);
-      rgba[at+2]=THREE.MathUtils.clamp(17+11*edge+6*swirl+30*cream+157*light-shade,0,255);
-      rgba[at+3]=Math.min(248,(1-Math.exp(-wet*6))*205+44*light+36*(1-edge));
+      const dot=2*(nx*eye.x+eye.y+nz*eye.z)/(1+nx*nx+nz*nz);
+      const rx=eye.x-dot*nx,ry=eye.y-dot;
+      const band=Math.exp(-((ry-.61)**2)*160);
+      const window=band*(1-THREE.MathUtils.smoothstep(Math.abs(rx+.12),.36,.52));
+      const light=window*(.23+.77*THREE.MathUtils.smoothstep(Math.abs(rx+.16),.014,.052));
+      rgba[at]=Math.min(255,pigment[at]+light*168);
+      rgba[at+1]=Math.min(255,pigment[at+1]+light*183);
+      rgba[at+2]=Math.min(255,pigment[at+2]+light*201);
+      rgba[at+3]=Math.min(255,pigment[at+3]+light*95);
     }
     map.needsUpdate=true;
   }
-  return {map,paint};
+  return {map,paint,reflect};
 }

@@ -739,6 +739,7 @@ function ComputerRig({placement,reset,loading,profile,current,previous,transitio
     root.current.visible=reveal.value>0;
     if(change)gl.shadowMap.needsUpdate=true;
   });
+  const [coffee]=React.useState(()=>new URLSearchParams(location.search).has("coffee"));
   const keyboard=keyboardStart(profile.id);keyboard[1]=alignment.deskY;
   const mouse:[number,number,number]=[profile.mouse[0],alignment.deskY,profile.mouse[2]];
   const screen=profile.screen.position;
@@ -755,8 +756,8 @@ function ComputerRig({placement,reset,loading,profile,current,previous,transitio
       </group>
     </CaseBody>)}
     {shown&&<React.Fragment key={home}>
-      <Cappuccino desk={desk} physics={physics} interaction={interaction} scale={alignment.scale}
-        origin={[(3.71-alignment.offset.x)/alignment.scale,alignment.deskY,(1.94-alignment.offset.z)/alignment.scale]}/>
+      {coffee&&<Cappuccino desk={desk} physics={physics} interaction={interaction} scale={alignment.scale}
+        origin={[(3.71-alignment.offset.x)/alignment.scale,alignment.deskY,(1.94-alignment.offset.z)/alignment.scale]}/>}
       {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} bounds={desk} physics={physics} onInteractionChange={interaction}/>}
       {profile.id!=="laptop"&&<RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":"box"} physics={physics} onInteractionChange={interaction}/>}
     </React.Fragment>}
