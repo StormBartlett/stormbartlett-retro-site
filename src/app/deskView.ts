@@ -11,7 +11,7 @@ export const DESK_Y = -1.54;
 /** The slab itself: its top face is at DESK_Y. */
 export const DESK_SLAB = { center: [.45, DESK_Y - .05, .35] as [number, number, number], size: [9.6, .1, 5.6] as [number, number, number] };
 /** Desk finish per computer; the shared desk blends between them. */
-export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", laptop: "#e7edfb", rgb: "#9eaabb" };
+export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", laptop: "#e7edfb", rgb: "#efe8e2" };
 
 export const CAMERA_FOV = 28;
 export const FIXED_FRAMING = { target: [.28, -.28, .35] as [number, number, number], width: 6.2, height: 4.1, distance: 10.25 };

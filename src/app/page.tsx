@@ -2,7 +2,6 @@
 
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import styles from "./Studio.module.css";
-import dynamic from "next/dynamic";
 import DesktopOS from "./DesktopOS";
 import FormingDesk from "./FormingDesk";
 import { opensInModel, rendererLink } from "./bootView";
@@ -15,8 +14,6 @@ import {
   useMediaQuery,
   writeStoredSetting,
 } from "./FullscreenContext";
-
-const GeneLab = dynamic(() => import("./lab/GeneLab"), { ssr: false });
 
 type ViewMode = "model" | "desktop";
 
@@ -55,12 +52,6 @@ class ModelErrorBoundary extends Component<{ onError: () => void; children: Reac
 
 function HomeContent() {
   const isMobile = useIsMobileViewport();
-  const [labOpen,setLabOpen]=useState(false);
-  useEffect(()=>{
-    const showLab=()=>setLabOpen(true);
-    window.addEventListener("storm-gene-lab",showLab);
-    return ()=>window.removeEventListener("storm-gene-lab",showLab);
-  },[]);
   const isPortrait = useMediaQuery("(orientation: portrait)");
   const { isFullscreen, setFullscreen } = useFullscreen();
   const [compareMode,setCompareMode]=useState(false);
@@ -72,14 +63,14 @@ function HomeContent() {
     // `?view=model` deep-links phones straight into the 3D desk without changing their saved choice.
     setCompareMode(rendererLink(window.location.search));
     const linked = new URLSearchParams(window.location.search).get("view") === "model";
-    if (linked || readStoredSetting(MOBILE_VIEW_MODE_KEY) === "model") setMobileViewMode("model");
+    if (linked || readStoredSetting(MOBILE_VIEW_MODE_KEY) !== "desktop") setMobileViewMode("model");
     setSettingsLoaded(true);
   }, []);
 
-  // The server and first client render are always the usable flat desktop; phones stay on it by default.
+  // The server and first client render are always the usable flat desktop; use the saved view after hydration.
   const [modelFailed, setModelFailed] = useState(false);
   const viewMode: ViewMode = modelFailed || !settingsLoaded ? "desktop" : compareMode ? "model" : isMobile ? mobileViewMode : isFullscreen ? "desktop" : "model";
-  // Allocate WebGL only after the first visit; retain its uploaded resources for instant returns.
+  // Allocate the renderer only after the first visit; retain its uploaded resources for instant returns.
   const [modelVisited, setModelVisited] = useState(false);
   // Until the scene draws its first frame, a 2D stand-in shows the desk forming where it will appear.
   const [sceneLive, setSceneLive] = useState(false);
@@ -172,7 +163,6 @@ function HomeContent() {
 
   return (
     <>
-      {labOpen && <GeneLab close={()=>setLabOpen(false)}/>}
       {/* Hidden while the 3D screen loads; the host is moved out of here once its slot exists. */}
       <div ref={homeRef} data-flat-home style={{ width: "100%", height: "100%", display: viewMode === "model" ? "none" : "block" }}>
         <div ref={hostRef} style={{ width: "100%", height: "100%" }}>
@@ -200,24 +190,12 @@ function HomeContent() {
           {/* Plain DOM so it works while the model loads, and if WebGL never starts. */}
           {viewMode === "model" && <>
             <header className={styles.header}>
-              <div className={styles.brand}>
-                <svg className={styles.mark} viewBox="0 0 32 36" fill="currentColor" aria-hidden>
-                  <path d="M14 1h15L16 15h12L5 36l8-16H2z"/>
-                </svg>
-                <div><strong>Storm Bartlett</strong><small>Software engineer</small></div>
-              </div>
-              <button type="button" onClick={()=>setLabOpen(true)}>
-                <svg viewBox="0 0 32 18" aria-hidden className={styles.helix} stroke="currentColor" strokeWidth="1.6" fill="none">
-                  <path d="M1 3c10 0 10 12 20 12 5 0 8-4 10-7M1 15C11 15 11 3 21 3c5 0 8 4 10 7"/>
-                  <path d="M4 5v8m4-6v4m7-4v4m4-7v10m4-10v10m4-8v6" opacity=".65"/>
-                </svg>
-                Gene Lab
-              </button>
               <button type="button" className={styles.enter} onClick={enterDesktop}>Enter Desktop</button>
             </header>
             <div className={styles.hints} aria-hidden>
-              <span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="2"/></svg>Drag to orbit</span>
+              <span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="2"/></svg>Drag background to orbit</span>
               <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Scroll to zoom</span>
+              <span><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>Drag hardware</span>
             </div>
           </>}
         </>

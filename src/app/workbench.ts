@@ -14,16 +14,16 @@ export function workbenchFinish() {
 
   // Long fibres, with the grain sweeping around alternating knots in the veneer.
   const wood = c.createLinearGradient(0, 0, 0, canvas.height);
-  wood.addColorStop(0, "#87634a");
-  wood.addColorStop(.55, "#a57754");
-  wood.addColorStop(1, "#996b4b");
+  wood.addColorStop(0, "#452c1f");
+  wood.addColorStop(.55, "#65442f");
+  wood.addColorStop(1, "#50311f");
   c.fillStyle = wood;
   c.fillRect(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < 5200; i++) {
     const y = noise() * 1160 - 20;
     const start = noise() * 2500 - 650;
     c.lineWidth = .4 + noise() ** 5 * 3;
-    c.strokeStyle = noise() < .55 ? "#27160c" : "#ffd8aa";
+    c.strokeStyle = noise() < .55 ? "#27160c" : "#d6a570";
     c.globalAlpha = .03 + noise() ** 3 * .19;
     c.beginPath();
     const length = start + noise() * 1150;
@@ -43,18 +43,18 @@ export function workbenchFinish() {
   c.shadowColor = "#170d08ba";
   c.shadowBlur = 13;
   c.shadowOffsetY = 5;
-  c.fillStyle = "#172325";
+  c.fillStyle = "#090b10";
   c.fill(mat);
   c.restore();
   c.save();
   c.clip(mat);
   const textile = c.createLinearGradient(280, 460, 1580, 900);
-  textile.addColorStop(0, "#273437");
-  textile.addColorStop(.55, "#243134");
-  textile.addColorStop(1, "#1c2b2f");
+  textile.addColorStop(0, "#111519");
+  textile.addColorStop(.55, "#0d1116");
+  textile.addColorStop(1, "#090d11");
   c.fillStyle = textile;
   c.fill(mat);
-  c.strokeStyle = "#acc3bb";
+  c.strokeStyle = "#879993";
   c.globalAlpha = .18;
   c.lineWidth = 1.2;
   // Contours around the right edge. Vary the rings like cut lines on a map.
@@ -67,10 +67,10 @@ export function workbenchFinish() {
     c.stroke();
   }
   c.globalAlpha = 1;
-  c.strokeStyle = "#121b1c";
+  c.strokeStyle = "#070a0b";
   c.lineWidth = 7;
   c.stroke(mat);
-  c.strokeStyle = "#83918a";
+  c.strokeStyle = "#50605c";
   c.lineWidth = 1.6;
   c.setLineDash([5, 4]);
   c.beginPath();

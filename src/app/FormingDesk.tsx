@@ -15,7 +15,7 @@ const CELL = 4;
 const DELAY_MS = 280;
 const RAMP_MS = 900;
 /** The desk as the studio lights render it, for each finish. */
-const LIT = { classic: [227, 220, 205], laptop: [227, 220, 205], rgb: [90, 92, 98] } as const;
+const LIT = { classic: [83, 56, 38], laptop: [78, 53, 37], rgb: [81, 54, 37] } as const;
 const BLUE = [92, 189, 255];
 
 /**

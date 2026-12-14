@@ -84,7 +84,7 @@ export default function SkillsApp() {
     <article ref={page} className={styles.page} onScroll={() => setPeek(null)}>
       <div className={styles.path}>~/.storm/skills/{current.path}</div>
       <p className={styles.summary}>{inline(current.description, "intro")}</p>
-      {current.name==="simulation" && <button className={styles.link} type="button" onClick={()=>window.dispatchEvent(new Event("storm-gene-lab"))}>Open Gene Lab</button>}
+
       <details key={current.name} className={styles.metadata}>
       <summary>View skill metadata</summary>
       <pre className={styles.frontmatter} aria-label="Frontmatter">

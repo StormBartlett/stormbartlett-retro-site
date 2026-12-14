@@ -1437,7 +1437,11 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
               </div>
             </div>
           </button>
-          <span>{clock}</span>
+          <span className="menu-clock">{clock}</span>
+          {currentViewMode === "desktop" && <button type="button" className="exit-desktop" onClick={toggleViewMode} title="Return to the 3D desk">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5h5V1m9 10h-5v4M6 5 2 1m8 10 4 4"/></svg>
+            <span>Exit to Desktop</span>
+          </button>}
         </div>
       </header>
 
@@ -1580,11 +1584,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
         <div className="dock-hotzone" aria-hidden="true" />
         <button type="button" className={`dock-handle${dockShown ? " is-hidden" : ""}`} aria-label="Show dock" aria-expanded={dockShown} onClick={() => setDockShown(shown => !shown)}><span aria-hidden="true" /></button>
         <nav className={`desktop-dock${dockShown ? " dock-shown" : ""}`} aria-label="Dock">
-          <DockButton label="Gene Lab" running={false} onClick={() => { setDockShown(false); window.dispatchEvent(new Event("storm-gene-lab")); }}>
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M7 2c0 12 14 12 14 24M21 2C21 14 7 14 7 26M7 5h14M10 9h8M10 19h8M7 23h14"/>
-            </svg>
-          </DockButton>
           {DOCK_PINNED.map(app => <DockButton key={app.id} label={app.label} running={!!windows[app.id]?.open} onClick={() => { openWin(app.id); setDockShown(false); }}><IconArtwork item={{ id: app.id, label: app.label, app: app.id }} size={28}/></DockButton>)}
           {/* Anything else that is open joins the dock while it runs, like macOS. */}
           {runningDockIds.length > 0 && <span className="dock-divider" aria-hidden="true" />}

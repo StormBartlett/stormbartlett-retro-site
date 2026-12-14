@@ -4,10 +4,10 @@ import { MODEL_BOOT_TEST, opensInModel } from "./bootView";
 const cases = [
   { mobile: true, storage: {}, search: "?renderer=webgpu", expected: true },
   { mobile: false, storage: { "nx-fullscreen": "1" }, search: "?renderer=webgl", expected: true },
-  { mobile: true, storage: {}, search: "?renderer=bogus", expected: false },
+  { mobile: true, storage: { "nx-mobile-view-mode": "desktop" }, search: "?renderer=bogus", expected: false },
   { mobile: false, storage: {}, search: "", expected: true },
   { mobile: false, storage: { "nx-fullscreen": "1" }, search: "", expected: false },
-  { mobile: true, storage: {}, search: "", expected: false },
+  { mobile: true, storage: {}, search: "", expected: true },
   { mobile: true, storage: { "nx-mobile-view-mode": "model" }, search: "", expected: true },
   { mobile: true, storage: { "nx-mobile-view-mode": "desktop" }, search: "", expected: false },
   { mobile: true, storage: {}, search: "?view=model", expected: true },

@@ -157,7 +157,7 @@ Front-end work stays in [[frontend-ui]].`,
     allowedTools: "Java, Rust, WGPU, Three.js, Matplotlib, scikit-learn",
     body: `# Simulation and research
 
-- Genetic algorithms in Java. Several threads try different solutions, then combine the best parts of each. Try Gene Lab from the dock.
+- Genetic algorithms in Java. Several threads try different solutions, then combine the best parts of each.
 - Physics simulation in Rust with WGPU.
 - Visualise model output with Three.js and Matplotlib, then hand the UI to [[frontend-ui]].
 

@@ -1,6 +1,6 @@
 /**
  * Whether this visit opens on the 3D view. Desktops do unless they chose the flat desktop
- * (`nx-fullscreen`); phones do only when they chose it (`nx-mobile-view-mode`) or follow a
+ * (`nx-fullscreen`); phones also do unless they chose the flat view (`nx-mobile-view-mode`) or follow a
  * `?view=model` link. page.tsx decides the same way after hydration.
  *
  * It runs twice: as an inline script before first paint (so the flat desktop is never painted
@@ -9,7 +9,7 @@
  */
 const MOBILE = "(max-width: 900px), (pointer: coarse)";
 
-export const MODEL_BOOT_TEST = `(/^(webgl|webgpu)$/.test(new URLSearchParams(location.search).get("renderer")) || (matchMedia(${JSON.stringify(MOBILE)}).matches?(localStorage.getItem("nx-mobile-view-mode")==="model"||new URLSearchParams(location.search).get("view")==="model"):localStorage.getItem("nx-fullscreen")!=="1"))`;
+export const MODEL_BOOT_TEST = `(/^(webgl|webgpu)$/.test(new URLSearchParams(location.search).get("renderer")) || (matchMedia(${JSON.stringify(MOBILE)}).matches?(localStorage.getItem("nx-mobile-view-mode")!=="desktop"||new URLSearchParams(location.search).get("view")==="model"):localStorage.getItem("nx-fullscreen")!=="1"))`;
 
 export function rendererLink(search:string) {
   const renderer=new URLSearchParams(search).get("renderer");
@@ -19,7 +19,7 @@ export function rendererLink(search:string) {
 export function opensInModel(): boolean {
   if (rendererLink(window.location.search)) return true;
   if (window.matchMedia(MOBILE).matches) {
-    return window.localStorage.getItem("nx-mobile-view-mode") === "model" || new URLSearchParams(window.location.search).get("view") === "model";
+    return window.localStorage.getItem("nx-mobile-view-mode") !== "desktop" || new URLSearchParams(window.location.search).get("view") === "model";
   }
   return window.localStorage.getItem("nx-fullscreen") !== "1";
 }

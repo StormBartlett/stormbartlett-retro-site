@@ -20,7 +20,7 @@ import { SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from 
 import styles from "./HardwareGallery.module.css";
 
 const INITIAL_CAMERA: [number,number,number] = [1.2,1.3,9];
-const INTRO_MS = 1700;
+const INTRO_MS = 1050;
 const PLAQUE_LABELS:Record<HardwareProfile["id"],string>={classic:"Mac",laptop:"Laptop",rgb:"RTX"};
 type ControlsRef = React.RefObject<OrbitControlsImpl|null>;
 type Transition = SwitchTransition;
@@ -75,11 +75,19 @@ function HardwareModel({ profile, onInteractionChange, enabled, reveal, spin }: 
     // Ivory case and bezel get a moulded-plastic stipple; one tiny shared normal map.
     if(profile.id==="classic"){seamlessCrtBezel(scene);seatSideVents(scene);addMouldedPlastic(scene,/^ivory$/i);}
     const rotors=prepareFanRotors(scene);mergeStaticMeshes(scene);
-    return {scene,materials,rotors};
+    const lights=profile.id==="rgb" ? [...materials.values()].filter((m):m is THREE.MeshStandardMaterial=>
+      m instanceof THREE.MeshStandardMaterial && /^(teal|violet|pink)/i.test(m.name)) : [];
+    lights.forEach((m,i)=>{
+      m.color.setScalar(.012);
+      m.emissive.setHSL(.48+i*.17,1,.49);
+      m.emissiveIntensity=2.4;
+    });
+    return {scene,materials,rotors,lights};
   },[cached,reveal,profile.id]);
   const {scene,rotors}=prepared;
   React.useEffect(()=>()=>{prepared.materials.forEach(material=>material.dispose());disposeMergedGeometry(prepared.scene);},[prepared]);
   useFrame((_,delta)=>{
+    if(spin)prepared.lights.forEach((m,i)=>m.emissive.setHSL(.48+i*.17+Math.sin(performance.now()*.00063)*.105,1,.49));
     if(spin)rotors.forEach((rotor,i)=>{rotor.rotation.z+=Math.min(delta,.08)*(i%2?-7:9);});
   });
   const press = React.useRef<{ object: THREE.Object3D; y: number; key: string; pointer: number; x: number; cy: number; capture: {releasePointerCapture(id:number):void} | null } | null>(null);
@@ -594,7 +602,7 @@ function SharedDesk({current,previous,transition,reduced,reveal}:{current:Hardwa
 }
 
 /** Retains loaded cases, but only active/transition peripherals need scene resources. */
-function ComputerRig({profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
+function ComputerRig({loading,profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {loading:boolean;home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
   const root=React.useRef<THREE.Group>(null!);
   const {gl,camera,scene:world,invalidate}=useThree();
   const reveal=React.useMemo(()=>({value:0,outgoing:{value:0}}),[]);
@@ -655,7 +663,9 @@ function ComputerRig({profile,current,previous,transition,onReady,interaction,mo
     }
     const change=transition.current;
     const t=change?transitionAmount(performance.now(),change.start,reduced,change.duration):1;
-    reveal.value=change&&profile.asset===change.from?1-t:profile.asset===current?(change?t:1):0;
+    // A warm rig can finish a frame before the scene is compiled. Keep it hidden
+    // until the parent commits the reveal, including on a cached page reload.
+    reveal.value=loading?0:change&&profile.asset===change.from?1-t:profile.asset===current?(change?t:1):0;
     reveal.outgoing.value=change&&profile.asset===change.from?1:0;
     root.current.visible=reveal.value>0;
     if(change)gl.shadowMap.needsUpdate=true;
@@ -663,7 +673,7 @@ function ComputerRig({profile,current,previous,transition,onReady,interaction,mo
   const keyboard=keyboardStart(profile.id);keyboard[1]=alignment.deskY;
   const mouse:[number,number,number]=[profile.mouse[0],alignment.deskY,profile.mouse[2]];
   const screen=profile.screen.position;
-  return <group ref={root} position={alignment.offset} scale={alignment.scale} visible={shown}>
+  return <group ref={root} position={alignment.offset} scale={alignment.scale} visible={false}>
     {shown&&<ContactShadow profile={profile} deskY={alignment.deskY} reveal={reveal}/>}
     <group position={screen} quaternion={alignment.rotation}>
       <group position={[-screen[0],-screen[1],-screen[2]]}>
@@ -718,7 +728,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const [failed,setFailed]=React.useState<string[]>([]);
   const [requested]=React.useState(()=>new URLSearchParams(location.search).get("renderer"));
   const compare=requested==="webgpu" || requested==="webgl";
-  const [rust,setRust]=React.useState(requested==="webgpu");
+  const [rust,setRust]=React.useState(requested!=="webgl" && !!navigator.gpu);
   const [fallback,setFallback]=React.useState(false);
   const [trial,setTrial]=React.useState(false);
   const [samples,setSamples]=React.useState<Record<string,Result>>({});
@@ -861,7 +871,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <StudioLighting key={lightingVersion} rust={rust}/>
         {!rust&&<ContextRecovery onRestore={restoreLighting} onRecover={recoverContext} active={active}/>}
         {profiles.filter(profile=>library.includes(profile.id)).map(profile=><RigBoundary key={profile.asset} asset={profile.asset} onFailure={rigFailure}><React.Suspense fallback={null}>
-          <ComputerRig home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
+          <ComputerRig loading={intro==="loading"} home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
         </React.Suspense></RigBoundary>)}
         <FirstFrameGate onWarm={warmed}/>
         <SceneCompileGate ready={prepared.includes(current.asset)} onCompiled={()=>setSceneCompiled(true)}/>
