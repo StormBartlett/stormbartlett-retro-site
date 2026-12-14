@@ -13,11 +13,11 @@ Open the URL printed by Next.js. `npm run build` produces the production build; 
 
 ## Compare the desk renderers
 
-Use a production build for timings. Run `npm run build && npm start` and open [Rust with WebGPU](http://localhost:3000/?renderer=webgpu&rig=rgb) or [Three.js with WebGL](http://localhost:3000/?renderer=webgl&rig=rgb). Both links open the same workstation. The regular home page starts with Rust and WebGPU on supported devices, then falls back to WebGL or the flat desktop. The comparison panel appears only on renderer links. WebGPU needs localhost or HTTPS and a compatible browser and adapter. If startup fails, the panel explains the switch back to WebGL.
+Use a production build for timings. Run `npm run build && npm start` and open [Rust with WebGPU](http://localhost:3000/?perf&renderer=webgpu&rig=rgb) or [Three.js with WebGL](http://localhost:3000/?perf&renderer=webgl&rig=rgb). Both links open the same workstation. The regular home page starts with Rust and WebGPU on supported devices, then falls back to WebGL or the flat desktop. The comparison panel appears only with both the perf and renderer parameters. WebGPU needs localhost or HTTPS and a compatible browser and adapter. If startup fails, the panel explains the switch back to WebGL.
 
 1. Choose **Run test** once the models finish loading. Keep the tab in front. You get half a second of warmup and four seconds of camera motion.
 2. Switch renderers in the panel and run again. The panel keeps each computer’s last two results for this visit, one per renderer. Match the pixel dimensions before comparing. Higher fps and lower p95 frame times are better. The browser can cap both at the display refresh rate.
-3. Select **GPU** for a close look at the fans. Drag the physical mouse to move the on-screen pointer. Hold Shift for fine control.
+3. Drag the physical mouse to move the on-screen pointer. Hold Shift for fine control.
 
 The Rust build owns the canvas through `wgpu`. The desktop, scene graph, camera and pointer handling stay shared in React and Three.js. The bridge caches geometry and submits transforms and materials to WebAssembly. The custom WGSL lighting differs from WebGL, so compare the appearance too. Frame timings include browser scheduling and JavaScript work.
 

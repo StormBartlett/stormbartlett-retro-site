@@ -7,13 +7,11 @@ const computers = [
   ["rgb", "Workstation", "M1 5h13v11H1z M7 16v3 M4 19h7 M17 3h6v17h-6z M20 7h.1 M20 10h.1"],
 ] as const;
 
-export function DeskControls({ current, busy, unavailable, select, inspect, inspecting, reset }: {
+export function DeskControls({ current, busy, unavailable, select, reset }: {
   current: HardwareId;
   busy: boolean;
   unavailable: HardwareId[];
   select: (id: HardwareId) => void;
-  inspect: () => void;
-  inspecting: boolean;
   reset: () => void;
 }) {
   return <div className={styles.deskShelf}>
@@ -25,10 +23,6 @@ export function DeskControls({ current, busy, unavailable, select, inspect, insp
         {name}
       </button>)}
       <span className={styles.rule}/>
-      {current === "rgb" && <button type="button" onClick={inspect} aria-pressed={inspecting} disabled={busy} title="Inspect the graphics cards">
-        <svg viewBox="0 0 24 24" aria-hidden><path d="M2 6h20v12H2z M5 18v2h10v-2"/><circle cx="8" cy="12" r="3"/><circle cx="16" cy="12" r="3"/></svg>
-        <span>{inspecting ? "Full desk" : "GPU"}</span>
-      </button>}
       <button type="button" className={styles.reset} aria-label="Reset desk and camera" title="Reset desk and camera" onClick={reset} disabled={busy}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M4 5v6h6M4 11a8 8 0 1 1 1.8 6"/></svg>
       </button>

@@ -315,8 +315,8 @@ function ContextRecovery({onRestore,onRecover,active}:{onRestore:()=>void;onReco
 }
 
 /** Frames the desk from the front: on load, on an aspect change, and again whenever the visitor leaves for the desktop. */
-function SceneFraming({towerOffset,controlsRef,active,inspecting,home,reduced}: {
-  towerOffset:THREE.Vector3;controlsRef:ControlsRef;active:boolean;inspecting:boolean;home:number;reduced:boolean
+function SceneFraming({controlsRef,active,home,reduced}: {
+  controlsRef:ControlsRef;active:boolean;home:number;reduced:boolean
 }) {
   const {camera,size,invalidate}=useThree();
   const aspect=Math.round(size.width/Math.max(1,size.height)*10)/10;
@@ -328,12 +328,6 @@ function SceneFraming({towerOffset,controlsRef,active,inspecting,home,reduced}: 
     const view=frontCamera(aspect);
     const look=new THREE.Vector3(...view.target), to=new THREE.Vector3(...view.position);
     controls.maxDistance=Math.max(24,to.distanceTo(look)*1.5);
-    if(inspecting){
-      // Look through the glass normal, with room for the entire cooler on portrait displays.
-      const {offset,scale}=rigAlignment(hardwareProfile("rgb"));
-      look.set(2.2,-.25,-.05).multiplyScalar(scale).add(offset).add(towerOffset);
-      to.set(.67,.09,.8).normalize().multiplyScalar(Math.max(5.4,3.8/aspect)).add(look);
-    }
     if(!mounted.current || reduced){
       controls.target.copy(look);
       camera.position.copy(to);
@@ -354,7 +348,7 @@ function SceneFraming({towerOffset,controlsRef,active,inspecting,home,reduced}: 
       window.removeEventListener("pointerdown",cancel,true);
       flight.current=null;
     };
-  },[camera,aspect,controlsRef,invalidate,active,inspecting,home,reduced,towerOffset]);
+  },[camera,aspect,controlsRef,invalidate,active,home,reduced]);
   useFrame(()=>{
     const frame=flight.current, controls=controlsRef.current;
     if(!frame||!controls)return;
@@ -780,7 +774,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const [prepared,setPrepared]=React.useState<string[]>([]);
   const [failed,setFailed]=React.useState<string[]>([]);
   const [requested]=React.useState(()=>new URLSearchParams(location.search).get("renderer"));
-  const compare=requested==="webgpu" || requested==="webgl";
+  const compare=new URLSearchParams(location.search).has("perf") && (requested==="webgpu" || requested==="webgl");
   const [rust,setRust]=React.useState(()=>requested!=="webgl" && "gpu" in navigator && !!navigator.gpu);
   const [fallback,setFallback]=React.useState(false);
   const [trial,setTrial]=React.useState(false);
@@ -808,10 +802,8 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const [screenFx,setScreenFx]=React.useState<ScreenFx>(null);
   const [notice,setNotice]=React.useState("");
   const [home,setHome]=React.useState(0);
-  const [inspecting,setInspecting]=React.useState(false);
   const reset=()=>{
     window.dispatchEvent(new Event("storm-hardware-cancel"));
-    setInspecting(false);
     setHome(value=>value+1);
   };
   const [pulling,setPulling]=React.useState(false);
@@ -826,7 +818,6 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const activeRef=React.useRef(active);React.useLayoutEffect(()=>{activeRef.current=active;},[active]);
   const interaction=React.useCallback((busy:boolean)=>{if(controlsRef.current)controlsRef.current.enabled=activeRef.current&&!busy;},[]);
   const select=React.useCallback((id:typeof selected)=>{
-    setInspecting(false);
     setLibrary(value=>value.includes(id)?value:[...value,id]);
     setSelected(id);
     const url=new URL(location.href);
@@ -944,7 +935,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <OrbitControls makeDefault ref={controlsRef} enabled={active&&!trial} enableDamping dampingFactor={.09} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
         <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active&&!trial}/>
         {trial&&<RendererTrial finish={finishTrial}/>}
-        <SceneFraming towerOffset={placements.get("rgb")!.tower} controlsRef={controlsRef} active={active} inspecting={inspecting} home={home} reduced={reduced}/>
+        <SceneFraming controlsRef={controlsRef} active={active} home={home} reduced={reduced}/>
         <ScreenAlignmentGuard overlayRef={screenLayerRef} screen={screen} transition={transition}/>
         <ShadowRefresh settled={`${current.asset}|${previous?.asset??""}|${intro}`}/>
         <SceneTicker version={current.asset+intro} moving={moving} spinning={current.id==="rgb"||previous?.id==="rgb"} transition={transition} reduced={reduced} onComplete={complete}/>
@@ -970,7 +961,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       {sample && baseline && (sample.width!==baseline.width || sample.height!==baseline.height) && <span>Different resolutions. Rerun both tests.</span>}
     </aside>}
     <DeskControls current={current.id} busy={busy} unavailable={profiles.filter(p=>failed.includes(p.asset)).map(p=>p.id)}
-      select={select} inspecting={inspecting} inspect={()=>setInspecting(value=>!value)} reset={reset}/>
+      select={select} reset={reset}/>
     <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}. Press the button on the sword's stone to switch computer.`}</span>
   </div>;
 }
