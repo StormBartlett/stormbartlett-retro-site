@@ -22,12 +22,21 @@ export const PORTRAIT_FRAMING = { ...FIXED_FRAMING, target: [.55, -.15, .35] as 
 /** The front view sits slightly to the right of straight-on and above the target. */
 const CAMERA_YAW = .285, CAMERA_RISE = .267;
 
+// Quantise resize events so small browser toolbar shifts don't restart the
+// camera flight. The wider workstation needs finer steps on narrow displays.
+export function framingAspect(aspect: number, workstation: boolean) {
+  return workstation ? Math.max(.01, Math.floor(aspect*100+1e-6)/100) : Math.round(aspect*10)/10;
+}
+
 /** Where the camera stands for the front view at a given viewport aspect. */
-export function frontCamera(aspect: number) {
-  // Distance steps in tenths of aspect, so a resize does not re-frame on every pixel.
-  const stepped = Math.round(aspect * 10) / 10, framing = stepped < 1 ? PORTRAIT_FRAMING : FIXED_FRAMING;
-  const distance = framingDistance({ framing } as HardwareProfile, stepped, CAMERA_FOV), [x, y, z] = framing.target;
-  return { target: framing.target, position: [x + Math.sin(CAMERA_YAW) * distance, y + distance * CAMERA_RISE, z + Math.cos(CAMERA_YAW) * distance] as [number, number, number] };
+export function frontCamera(aspect: number, workstation = false) {
+  const stepped = framingAspect(aspect,workstation), framing = stepped < 1 ? PORTRAIT_FRAMING : FIXED_FRAMING;
+  // Fit the rear tower and pedestal across narrow screens. Round down here
+  // so portrait phones near an aspect breakpoint keep the entire glass side.
+  const view = workstation ? { ...FIXED_FRAMING, target: [1.38, -.18, .25] as Vec, width: 8.2 } : framing;
+  const distance = framingDistance({ framing: view } as HardwareProfile, stepped, CAMERA_FOV);
+  const [x, y, z] = view.target;
+  return { target: view.target, position: [x + Math.sin(CAMERA_YAW) * distance, y + distance * CAMERA_RISE, z + Math.cos(CAMERA_YAW) * distance] as [number, number, number] };
 }
 
 type Vec = [number, number, number];
@@ -37,8 +46,8 @@ const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] -
 const unit = (a: Vec): Vec => { const length = Math.hypot(...a) || 1; return [a[0] / length, a[1] / length, a[2] / length]; };
 
 /** The desk top's four corners in viewport pixels, as the front camera sees them (back-left, back-right, front-right, front-left). */
-export function deskOutline(width: number, height: number): [number, number][] {
-  const aspect = width / Math.max(1, height), { position, target } = frontCamera(aspect);
+export function deskOutline(width: number, height: number, workstation = false): [number, number][] {
+  const aspect = width / Math.max(1, height), { position, target } = frontCamera(aspect,workstation);
   const forward = unit(sub(target, position)), right = unit(cross(forward, [0, 1, 0])), up = cross(right, forward);
   const tan = Math.tan(CAMERA_FOV * Math.PI / 360), [cx, , cz] = DESK_SLAB.center, hx = DESK_SLAB.size[0] / 2, hz = DESK_SLAB.size[2] / 2;
   return ([[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]] as const).map(([x, z]) => {

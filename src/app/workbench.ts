@@ -17,7 +17,7 @@ export function workbenchFinish(oak: HTMLImageElement) {
 
   // A flush inset keeps the playing surface at exactly the collision plane.
   const mat = new Path2D();
-  mat.roundRect(277, 112, 1238, 863, 40);
+  mat.roundRect(277, 112, 1166, 863, 40);
   c.save();
   c.shadowColor = "#170d08ba";
   c.shadowBlur = 13;
@@ -40,7 +40,7 @@ export function workbenchFinish(oak: HTMLImageElement) {
   for (let i = 0; i < 35; i++) {
     c.beginPath();
     for (let y = 80; y < 1030; y += 5) {
-      const x = 1300 + i * 15 + 53 * Math.sin(y / 100 + i / 23) + 21 * Math.sin(y / 47 + i / 19) + 7 * Math.cos(y / 26);
+      const x = 1228 + i * 15 + 53 * Math.sin(y / 100 + i / 23) + 21 * Math.sin(y / 47 + i / 19) + 7 * Math.cos(y / 26);
       c.lineTo(x, y);
     }
     c.stroke();
@@ -53,7 +53,7 @@ export function workbenchFinish(oak: HTMLImageElement) {
   c.lineWidth = 1.6;
   c.setLineDash([5, 4]);
   c.beginPath();
-  c.roundRect(290, 125, 1212, 837, 30);
+  c.roundRect(290, 125, 1140, 837, 30);
   c.stroke();
   c.setLineDash([]);
   c.fillStyle = "#91a19b";

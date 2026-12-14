@@ -6,7 +6,7 @@ import { frontCamera } from "./deskView";
 export type Result = { fps:number; p95:number; width:number; height:number; frames:number };
 
 /** Time an identical four-second orbit after a half-second warmup on each backend. */
-export function RendererTrial({ finish }: {finish:(result:Result | null)=>void}) {
+export function RendererTrial({ finish, workstation }: {workstation:boolean; finish:(result:Result | null)=>void}) {
   const {camera,size,invalidate,gl}=useThree();
   const timing=useRef<{start:number;previous:number;durations:number[]}|null>(null);
   useEffect(()=>{
@@ -37,7 +37,7 @@ export function RendererTrial({ finish }: {finish:(result:Result | null)=>void})
         width:gl.domElement.width,height:gl.domElement.height,frames:ordered.length});
       return;
     }
-    const {position,target}=frontCamera(size.width/size.height);
+    const {position,target}=frontCamera(size.width/size.height,workstation);
     const pivot=new THREE.Vector3(...target);
     const angle=Math.sin(Math.max(0,elapsed-500)*Math.PI/2000)*.68;
     camera.position.set(...position).sub(pivot).applyAxisAngle(new THREE.Vector3(0,1,0),angle).add(pivot);

@@ -15,8 +15,8 @@ import { reportInteraction, RetroKeyboard, RetroMouse, useDeskDrag, type DeskBou
 import { useSurfaceGesture } from "./useSurfaceGesture";
 import { moveCursor, type DeskWorld, type DeskBody } from "./deskPhysics";
 import { readStoredSetting, useIsMobileViewport, useMediaQuery, writeStoredSetting } from "./FullscreenContext";
-import { CAMERA_FOV, DESK_SLAB, frontCamera } from "./deskView";
-import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, keyboardStart, ROUNDED_MAC_ASSET, type HardwareProfile } from "./hardwareProfiles";
+import { CAMERA_FOV, DESK_SLAB, framingAspect, frontCamera } from "./deskView";
+import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, TOWER, hardwareProfile, keyboardStart, ROUNDED_MAC_ASSET, type HardwareProfile } from "./hardwareProfiles";
 import { addPixelDissolve, alignedDeskObstacles, disposeMergedGeometry, mergeStaticMeshes, seamlessCrtBezel, seatSideVents, addMouldedPlastic, DESK_COLORS, DESK_Y, HARDWARE_FX, prepareFanRotors, quadMatrix3d, rigAlignment, rigReveal, roundedRect, screenFor, switchObstacle, transitionAmount, TRANSITION_MS, WARP_MS, type TransitionMode } from "./hardwareScene";
 import { PULL_RISE_MS, SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from "./SwordPedestal";
 import styles from "./HardwareGallery.module.css";
@@ -70,6 +70,11 @@ function HardwareModel({ tower, profile, onInteractionChange, enabled, reveal, s
     // Keep the tower separate from the monitor when batching static meshes.
     if(profile.id==="rgb") for(const child of [...scene.children]){
       if(/Custom[ _]RTX[ _]workstation/i.test(child.name)!==tower)scene.remove(child);
+      else if(tower){
+        child.position.set(TOWER.x,DESK_Y+TOWER.footOffset*TOWER.scale,TOWER.z);
+        child.rotation.y=TOWER.yaw;
+        child.scale.setScalar(TOWER.scale);
+      }
     }
     scene.traverse(object=>{if(object instanceof THREE.Mesh){
       const copy=(source:THREE.Material)=>{
@@ -330,17 +335,18 @@ function ContextRecovery({onRestore,onRecover,active}:{onRestore:()=>void;onReco
 }
 
 /** Frames the desk from the front: on load, on an aspect change, and again whenever the visitor leaves for the desktop. */
-function SceneFraming({controlsRef,active,home,reduced}: {
+function SceneFraming({controlsRef,active,home,reduced,workstation}: {
+  workstation:boolean;
   controlsRef:ControlsRef;active:boolean;home:number;reduced:boolean
 }) {
   const {camera,size,invalidate}=useThree();
-  const aspect=Math.round(size.width/Math.max(1,size.height)*10)/10;
+  const aspect=framingAspect(size.width/Math.max(1,size.height),workstation);
   const flight=React.useRef<{from: THREE.Vector3; to: THREE.Vector3; target: THREE.Vector3; look: THREE.Vector3; start: number} | null>(null);
   const mounted=React.useRef(false);
   React.useEffect(()=>{
     const controls=controlsRef.current;
     if(!controls || !active)return;
-    const view=frontCamera(aspect);
+    const view=frontCamera(aspect,workstation);
     const look=new THREE.Vector3(...view.target), to=new THREE.Vector3(...view.position);
     controls.maxDistance=Math.max(24,to.distanceTo(look)*1.5);
     if(!mounted.current || reduced){
@@ -363,7 +369,7 @@ function SceneFraming({controlsRef,active,home,reduced}: {
       window.removeEventListener("pointerdown",cancel,true);
       flight.current=null;
     };
-  },[camera,aspect,controlsRef,invalidate,active,home,reduced]);
+  },[camera,aspect,controlsRef,invalidate,active,home,reduced,workstation]);
   useFrame(()=>{
     const frame=flight.current, controls=controlsRef.current;
     if(!frame||!controls)return;
@@ -951,12 +957,12 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
           deskY={DESK_Y} oldDeskY={DESK_Y} scale={1} oldScale={1} transition={transition} cue={swordCue} reduced={reduced} reveal={introReveal}/>
         <TimeWarpFX transition={transition} cue={swordCue} reduced={reduced} deskY={DESK_Y} oldDeskY={DESK_Y} forming={intro==="loading"}/>
         <SharedDesk current={current} previous={previous} transition={transition} reduced={reduced} reveal={introReveal}/>
-        <pointLight position={[2.5,.4,.6]} color="#77f7dd" intensity={current.id==="rgb"?1.3:0} distance={2.4}/><pointLight position={[2,-.3,.5]} color="#be91ff" intensity={current.id==="rgb"?.8:0} distance={2}/>
+        <pointLight position={[4,.5,-.55]} color="#77f7dd" intensity={current.id==="rgb"?1.3:0} distance={2.4}/><pointLight position={[3.5,-.45,-.6]} color="#be91ff" intensity={current.id==="rgb"?.8:0} distance={2}/>
         <ScreenPin screen={screen} from={fromScreen} transition={transition} pinRef={screenPinRef} hitRef={eventSourceRef} reduced={reduced} introDone={intro==="done"} invalidateRef={invalidateRef} onSettled={screenResized}/>
         <OrbitControls makeDefault ref={controlsRef} enabled={active&&!trial} enableDamping dampingFactor={.09} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
         <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active&&!trial}/>
-        {trial&&<RendererTrial finish={finishTrial}/>}
-        <SceneFraming controlsRef={controlsRef} active={active} home={home} reduced={reduced}/>
+        {trial&&<RendererTrial workstation={current.id==="rgb"} finish={finishTrial}/>}
+        <SceneFraming workstation={current.id==="rgb"} controlsRef={controlsRef} active={active} home={home} reduced={reduced}/>
         <ScreenAlignmentGuard overlayRef={screenLayerRef} screen={screen} transition={transition}/>
         <ShadowRefresh settled={`${current.asset}|${previous?.asset??""}|${intro}`}/>
         <SceneTicker version={current.asset+intro} moving={moving} spinning={current.id==="rgb"||previous?.id==="rgb"} transition={transition} reduced={reduced} onComplete={complete}/>

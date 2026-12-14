@@ -25,11 +25,14 @@ export const HARDWARE_STORAGE_KEY = "storm-hardware-profile-v1";
 export function hardwareProfile(value: unknown): HardwareProfile {
   return HARDWARE_PROFILES.find(profile => profile.id === value) ?? HARDWARE_PROFILES[0];
 }
+// The case is a separate root in the workstation GLB. Keep its feet on
+// the desk and scale the whole assembly, including cards and fan rotors.
+export const TOWER = { x: 3.98, z: -1.87, yaw: -.74, scale: 1.32, footOffset: 1.34 };
 /** Initial collision footprints for each computer, in desk X/Z space. */
 export function deskObstacles(id: HardwareId): DeskBody[] {
   if (id === "classic") return [{ x: 0, z: -.65, halfX: 1.16, halfZ: .85 }];
   if (id === "laptop") return [{ x: 0, z: .35, halfX: 1.97, halfZ: 1.30 }];
-  return [{ x: -.75, z: -.3, halfX: 1.8, halfZ: .48 }, { x: 2.2, z: -.05, halfX: .91, halfZ: .98 }];
+  return [{ x: -.75, z: -.3, halfX: 1.8, halfZ: .48 }, { x: TOWER.x, z: TOWER.z, halfX: .91*TOWER.scale, halfZ: .92*TOWER.scale }];
 }
 export function keyboardStart(id: HardwareId): Vec3 {
   return [id === "rgb" ? -.75 : -.1, -1.54, 1.4];

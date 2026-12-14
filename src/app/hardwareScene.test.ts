@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import * as THREE from "three";
-import {HARDWARE_PROFILES,keyboardStart} from "./hardwareProfiles";
+import {HARDWARE_PROFILES,keyboardStart,hardwareProfile,TOWER} from "./hardwareProfiles";
 import {rotatedFootprint} from "./deskPhysics";
 import {rigReveal,alignedDeskObstacles,roundedRect,seamlessCrtBezel,seatSideVents,quadMatrix3d,DESK_Y,FIXED_SCREEN,mergeStaticMeshes,prepareFanRotors,rigAlignment,SCREEN_SCALE,screenFor,SWITCH_POSITION,switchObstacle,transitionAmount,TRANSITION_MS,WARP_MS} from "./hardwareScene";
 import {cueActive,swordPose} from "./SwordPedestal";
@@ -40,6 +40,24 @@ describe("fixed hardware stage",()=>{
     const devices=[{x:profile.mouse[0],z:profile.mouse[2],...rotatedFootprint(.444,.636,-.11)},...(profile.keyboard?[{x:keyboard[0],z:keyboard[2],...rotatedFootprint(2.48,1.01,-.025)}]:[])];
     for(const body of devices)for(const fixed of [...alignedDeskObstacles(profile),switchObstacle(profile)]){
       expect(Math.abs(body.x-fixed.x)>body.halfX+fixed.halfX||Math.abs(body.z-fixed.z)>body.halfZ+fixed.halfZ).toBe(true);
+    }
+  });
+
+  it("keeps the enlarged tower on the oak and in view on narrow screens",()=>{
+    const rig=hardwareProfile("rgb"),{scale,offset}=rigAlignment(rig);
+    const tower=alignedDeskObstacles(rig)[1];
+    expect(offset.x+scale*(tower.x+tower.halfX)).toBeLessThan(DESK_SLAB.center[0]+DESK_SLAB.size[0]/2);
+    expect(offset.z+scale*(tower.z-tower.halfZ)).toBeGreaterThan(DESK_SLAB.center[2]-DESK_SLAB.size[2]/2);
+    for(const aspect of [320/854,390/844,1,1440/900,1920/1080]){
+      const {position,target}=frontCamera(aspect,true);
+      const camera=new THREE.PerspectiveCamera(CAMERA_FOV,aspect,.1,100);
+      camera.position.set(...position);camera.lookAt(...target);camera.updateMatrixWorld();
+      for(const x of [-.5,.5])for(const z of [-.77,.77])for(const y of [0,2.61]){
+        const point=new THREE.Vector3(x,y,z).applyAxisAngle(new THREE.Vector3(0,1,0),TOWER.yaw)
+          .multiplyScalar(TOWER.scale).add(new THREE.Vector3(tower.x,DESK_Y,tower.z))
+          .multiplyScalar(scale).add(offset).project(camera);
+        expect(Math.max(Math.abs(point.x),Math.abs(point.y))).toBeLessThan(.98);
+      }
     }
   });
 
