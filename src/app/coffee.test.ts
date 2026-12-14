@@ -1,11 +1,28 @@
 import {describe,it,expect} from "vitest";
-import {freshCoffee,advanceCoffee,disturbCoffee,CUP_BOTTOM} from "./coffee";
+import {freshCoffee,advanceCoffee,disturbCoffee,stirCoffee,CUP_BOTTOM} from "./coffee";
 
 describe("coffee",()=>{
   it("leaves a stationary cup full and damps a gentle movement",()=>{
     const c=freshCoffee();c.vx=.25;
     for(let i=0;i<300;i++)advanceCoffee(c,1/60,0,0,0,0);
     expect(c.drops).toHaveLength(0);expect(c.x).toBeCloseTo(0,4);
+  });
+  it("carries the stencil with the milk, then settles without pouring",()=>{
+    const c=freshCoffee();
+    stirCoffee(c,.21,-.09);
+    expect(c.foam.x).toBeGreaterThan(0);
+    expect(c.foam.z).toBeLessThan(0);
+    expect(advanceCoffee(c,1/60,0,0,0,0)).toBe(true);
+    expect(c.foam.angle).toBeGreaterThan(0);
+    for(let i=0;i<300;i++)advanceCoffee(c,1/60,0,0,0,0);
+    expect(c.drops).toHaveLength(0);
+    expect(advanceCoffee(c,1/60,0,0,0,0)).toBe(false);
+    expect(c.foam.x).toBeCloseTo(0,3);
+  });
+  it("gives drops a trailing edge along their impact velocity",()=>{
+    const c=freshCoffee();c.pour=1.1;c.direction=-1;
+    for(let i=0;i<90;i++)advanceCoffee(c,1/60,0,0,0,0);
+    expect(c.drops.some(d=>d.y===0&&(d.trailX??0)<0)).toBe(true);
   });
   it("pours from the rim, falls under gravity and settles on the desk",()=>{
     const c=freshCoffee();c.pour=1.1;

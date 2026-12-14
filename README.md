@@ -17,7 +17,7 @@ Use a production build for timings. Run `npm run build && npm start` and open [R
 
 1. Choose **Run test** once the models finish loading. Keep the tab in front. You get half a second of warmup and four seconds of camera motion.
 2. Switch renderers in the panel and run again. The panel keeps each computer’s last two results for this visit, one per renderer. Match the pixel dimensions before comparing. Higher fps and lower p95 frame times are better. The browser can cap both at the display refresh rate.
-3. Drag the physical mouse to move the on-screen pointer. Hold Shift for fine control.
+3. Drag the physical mouse or swipe the laptop trackpad to move the on-screen pointer. Tap to click. Hold Shift for fine control.
 
 The Rust build owns the canvas through `wgpu`. The desktop, scene graph, camera and pointer handling stay shared in React and Three.js. The bridge caches geometry and submits transforms and materials to WebAssembly. The custom WGSL lighting differs from WebGL, so compare the appearance too. Frame timings include browser scheduling and JavaScript work.
 
@@ -77,11 +77,13 @@ Optional `--sources <directory>` saves editable `.blend` files. Models use local
 ## On the desk
 
 - Drag a case, monitor or tower by its housing. The live screen stays clickable. Dropping a computer beyond the edge restores the setup.
-- Tap the mug to pour. A sudden stop or a collision can spill coffee too. Watch the foam drop with each pour. Droplets merge into a puddle you can push around with the physical mouse or keyboard. Reset clears the spill and refills the mug.
-- Pull the sword to cycle through the three computers. The pedestal button advances until the workstation.
+- Drag the Rust logo to stir the milk, drag the mug by its body to move it or tap to pour. A sudden stop or a collision can spill coffee too. Watch the foam drop with each pour. Droplets merge into a puddle you can push around with the physical mouse or keyboard. Reset clears the spill and refills the mug.
+- The stone button moves forward from Classic to Laptop to Workstation. Pull the sword to step back one machine. The sword stays locked on Classic.
 - **Enter Desktop** maximizes the Mac. **Exit to Desktop** returns to the desk without closing any apps.
 
 The Git branches `archive/portfolio-live-20261214` and `archive/portfolio-trial-20261214` preserve the previous production source and renderer experiment respectively.
+
+The puddle uses a filtered thickness field and estimates the surface slope for highlights. This adapts ideas from [Screen Space Fluid Rendering with Curvature Flow](https://pure.rug.nl/ws/portalfiles/portal/14497408/05c5.pdf#page=8) to a small texture in desk coordinates shared by both renderers.
 
 ## Desk artwork
 
