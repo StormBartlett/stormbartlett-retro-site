@@ -1,5 +1,5 @@
 import type { HardwareId } from "./hardwareProfiles";
-import { framingDistance, type HardwareProfile } from "./hardwareProfiles";
+import { hardwareProfile } from "./hardwareProfiles";
 
 /**
  * The desk and the front camera, as plain numbers with no Three.js import. The 3D scene uses
@@ -14,29 +14,31 @@ export const DESK_SLAB = { center: [.45, DESK_Y - .05, .35] as [number, number, 
 export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", laptop: "#e7edfb", rgb: "#efe8e2" };
 
 export const CAMERA_FOV = 28;
-export const FIXED_FRAMING = { target: [.28, -.28, .35] as [number, number, number], width: 6.2, height: 4.1, distance: 10.25 };
-/**
- * Leave room on portrait phones for both the tower and the sword pedestal.
- */
-export const PORTRAIT_FRAMING = { ...FIXED_FRAMING, target: [.55, -.15, .35] as [number, number, number], width: 6.65 };
-/** The front view sits slightly to the right of straight-on and above the target. */
-const CAMERA_YAW = .285, CAMERA_RISE = .267;
+export const RIG_SCALE: Record<HardwareId, number> = { classic: 1, laptop: .7, rgb: .84 };
+export const SCREEN_Z = hardwareProfile("classic").screen.position[2];
+export const localDeskY = (id: HardwareId) => id === "laptop" ? -1.94 : DESK_Y;
 
-// Quantise resize events so small browser toolbar shifts don't restart the
-// camera flight. The wider workstation needs finer steps on narrow displays.
-export function framingAspect(aspect: number, workstation: boolean) {
-  return workstation ? Math.max(.01, Math.floor(aspect*100+1e-6)/100) : Math.round(aspect*10)/10;
+// The glass is the pivot. Vary the camera distance to accommodate peripherals
+// instead of shifting the pivot to the middle of the desk.
+const FRAMING = {
+  classic: { yaw: .15, rise: .17, distance: 12.35, width: 5.35 },
+  laptop:  { yaw: .14, rise: .29, distance: 9.2, width: 5.2 },
+  rgb:     { yaw: .15, rise: .21, distance: 10.55, width: 10.65 },
+};
+
+export function framingAspect(aspect: number) {
+  return Math.max(.01, Math.floor(aspect*100+1e-6)/100);
 }
 
-/** Where the camera stands for the front view at a given viewport aspect. */
-export function frontCamera(aspect: number, workstation = false) {
-  const stepped = framingAspect(aspect,workstation), framing = stepped < 1 ? PORTRAIT_FRAMING : FIXED_FRAMING;
-  // Fit the rear tower and pedestal across narrow screens. Round down here
-  // so portrait phones near an aspect breakpoint keep the entire glass side.
-  const view = workstation ? { ...FIXED_FRAMING, target: [1.38, -.18, .25] as Vec, width: 8.2 } : framing;
-  const distance = framingDistance({ framing: view } as HardwareProfile, stepped, CAMERA_FOV);
-  const [x, y, z] = view.target;
-  return { target: view.target, position: [x + Math.sin(CAMERA_YAW) * distance, y + distance * CAMERA_RISE, z + Math.cos(CAMERA_YAW) * distance] as [number, number, number] };
+export function frontCamera(aspect: number, id: HardwareId = "classic", coffee = false) {
+  const {yaw,rise,distance,width} = FRAMING[id];
+  const target: Vec = [0, DESK_Y + (hardwareProfile(id).screen.position[1]-localDeskY(id))*RIG_SCALE[id], SCREEN_Z];
+  const tan = Math.tan(CAMERA_FOV*Math.PI/360);
+  const span = 2*tan*framingAspect(aspect);
+  // The mug is closer to the viewer than the screen, so allow for its depth.
+  const radius = Math.max(distance, width/span, coffee ? 8.3/span+1.9 : 0);
+  const position: Vec = [Math.sin(yaw)*radius,target[1]+rise*radius,target[2]+Math.cos(yaw)*radius];
+  return {target,position};
 }
 
 type Vec = [number, number, number];
@@ -46,8 +48,8 @@ const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] -
 const unit = (a: Vec): Vec => { const length = Math.hypot(...a) || 1; return [a[0] / length, a[1] / length, a[2] / length]; };
 
 /** The desk top's four corners in viewport pixels, as the front camera sees them (back-left, back-right, front-right, front-left). */
-export function deskOutline(width: number, height: number, workstation = false): [number, number][] {
-  const aspect = width / Math.max(1, height), { position, target } = frontCamera(aspect,workstation);
+export function deskOutline(width: number, height: number, id: HardwareId = "classic", coffee = false): [number, number][] {
+  const aspect = width / Math.max(1, height), { position, target } = frontCamera(aspect,id,coffee);
   const forward = unit(sub(target, position)), right = unit(cross(forward, [0, 1, 0])), up = cross(right, forward);
   const tan = Math.tan(CAMERA_FOV * Math.PI / 360), [cx, , cz] = DESK_SLAB.center, hx = DESK_SLAB.size[0] / 2, hz = DESK_SLAB.size[2] / 2;
   return ([[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]] as const).map(([x, z]) => {

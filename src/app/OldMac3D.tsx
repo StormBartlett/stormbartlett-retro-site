@@ -334,28 +334,30 @@ function ContextRecovery({onRestore,onRecover,active}:{onRestore:()=>void;onReco
   return null;
 }
 
-/** Frames the desk from the front: on load, on an aspect change, and again whenever the visitor leaves for the desktop. */
-function SceneFraming({controlsRef,active,home,reduced,workstation}: {
-  workstation:boolean;
+/** Keep orbit and zoom centred on the same point as the DOM screen. */
+function SceneFraming({controlsRef,active,home,reduced,rig,coffee,screen,from,transition}: {
+  rig:HardwareProfile["id"];coffee:boolean;screen:ScreenRect;from:ScreenRect;transition:React.RefObject<Transition|null>;
   controlsRef:ControlsRef;active:boolean;home:number;reduced:boolean
 }) {
   const {camera,size,invalidate}=useThree();
-  const aspect=framingAspect(size.width/Math.max(1,size.height),workstation);
-  const flight=React.useRef<{from: THREE.Vector3; to: THREE.Vector3; target: THREE.Vector3; look: THREE.Vector3; start: number} | null>(null);
+  const aspect=framingAspect(size.width/Math.max(1,size.height));
+  const flight=React.useRef<{from:THREE.Vector3;to:THREE.Vector3;start:number}|null>(null);
   const mounted=React.useRef(false);
+  const pivot=React.useMemo(()=>new THREE.Vector3(),[]);
+  const next=React.useMemo(()=>new THREE.Vector3(),[]);
   React.useEffect(()=>{
     const controls=controlsRef.current;
-    if(!controls || !active)return;
-    const view=frontCamera(aspect,workstation);
-    const look=new THREE.Vector3(...view.target), to=new THREE.Vector3(...view.position);
-    controls.maxDistance=Math.max(24,to.distanceTo(look)*1.5);
-    if(!mounted.current || reduced){
-      controls.target.copy(look);
-      camera.position.copy(to);
+    if(!controls||!active)return;
+    const view=frontCamera(aspect,rig,coffee);
+    const to=new THREE.Vector3(...view.position).sub(new THREE.Vector3(...view.target));
+    controls.maxDistance=Math.max(24,to.length()*1.5);
+    if(!mounted.current||reduced){
+      controls.target.set(...screen.position).add(screen.offset);
+      camera.position.copy(controls.target).add(to);
       controls.update();
       flight.current=null;
     } else {
-      flight.current={from:camera.position.clone(),target:controls.target.clone(),to,look,start:performance.now()};
+      flight.current={from:camera.position.clone().sub(controls.target),to,start:performance.now()};
     }
     mounted.current=true;
     invalidate();
@@ -369,16 +371,30 @@ function SceneFraming({controlsRef,active,home,reduced,workstation}: {
       window.removeEventListener("pointerdown",cancel,true);
       flight.current=null;
     };
-  },[camera,aspect,controlsRef,invalidate,active,home,reduced,workstation]);
-  useFrame(()=>{
-    const frame=flight.current, controls=controlsRef.current;
-    if(!frame||!controls)return;
-    const t=THREE.MathUtils.smoothstep(performance.now()-frame.start,0,650);
-    controls.target.lerpVectors(frame.target,frame.look,t);
-    camera.position.lerpVectors(frame.from,frame.to,t);
-    camera.lookAt(controls.target);
-    if(t===1)flight.current=null;
-    invalidate();
+  },[camera,aspect,controlsRef,invalidate,active,home,reduced,rig,coffee,screen]);
+
+  useFrame((_,delta)=>{
+    const controls=controlsRef.current;
+    // Keep the world still under the pointer when physically dragging a case.
+    if(!active||!controls?.enabled)return;
+    const frame=flight.current,change=transition.current,now=performance.now();
+    const blend=change?transitionAmount(now,change.start,reduced,change.duration):1;
+    pivot.set(...from.position).add(from.offset).lerp(next.set(...screen.position).add(screen.offset),blend);
+    if(!change&&!reduced&&controls.target.distanceToSquared(pivot)>1e-8){
+      pivot.lerp(controls.target,Math.exp(-15*Math.min(delta,.06)));
+      invalidate();
+    }
+    if(frame){
+      const t=THREE.MathUtils.smoothstep(now-frame.start,0,650);
+      camera.position.lerpVectors(frame.from,frame.to,t).add(pivot);
+      if(t===1)flight.current=null;
+      invalidate();
+    } else {
+      // Follow a moved screen without losing the visitor's orbit or zoom.
+      camera.position.sub(controls.target).add(pivot);
+    }
+    controls.target.copy(pivot);
+    camera.lookAt(pivot);
   },-.5);
   return null;
 }
@@ -669,7 +685,7 @@ function CaseBody({body,desk,physics,interaction,offset,scale,enabled,reset,chil
 }
 
 /** Retains loaded cases, but only active/transition peripherals need scene resources. */
-function ComputerRig({placement,reset,loading,profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {placement:Placement;reset:()=>void;loading:boolean;home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
+function ComputerRig({coffee,placement,reset,loading,profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {coffee:boolean;placement:Placement;reset:()=>void;loading:boolean;home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
   const root=React.useRef<THREE.Group>(null!);
   const {gl,camera,scene:world,invalidate}=useThree();
   const reveal=React.useMemo(()=>({value:0,outgoing:{value:0}}),[]);
@@ -739,7 +755,6 @@ function ComputerRig({placement,reset,loading,profile,current,previous,transitio
     root.current.visible=reveal.value>0;
     if(change)gl.shadowMap.needsUpdate=true;
   });
-  const [coffee]=React.useState(()=>new URLSearchParams(location.search).has("coffee"));
   const keyboard=keyboardStart(profile.id);keyboard[1]=alignment.deskY;
   const mouse:[number,number,number]=[profile.mouse[0],alignment.deskY,profile.mouse[2]];
   const screen=profile.screen.position;
@@ -832,11 +847,16 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const [screenFx,setScreenFx]=React.useState<ScreenFx>(null);
   const [notice,setNotice]=React.useState("");
   const [home,setHome]=React.useState(0);
+  const [coffeeLink]=React.useState(()=>new URLSearchParams(location.search).has("coffee"));
+  const [unlocked,setUnlocked]=React.useState(false);
   const reset=()=>{
     window.dispatchEvent(new Event("storm-hardware-cancel"));
-    setHome(value=>value+1);
+    setUnlocked(false);setHome(value=>value+1);
   };
   const [pulling,setPulling]=React.useState(false);
+  // The first mug forms with the arriving computer, never on the departing one.
+  const coffee=coffeeLink||unlocked;
+  const revealingCoffee=pulling&&!!previous;
   /** First load: the desk shimmers half-formed over the rain, then the computer warps in once it is fully ready. */
   const [intro,setIntro]=React.useState<"loading"|"revealing"|"done">("loading");
   const introReveal=React.useMemo(()=>({value:0,outgoing:{value:0}}),[]);
@@ -879,7 +899,12 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     if(asset===current.asset)setContextFailed(true);
     else setSelected(current.id);
   },[current]);
-  const complete=React.useCallback(()=>{mark("switch-end");transition.current=null;if(swordCue.current?.kind==="pull")swordCue.current=null;setPulling(false);setPrevious(null);setScreenFx(null);setIntro(value=>value==="revealing"?"done":value);},[]);
+  const complete=React.useCallback(()=>{
+    mark("switch-end");transition.current=null;
+    if(swordCue.current?.kind==="pull"){swordCue.current=null;setUnlocked(true);}
+    setPulling(false);setPrevious(null);setScreenFx(null);
+    setIntro(value=>value==="revealing"?"done":value);
+  },[]);
   const [sceneCompiled,setSceneCompiled]=React.useState(false);
   React.useEffect(()=>{
     if(intro!=="loading"||!prepared.includes(current.asset)||!sceneCompiled||transition.current)return;
@@ -949,7 +974,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <StudioLighting key={lightingVersion} rust={rust}/>
         {!rust&&<ContextRecovery onRestore={restoreLighting} onRecover={recoverContext} active={active}/>}
         {profiles.filter(profile=>library.includes(profile.id)).map(profile=><RigBoundary key={profile.asset} asset={profile.asset} onFailure={rigFailure}><React.Suspense fallback={null}>
-          <ComputerRig reset={reset} placement={placements.get(profile.id)!} loading={intro==="loading"} home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
+          <ComputerRig coffee={coffee||(revealingCoffee&&profile.id===current.id)} reset={reset} placement={placements.get(profile.id)!} loading={intro==="loading"} home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
         </React.Suspense></RigBoundary>)}
         <FirstFrameGate onWarm={warmed}/>
         <SceneCompileGate ready={prepared.includes(current.asset)} onCompiled={()=>setSceneCompiled(true)}/>
@@ -960,10 +985,10 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
         <SharedDesk current={current} previous={previous} transition={transition} reduced={reduced} reveal={introReveal}/>
         <pointLight position={[4,.5,-.55]} color="#77f7dd" intensity={current.id==="rgb"?1.3:0} distance={2.4}/><pointLight position={[3.5,-.45,-.6]} color="#be91ff" intensity={current.id==="rgb"?.8:0} distance={2}/>
         <ScreenPin screen={screen} from={fromScreen} transition={transition} pinRef={screenPinRef} hitRef={eventSourceRef} reduced={reduced} introDone={intro==="done"} invalidateRef={invalidateRef} onSettled={screenResized}/>
-        <OrbitControls makeDefault ref={controlsRef} enabled={active&&!trial} enableDamping dampingFactor={.09} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
+        <OrbitControls makeDefault ref={controlsRef} enabled={active&&!trial} enableDamping dampingFactor={.1} rotateSpeed={.65} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
         <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active&&!trial}/>
-        {trial&&<RendererTrial workstation={current.id==="rgb"} finish={finishTrial}/>}
-        <SceneFraming workstation={current.id==="rgb"} controlsRef={controlsRef} active={active} home={home} reduced={reduced}/>
+        {trial&&<RendererTrial rig={current.id} offset={screen.offset} coffee={coffee} finish={finishTrial}/>}
+        <SceneFraming rig={current.id} coffee={coffee||revealingCoffee} screen={screen} from={fromScreen} transition={transition} controlsRef={controlsRef} active={active} home={home} reduced={reduced}/>
         <ScreenAlignmentGuard overlayRef={screenLayerRef} screen={screen} transition={transition}/>
         <ShadowRefresh settled={`${current.asset}|${previous?.asset??""}|${intro}`}/>
         <SceneTicker version={current.asset+intro} moving={moving} spinning={current.id==="rgb"||previous?.id==="rgb"} transition={transition} reduced={reduced} onComplete={complete}/>

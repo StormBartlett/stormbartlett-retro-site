@@ -1,19 +1,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { deskObstacles, HARDWARE_PROFILES, type HardwareId, type HardwareProfile } from "./hardwareProfiles";
+import { deskObstacles, HARDWARE_PROFILES, type HardwareProfile } from "./hardwareProfiles";
 import type { DeskBody } from "./deskPhysics";
-import { DESK_Y } from "./deskView";
+import { DESK_Y, RIG_SCALE, SCREEN_Z, localDeskY } from "./deskView";
 
-export { DESK_COLORS, DESK_Y, FIXED_FRAMING, PORTRAIT_FRAMING } from "./deskView";
+export { DESK_COLORS, DESK_Y, RIG_SCALE } from "./deskView";
 
 /** The Mac's glass defines the desktop's pixel layout: 600 CSS px tall at 1.2 world units. */
 export const FIXED_SCREEN = HARDWARE_PROFILES[0].screen;
 /** World units per CSS pixel for the Mac; bigger panels scale the same layout up. */
 export const SCREEN_SCALE = FIXED_SCREEN.height * 40 / FIXED_SCREEN.cssHeight;
-/** Real-world sizing on that desk: newer machines are bigger, with bigger panels. */
-export const RIG_SCALE: Record<HardwareId, number> = { classic: 1, laptop: .7, rgb: .84 };
-const SCREEN_Z = FIXED_SCREEN.position[2];
-
 /**
  * Where the live desktop sits for a rig. Height stays 600 CSS px, so its layout never
  * reflows vertically; width follows the panel's aspect (no black side bars).
@@ -57,7 +53,7 @@ export function rigAlignment(profile: HardwareProfile) {
   const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(...FIXED_SCREEN.rotation))
     .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...profile.screen.rotation)).invert());
   // Level desk under the tilted laptop after its display has been straightened.
-  const deskY = profile.id === "laptop" ? -1.94 : -1.54;
+  const deskY = localDeskY(profile.id);
   // Screens centered left-right at one depth; every rig's base on the same desk.
   const offset = new THREE.Vector3(-scale * x, DESK_Y - deskY * scale, SCREEN_Z - scale * z);
   return { scale, offset, rotation, deskY, worldDeskY: DESK_Y };

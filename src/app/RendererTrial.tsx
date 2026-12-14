@@ -1,12 +1,13 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import type { HardwareId } from "./hardwareProfiles";
 import { frontCamera } from "./deskView";
 
 export type Result = { fps:number; p95:number; width:number; height:number; frames:number };
 
 /** Time an identical four-second orbit after a half-second warmup on each backend. */
-export function RendererTrial({ finish, workstation }: {workstation:boolean; finish:(result:Result | null)=>void}) {
+export function RendererTrial({ finish, rig, offset, coffee }: {rig:HardwareId; offset:THREE.Vector3; coffee:boolean; finish:(result:Result | null)=>void}) {
   const {camera,size,invalidate,gl}=useThree();
   const timing=useRef<{start:number;previous:number;durations:number[]}|null>(null);
   useEffect(()=>{
@@ -37,10 +38,10 @@ export function RendererTrial({ finish, workstation }: {workstation:boolean; fin
         width:gl.domElement.width,height:gl.domElement.height,frames:ordered.length});
       return;
     }
-    const {position,target}=frontCamera(size.width/size.height,workstation);
-    const pivot=new THREE.Vector3(...target);
+    const {position,target}=frontCamera(size.width/size.height,rig,coffee);
+    const pivot=new THREE.Vector3(...target).add(offset);
     const angle=Math.sin(Math.max(0,elapsed-500)*Math.PI/2000)*.68;
-    camera.position.set(...position).sub(pivot).applyAxisAngle(new THREE.Vector3(0,1,0),angle).add(pivot);
+    camera.position.set(...position).add(offset).sub(pivot).applyAxisAngle(new THREE.Vector3(0,1,0),angle).add(pivot);
     camera.lookAt(pivot);
     invalidate();
   },-.25);

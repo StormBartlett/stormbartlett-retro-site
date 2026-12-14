@@ -8,18 +8,7 @@ import { useSurfaceGesture } from "./useSurfaceGesture";
 import { makeSpill } from "./coffeeSpill";
 import { rustLogoPath } from "./rustLogo";
 
-function corkTexture(){
-  const canvas=document.createElement("canvas");canvas.width=canvas.height=256;
-  const c=canvas.getContext("2d")!;
-  c.fillStyle="#795134";c.fillRect(0,0,256,256);
-  let seed=761;
-  const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<16384;i++){
-    c.fillStyle=noise()<.47?"#34190681":"#d7a9786a";
-    c.beginPath();c.ellipse(noise()*256,noise()*256,.4+noise()*2,.3+noise(),noise()*Math.PI,0,2*Math.PI);c.fill();
-  }
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;return map;
-}
+const glaze="#461022";
 
 function crema(){
   const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
@@ -84,9 +73,8 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
   const {invalidate,gl,camera,viewport}=useThree();
   const gesture=useSurfaceGesture(interaction);
   const cup=React.useRef<THREE.Group>(null!),drops=React.useRef<THREE.InstancedMesh>(null!),pool=React.useRef<THREE.Mesh>(null!);
-  const cork=React.useMemo(()=>corkTexture(),[]);
   const art=React.useMemo(()=>crema(),[]),foam=React.useMemo(()=>milkSurface(),[]),spill=React.useMemo(()=>makeSpill(),[]);
-  React.useEffect(()=>()=>{art.dispose();foam.dispose();spill.map.dispose();cork.dispose();},[art,foam,spill,cork]);
+  React.useEffect(()=>()=>{art.dispose();foam.dispose();spill.map.dispose();},[art,foam,spill]);
   const sim=React.useRef(freshCoffee()),last=React.useRef({x:origin[0],z:origin[2],vx:0,vz:0,awake:true,paint:-1});
   const probe=React.useMemo(()=>new THREE.Object3D(),[]);
   useFrame((_,delta)=>{
@@ -101,9 +89,10 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
     c.vx+=.87*(prev.vx-vx);c.vz+=.87*(prev.vz-vz);
     Object.assign(prev,{x:p.x,z:p.z,vx,vz});
     const active=advanceCoffee(c,dt,p.x*scale,p.z*scale,vx,vz);
-    const distance=Math.hypot(p.x-origin[0],p.z-origin[2])*scale;
     cup.current.rotation.z=-c.tilt;
-    cup.current.position.y=.19*Math.abs(Math.sin(c.tilt))+.032*(1-THREE.MathUtils.smoothstep(distance,.28,.55));
+    // Pivot at the lowest point of the rounded ceramic foot.
+    const sin=Math.abs(Math.sin(c.tilt)),cos=Math.cos(c.tilt);
+    cup.current.position.y=wall.reduce((lift,v)=>Math.max(lift,v.x*sin-v.y*cos),0);
     ripple(foam,c);
     let n=0;
     for(const d of c.drops){
@@ -129,16 +118,12 @@ export function Cappuccino({desk,physics,interaction,origin,scale}:{
     }
   };
   return <>
-    <group position={origin} scale={1/scale}>
-      <mesh position={[0,.016,0]} receiveShadow><cylinderGeometry args={[.368,.36,.032,64]}/><meshStandardMaterial map={cork} roughness={.94}/></mesh>
-      <mesh position={[0,.031,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[.346,.007,6,64]}/><meshStandardMaterial color="#573a27" roughness={.84}/></mesh>
-    </group>
     <group name="cappuccino" ref={groupRef} position={origin} onPointerOver={hover} onPointerOut={leave}
       onPointerDown={e=>begin(e,{onTap:pour})}>
       <group scale={1/scale}>
         <group ref={cup}>
-          <mesh castShadow receiveShadow><latheGeometry args={[wall,64]}/><meshStandardMaterial color="#581627" roughness={.235}/></mesh>
-          <mesh castShadow><tubeGeometry args={[handle,32,.035,12,false]}/><meshStandardMaterial color="#581627" roughness={.235}/></mesh>
+          <mesh castShadow receiveShadow><latheGeometry args={[wall,64]}/><meshStandardMaterial color={glaze} roughness={.235}/></mesh>
+          <mesh castShadow><tubeGeometry args={[handle,32,.035,12,false]}/><meshStandardMaterial color={glaze} roughness={.235}/></mesh>
           <mesh geometry={foam} name="milk-foam" onPointerDown={event=>{
             const radius=Math.max(28,viewport.getCurrentViewport(camera,event.point).factor*RADIUS);
             const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);

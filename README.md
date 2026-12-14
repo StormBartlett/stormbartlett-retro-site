@@ -57,7 +57,7 @@ Notes, task lists, artwork, postcard drafts, compositions, preferences, and scor
 
 ## Implementation
 
-`PortfolioApps.tsx` is the lazy-loaded app registry and shared launcher. Each mini app owns its component and CSS module under `src/app/apps`. `finderModel.ts` validates stored visitor files and rejects filesystem cycles and app injection. `DesktopOS.tsx` owns windows and legacy desktop interactions; `storm-app-focus` pauses background games. `RetroHardware.tsx` creates the keyboard and mouse using instanced keys and a local label atlas; its gesture events connect to desktop actions. The physical mouse moves a screen pointer and activates controls; physical keys type into the last focused input. Drag/throw either device, or use Reset desk to bring them back.
+`PortfolioApps.tsx` is the lazy-loaded app registry and shared launcher. Each mini app owns its component and CSS module under `src/app/apps`. `finderModel.ts` validates stored visitor files and rejects filesystem cycles and app injection. `DesktopOS.tsx` owns windows and legacy desktop interactions; `storm-app-focus` pauses background games. `RetroHardware.tsx` creates the keyboard and mouse using instanced keys and a local label atlas; its gesture events connect to desktop actions. The physical mouse moves a screen pointer and activates controls; physical keys type into the last focused input. Drag/throw either device, or tap the selected computer to bring them back.
 
 The default desktop and phone view is 3D. The flat desktop preference is remembered separately for each. Desktop/model view and CSS3D screen alignment need real-device checks in iOS Safari, Chrome iOS, and embedded webviews before claiming complete cross-browser parity. See `docs/portfolio-review.md` for the review findings.
 
@@ -77,7 +77,9 @@ Optional `--sources <directory>` saves editable `.blend` files. Models use local
 ## On the desk
 
 - Drag a case, monitor or tower by its housing. The live screen stays clickable. Dropping a computer beyond the edge restores the setup.
-- [Optional coffee mode](https://stormbartlett.com/?coffee) adds the mug and coaster. Tap or drag the Rust logo to stir cocoa into the milk. The swirl lasts until reset. Drag the mug by its body to move it or tap the body to pour. A sudden stop or a collision can spill coffee too. Watch the foam drop with each pour. Droplets merge into a puddle you can push around with the physical mouse or keyboard. Reset clears the spill and refills the mug.
+- Orbit and zoom around the live screen. After dragging the computer, release it to recenter the view. Tap the selected computer in the HUD to restore the camera and reset the desk.
+- The first sword rewind reveals a burgundy mug. It stays unlocked through computer changes until you reset the desk or reload. The [coffee link](https://stormbartlett.com/?coffee) starts with the mug unlocked and keeps it on reset.
+- Tap or drag the Rust logo to stir the cocoa. Drag the mug by its body to move it or tap the body to pour. Moving the mouse or keyboard through a spill pushes the puddle. Switching computers gives you a fresh cup.
 - The stone button moves forward from Classic to Laptop to Workstation. Pull the sword to step back one machine. The sword stays locked on Classic.
 - **Enter Desktop** maximizes the Mac. **Exit to Desktop** returns to the desk without closing any apps.
 

@@ -43,13 +43,27 @@ describe("fixed hardware stage",()=>{
     }
   });
 
+  for(const rig of HARDWARE_PROFILES)it(`${rig.id} centres its screen at every initial camera distance`,()=>{
+    for(const aspect of [320/854,390/844,1,1440/900,1920/1080])for(const coffee of [true,false]){
+      const {position,target}=frontCamera(aspect,rig.id,coffee);
+      const camera=new THREE.PerspectiveCamera(CAMERA_FOV,aspect,.1,100);
+      camera.position.set(...position);camera.lookAt(...target);camera.updateMatrixWorld();
+      const screen=new THREE.Vector3(...screenFor(rig).position).project(camera);
+      expect(Math.hypot(screen.x,screen.y)).toBeLessThan(1e-6);
+      if(coffee){
+        const rim=new THREE.Vector3(4.15,DESK_Y,1.94).project(camera);
+        expect(Math.max(Math.abs(rim.x),Math.abs(rim.y))).toBeLessThan(1);
+      }
+    }
+  });
+
   it("keeps the enlarged tower on the oak and in view on narrow screens",()=>{
     const rig=hardwareProfile("rgb"),{scale,offset}=rigAlignment(rig);
     const tower=alignedDeskObstacles(rig)[1];
     expect(offset.x+scale*(tower.x+tower.halfX)).toBeLessThan(DESK_SLAB.center[0]+DESK_SLAB.size[0]/2);
     expect(offset.z+scale*(tower.z-tower.halfZ)).toBeGreaterThan(DESK_SLAB.center[2]-DESK_SLAB.size[2]/2);
     for(const aspect of [320/854,390/844,1,1440/900,1920/1080]){
-      const {position,target}=frontCamera(aspect,true);
+      const {position,target}=frontCamera(aspect,"rgb");
       const camera=new THREE.PerspectiveCamera(CAMERA_FOV,aspect,.1,100);
       camera.position.set(...position);camera.lookAt(...target);camera.updateMatrixWorld();
       for(const x of [-.5,.5])for(const z of [-.77,.77])for(const y of [0,2.61]){

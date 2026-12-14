@@ -17,15 +17,11 @@ export function DeskControls({ current, busy, unavailable, select, reset }: {
   return <div className={styles.deskShelf}>
     <nav className={styles.selector} aria-label="Choose a computer">
       {computers.map(([id, name, path]) => <button key={id} type="button"
-        aria-pressed={current === id} disabled={busy || unavailable.includes(id)}
+        title={current === id ? "Recenter and reset desk" : undefined} aria-pressed={current === id} disabled={busy || unavailable.includes(id)}
         onClick={() => {if (id !== current) select(id); else reset();}}>
         <svg viewBox="0 0 24 24" aria-hidden><path d={path}/></svg>
         {name}
       </button>)}
-      <span className={styles.rule}/>
-      <button type="button" className={styles.reset} aria-label="Reset desk and camera" title="Reset desk and camera" onClick={reset} disabled={busy}>
-        <svg viewBox="0 0 24 24" aria-hidden><path d="M4 5v6h6M4 11a8 8 0 1 1 1.8 6"/></svg>
-      </button>
     </nav>
   </div>;
 }

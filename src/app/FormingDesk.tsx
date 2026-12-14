@@ -31,10 +31,10 @@ export default function FormingDesk() {
     if (!canvas || !context) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.reduceEffects === "true") return;
     const rig = hardwareProfile(new URLSearchParams(location.search).get("rig") ?? readStoredSetting(HARDWARE_STORAGE_KEY)).id;
-    const lit = LIT[rig];
+    const lit = LIT[rig], coffee = new URLSearchParams(location.search).has("coffee");
     let cols = 0, rows = 0, mask = new Float32Array(0), image: ImageData | null = null;
     const layout = () => {
-      const width = window.innerWidth, height = window.innerHeight, quad = deskOutline(width, height, rig === "rgb");
+      const width = window.innerWidth, height = window.innerHeight, quad = deskOutline(width, height, rig, coffee);
       cols = Math.ceil(width / CELL); rows = Math.ceil(height / CELL);
       canvas.width = cols; canvas.height = rows;
       image = context.createImageData(cols, rows);

@@ -41,17 +41,14 @@
   transition:background .18s,color .18s;
 }
 .selector svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
-.selector .reset {padding:0 11px}
 .selector button:hover {background:#ffffff15}
 .selector button:disabled {cursor:wait;opacity:.68}
 .selector button[aria-pressed=true] {background:#b2f5cf;color:#081817;box-shadow:inset 2px 2px #559581,inset -2px -2px #daffea}
 .selector button:focus-visible {outline:2px solid white;outline-offset:2px}
-.rule {width:1px;height:24px;background:#fff3;margin:0 3px}
 @media(max-width:680px){
  .selector {font-size:clamp(8px,2.45vw,11px);gap:1px;max-width:calc(100vw - 12px)}
- .selector button,.selector .reset {padding:4px clamp(3px,1.9vw,14px);flex-direction:column;gap:4px;min-width:36px;min-height:46px}
+ .selector button {padding:4px clamp(3px,1.9vw,14px);flex-direction:column;gap:4px;min-width:36px;min-height:46px}
  .selector svg {width:18px;height:18px}
- .rule {margin:0}
 }
 @media(max-height:520px){
  .deskShelf {bottom:6px}
