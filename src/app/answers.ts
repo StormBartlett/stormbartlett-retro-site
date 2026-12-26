@@ -1,4 +1,4 @@
-import type { Site } from "./agents";
+import type { Site } from "./siteState";
 import type { HardwareId } from "./hardwareProfiles";
 import { INITIAL_FILES } from "./apps/finderModel";
 import { SKILLS } from "./apps/skillsData";
@@ -12,7 +12,7 @@ export type Act =
   | { do: "open"; app: string } | { do: "close"; app?: string } | { do: "arrange" } | { do: "theme"; dark: boolean }
   | { do: "coffee" } | { do: "travel"; to: HardwareId } | { do: "takeOff" } | { do: "view"; full: boolean };
 export type Answer = { say: string; acts: Act[]; links?: { label: string; href: string }[] };
-export type Asked = Omit<Site, "tidied"> & { dark: boolean; /** The 3D desk is in view, so there is a cup and a pair of glasses. */ desk: boolean };
+export type Asked = Site & { dark: boolean; /** The 3D desk is in view, so there is a cup and a pair of glasses. */ desk: boolean };
 
 /** Shown under the empty field. Each one is a real command. */
 export const EXAMPLES = ["What does Storm do?", "Show me the projects", "Make a coffee"];
@@ -106,6 +106,7 @@ export function answer(asked: string, site: Asked): Answer {
   if (any("sword", "stone")) return nothing("Pull the sword to go back to 1984. The button on the stone goes to the next computer.");
 
   /* The voice control itself. */
+  if (/\b(who|what) (are|is|do) .*\b(agents|bots|patch|lumen|grain|memo)\b/.test(q)) return nothing("Patch does releases, Lumen design, Grain graphics and Memo research. They show how agents could report their work. Click one to see its history.");
   if (any("who are you", "what are you", "are you an ai", "are you ai", "are you real", "chatgpt", "claude", "llm", "bot")) return nothing("This is a small program in the page, not a language model. It matches your words with Storm's files.");
   if (any("help", "what can you do", "what can i ask", "what can i say", "commands")) return nothing("Ask what Storm does, or name something to open. You can also say “dark mode”, “close everything” or “go back to 1984”.");
   if (/^(hi|hello|hey|good (morning|evening|afternoon))\b/.test(q)) return nothing("Hello. Ask about Storm, or say what to open.");

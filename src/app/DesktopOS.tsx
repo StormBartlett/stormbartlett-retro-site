@@ -16,7 +16,7 @@ import SkillsApp from "./apps/SkillsApp";
 import { installDesktopSounds } from "./DesktopSounds";
 import { suppressDragClick } from "./dragClicks";
 import { meantForMenu, menuTarget, watchPresses } from "./contextMenus";
-import { createLocalCoordinateMetrics, settleIcons } from "./desktopCoordinates";
+import { createLocalCoordinateMetrics, noteLoose, settleIcons, windowReach } from "./desktopCoordinates";
 import { copyFileItems, desktopMoveError, FOLDER_STORAGE_KEY, purgeDesktopFolders, restoreDesktopFolders, restoreDesktopIcons, restoreDesktopTrash, retiredFolderItems, type DesktopFolders } from "./desktopFiles";
 import { hydrateDesktopPreferences } from "./apps/desktopPreferences";
 import { INITIAL_FILES } from "./apps/finderModel";
@@ -1496,11 +1496,13 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
       if (parseFloat(el.style.left) !== x) el.style.left = `${x}px`;
       if (parseFloat(el.style.top) !== y) el.style.top = `${y}px`;
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    const settle = () => { fit(); noteLoose(desktop); };
+    settle();
+    const observer = new ResizeObserver(settle);
     observer.observe(desktop); observer.observe(el);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); requestAnimationFrame(() => noteLoose(desktop)); };
   }, [w?.open]);
+  useEffect(() => { noteLoose(divRef.current?.closest<HTMLElement>(".desktop") ?? null); }, [w?.min, w?.x, w?.y, w?.laid]);
 
   useEffect(() => {
     // Autofocus any ProseMirror instance inside when window opens or is brought to front
@@ -1528,6 +1530,7 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
     const dragPlane = divRef.current?.closest('.desktop') as HTMLElement | null;
     const dragMetrics = dragPlane ? createLocalCoordinateMetrics(dragPlane) : null;
     const startLocal = dragMetrics?.clientToLocal(startX, startY) ?? { x: startX, y: startY };
+    const reach = dragPlane && dragMetrics ? windowReach(dragPlane, dragMetrics) : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, free: false };
     
     // Get initial window position - read from computed style, which is already in CSS pixels
     const computedStyle = divRef.current ? window.getComputedStyle(divRef.current) : null;
@@ -1543,9 +1546,10 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
       const dy = currentLocal.y - startLocal.y;
       if (divRef.current && !restoreRef.current) {
         // The title bar always stays in reach.
-        divRef.current.style.left = `${Math.max(0, Math.min((dragPlane?.clientWidth ?? innerWidth) - Math.min(divRef.current.offsetWidth, 120), windowStartX + dx))}px`;
-        divRef.current.style.top = `${Math.max(0, Math.min((dragPlane?.clientHeight ?? innerHeight) - Math.max(70, dockReserve(dragPlane) + 30), windowStartY + dy))}px`;
+        divRef.current.style.left = `${Math.max(reach.left, Math.min(reach.right - Math.min(divRef.current.offsetWidth, 120), windowStartX + dx))}px`;
+        divRef.current.style.top = `${Math.max(reach.top, Math.min(reach.bottom - (reach.free ? 56 : Math.max(70, dockReserve(dragPlane) + 30)), windowStartY + dy))}px`;
         homeRef.current = { x: parseFloat(divRef.current.style.left), y: parseFloat(divRef.current.style.top), on: planeSize(dragPlane) };
+        noteLoose(dragPlane);
       }
     };
     const up = () => {
@@ -1580,8 +1584,8 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
     const cssMinHeight = parseFloat(computedStyle.minHeight || "0");
     const minWidth = Math.max(Number.isFinite(cssMinWidth) ? cssMinWidth : 0, 200);
     const minHeight = Math.max(Number.isFinite(cssMinHeight) ? cssMinHeight : 0, 150);
-    // No edge leaves the desktop, and none goes under the menu bar.
-    const planeWidth = resizePlane?.clientWidth ?? innerWidth, planeHeight = resizePlane?.clientHeight ?? innerHeight, widest = Math.max(minWidth, resizePlane ? widestWindow(resizePlane) : innerWidth);
+    // No edge leaves the desktop, or the page through the glasses.
+    const reach = resizePlane && resizeMetrics ? windowReach(resizePlane, resizeMetrics) : { left: 0, top: 0, right: innerWidth, bottom: innerHeight }, widest = Math.max(minWidth, resizePlane ? widestWindow(resizePlane) : innerWidth);
     const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value));
     
     const move = (ev: PointerEvent) => {
@@ -1595,17 +1599,17 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
       let newHeight = startHeight;
       
       if (direction.includes('e')) {
-        newWidth = between(minWidth, startWidth + dx, Math.min(widest, planeWidth - startLeft));
+        newWidth = between(minWidth, startWidth + dx, Math.min(widest, reach.right - startLeft));
       }
       if (direction.includes('w')) {
-        newWidth = between(minWidth, startWidth - dx, Math.min(widest, startLeft + startWidth));
+        newWidth = between(minWidth, startWidth - dx, Math.min(widest, startLeft + startWidth - reach.left));
         newLeft = startLeft + (startWidth - newWidth);
       }
       if (direction.includes('s')) {
-        newHeight = between(minHeight, startHeight + dy, planeHeight - startTop);
+        newHeight = between(minHeight, startHeight + dy, reach.bottom - startTop);
       }
       if (direction.includes('n')) {
-        newHeight = between(minHeight, startHeight - dy, startTop + startHeight);
+        newHeight = between(minHeight, startHeight - dy, startTop + startHeight - reach.top);
         newTop = startTop + (startHeight - newHeight);
       }
       
@@ -1615,6 +1619,7 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
         el.style.width = `${newWidth}px`;
         el.style.height = `${newHeight}px`;
         homeRef.current = { x: newLeft, y: newTop, on: planeSize(resizePlane) };
+        noteLoose(resizePlane);
       }
     };
     

@@ -11,6 +11,7 @@ const opens = (question: string, now = site) => answer(question, now).acts.flatM
 const file = (id: string) => INITIAL_FILES.find(node => node.id === id)!.content!;
 
 describe("what the voice control answers", () => {
+  it("introduces the bots", () => { for (const q of ["who are the agents", "What are these bots?", "who is Patch"]) expect(answer(q, site).say).toContain("Lumen design"); });
   it("speaks about Storm with the words of the site's own files", () => {
     const { say, acts } = answer("What does Storm do?", site);
     expect(file("about-file")).toContain(say.replace("Storm is", "I'm").replace("Storm builds", "I build")); expect(acts).toEqual([{ do: "open", app: "about-portfolio" }]);

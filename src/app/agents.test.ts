@@ -1,40 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { advance, AGENTS, answered, firstRows, pause, refresh, type Site } from "./agents";
-import { INITIAL_FILES } from "./apps/finderModel";
+import { ago, BOTS, firstFeed, latest, pause, report, turn, type BotId } from "./agents";
 
-const site: Site = { windows: [{ id: "about-portfolio", title: "About Storm Bartlett" }], front: "About Storm Bartlett", tidied: false, cup: { level: .8, heat: .9, stirred: false }, opened: [] };
-const three = { ...site, windows: ["a", "b", "c"].map(id => ({ id, title: id })) };
-const line = (rows: ReturnType<typeof firstRows>, id: string) => rows.find(row => row.id === id)!;
+const NOW = Date.UTC(2029, 0, 1, 12);
 
-describe("the agents", () => {
-  it("start with one line each and move on one at a time", () => {
-    const rows = firstRows(site), next = advance(rows, "files", site);
-    expect(rows.map(row => row.id)).toEqual(AGENTS);
-    expect(next.filter((row, i) => row !== rows[i]).map(row => row.id)).toEqual(["files"]);
+describe("the bots", () => {
+  it("write short lines, each of them once", () => {
+    const lines = BOTS.flatMap(bot => bot.updates); expect(new Set(lines).size).toBe(lines.length);
+    for (const line of lines) { expect(line.length, line).toBeLessThanOrEqual(54); expect(line, line).toMatch(/[.(]$/); }
   });
-  it("report what the site's own files really say", () => {
-    let rows = firstRows(site); expect(line(rows, "files").line).toBe("Reading Noteception");
-    rows = advance(rows, "files", site);
-    const said = line(rows, "files"), quote = said.line.replace("Noteception: ", "").replace("…", "");
-    expect(said.state).toBe("done"); expect(quote.length).toBeGreaterThan(20); expect(INITIAL_FILES.find(file => file.id === "noteception-readme")!.content).toContain(quote);
+  it("have a past when the visitor arrives, newest first, and nothing from the future", () => {
+    for (const posts of Object.values(firstFeed(NOW))) { expect(posts).toHaveLength(4); posts.forEach((post, i) => expect(post.at).toBeLessThan(i ? posts[i - 1].at : NOW)); }
   });
-  it("ask before they act, and say so once it is done", () => {
-    const rows = firstRows(three); expect(line(rows, "windows").ask).toEqual({ label: "Tidy", act: "tidy" });
-    const done = answered(rows, "windows", three); expect(line(done, "windows")).toMatchObject({ state: "done", line: "Tidied 3 windows", ask: undefined });
-    // Said once: not asked again for the same windows.
-    expect(refresh(done, "windows", three)).toEqual(done); expect(line(firstRows({ ...three, tidied: true }), "windows").ask).toBeUndefined();
-    expect(line(advance(firstRows(site), "windows", site), "windows").ask).toMatchObject({ act: "open", app: "projects" });
-    expect(line(advance(firstRows(site), "windows", { ...site, opened: ["projects"] }), "windows").ask).toMatchObject({ app: "skills-md" });
-    expect(line(advance(firstRows(site), "windows", { ...site, opened: ["projects", "skills-md", "project-tasks", "terminal"] }), "windows").ask).toBeUndefined();
+  it("report one new thing at a time and never say the same thing twice in one history", () => {
+    let feed = firstFeed(NOW);
+    for (let i = 1; i <= 30; i++) {
+      const before = feed; feed = report(feed, "patch", NOW + i * 9000);
+      expect(feed.patch[0].line).not.toBe(before.patch[0].line); expect(feed.lumen).toBe(before.lumen); expect(latest(feed).id).toBe("patch");
+      expect(new Set(feed.patch.map(post => post.line)).size).toBe(feed.patch.length);
+    }
+    expect(feed.patch).toHaveLength(BOTS[0].updates.length);
   });
-  it("follow the desktop between two turns without redrawing a row that has nothing new", () => {
-    const rows = firstRows(site); expect(refresh(rows, "windows", site)[2]).toBe(rows[2]);
-    expect(line(refresh(rows, "windows", three), "windows").line).toBe("3 windows are open");
+  it("say when it was in words", () => {
+    expect([0, 59e3, 60e3, 3.5 * 36e5, 30 * 36e5, 4 * 864e5].map(past => ago(NOW - past, NOW))).toEqual(["now", "now", "1 min", "3 h", "yesterday", "4 days"]);
   });
-  it("report what is really in the cup", () => {
-    const said = (now: Site) => { let rows = firstRows(now); return Array.from({ length: 8 }, () => line(rows = advance(rows, "desk", now), "desk").line).join("\n"); };
-    expect(said(site)).toContain("Coffee: 80% left, hot"); expect(said({ ...site, cup: { level: 0, heat: 1, stirred: true } })).toContain("The cup is empty"); expect(said({ ...site, cup: null })).toContain("No coffee on the desk yet");
-    const none = { ...site, cup: null }, rows = firstRows(none); expect(line(rows, "desk").ask).toEqual({ label: "Make", act: "coffee" }); expect(line(answered(rows, "desk", none), "desk").line).toBe("Making a coffee");
+  it("take turns, without the same bot twice in a row, 7 to 11 seconds apart", () => {
+    const seen = new Set<BotId>();
+    for (let i = 0; i < 40; i++) { seen.add(turn(i)); expect(turn(i)).not.toBe(turn(i + 1)); expect(pause(i)).toBeGreaterThanOrEqual(7000); expect(pause(i)).toBeLessThanOrEqual(11_000); }
+    expect(seen.size).toBe(BOTS.length);
   });
-  it("change a line every 4 to 7 seconds", () => { for (let i = 0; i < 50; i++) { expect(pause(i)).toBeGreaterThanOrEqual(4000); expect(pause(i)).toBeLessThanOrEqual(7000); expect(pause(i)).not.toBe(pause(i + 1)); } });
 });

@@ -10,6 +10,9 @@
 :global(:root[data-era=spatial]) .screenPin{background:transparent}
 /* The glasses have no case behind the panel, so black would show at its rounded corners. */
 [data-hardware=spatial] .screenPin{background:none}
+/* In 2029 a window may leave the panel. While one does, the desktop hangs in front of the desk and of the pointer layer. */
+[data-hardware=spatial] .screenLayer:has(:global([data-loose])){z-index:1}
+[data-hardware=spatial] :global(:is(.model-screen-html,.embedded-screen,.model-screen-content)){overflow:visible!important}
 /* Transparent hit areas over the pedestal's real button and the sword's grip. */
 .switchHit,.swordHit{display:block;pointer-events:auto;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .switchHit{width:48px;height:48px;border-radius:50%}

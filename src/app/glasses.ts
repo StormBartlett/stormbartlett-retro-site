@@ -53,7 +53,7 @@ const BESIDE = 1.1;
 /** Below this the desktop's bar and two windows no longer fit, so a small page shows it scaled down. */
 const MIN_CSS_WIDTH = 800;
 /** The agents' pane, and with its gap to the panel and the frame what it takes from either side. */
-const AGENTS_WIDTH = 236, AGENTS_GAP = 16, SIDE = AGENTS_WIDTH + AGENTS_GAP + 28;
+const AGENTS_WIDTH = 256, AGENTS_GAP = 16, SIDE = AGENTS_WIDTH + AGENTS_GAP + 28;
 
 /** Size of the worn panel on the page, in CSS pixels. */
 export function wornSize(width: number, height: number) {
@@ -66,7 +66,7 @@ export function wornSize(width: number, height: number) {
 export function agentsBox(width: number, height: number) {
   const panel = wornSize(width, height), left = (width - panel.width) / 2, top = (height - panel.height) / 2;
   if (width < height) return width < 700 && top > 304 ? { x: left, y: top - 172, width: panel.width, height: 160 } : null;
-  return left < SIDE ? null : { x: Math.round(left) - AGENTS_GAP - AGENTS_WIDTH, y: Math.round(top), width: AGENTS_WIDTH, height: height < 820 ? 230 : 292 };
+  return left < SIDE ? null : { x: Math.round(left) - AGENTS_GAP - AGENTS_WIDTH, y: Math.round(top), width: AGENTS_WIDTH, height: height < 820 ? 246 : 284 };
 }
 /**
  * The desktop is laid out at exactly the size it has through the glasses, so its text lands one to
@@ -83,19 +83,23 @@ export function usePanelPixels() {
   return useMemo(() => { const [cssWidth, cssHeight] = key.split("x").map(Number); return { cssWidth, cssHeight }; }, [key]);
 }
 
-/** How far the eye is from the panel for it to be that size: about a metre on a laptop. */
-export const wornDistance = (width: number, height: number) => PANEL.width * height / (wornSize(width, height).width * TAN);
+/** How far the visitor sits from the middle of the desk. */
+const SEAT = 8.6;
+/** How far the panel as it was built would have to be from the eye to have that size on the page. */
+const built = (width: number, height: number) => PANEL.width * height / (wornSize(width, height).width * TAN);
+/** The panel hangs where the monitors of the other years stand, so it grows to keep its size on the page from there. */
+export const wornDistance = (width: number, height: number) => Math.max(SEAT - SCREEN_Z, built(width, height));
+export const wornScale = (width: number, height: number) => wornDistance(width, height) / built(width, height);
+/** How large the panel is at this moment, 1 as it was built. The scene writes it while the glasses go on or come off. */
+export const panelScale = { value: 1 };
 /** From the panel to the eye, square on, in the same form as deskView's frontCamera. */
 export function wornCamera(width: number, height: number) {
   return { target: [0, 0, 0] as [number, number, number], position: [0, 0, wornDistance(width, height)] as [number, number, number] };
 }
-/** How far the visitor sits from the middle of the desk. The panel hangs in between. */
-const SEAT = 8.6;
-/** Where the panel moves when the glasses go on, from its place above the stand. */
+/** Where the panel moves when the glasses go on: up, so that it hangs clear of the desk, and no nearer. */
 export function wornOffset(width: number, height: number): [number, number, number] {
-  const distance = wornDistance(width, height), forward = Math.max(1.6, SEAT - distance - SCREEN_Z);
   // On an upright phone the eye is further away: higher too, so that the desk still runs off the foot of the page.
-  return [0, Math.max(.14, (forward + SCREEN_Z + distance - 3.15) * TAN / 2 - 1.4), forward];
+  return [0, Math.max(.14, (SCREEN_Z + wornDistance(width, height) - 3.15) * TAN / 2 - 1.4), 0];
 }
 
 /**

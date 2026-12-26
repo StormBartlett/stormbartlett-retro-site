@@ -1,7 +1,7 @@
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
-import { agentsBox, flatPin, glassesOverlay, isWorn, PANEL, REMOVE_MS, setWorn, toggleWorn, useWorn, WEAR_MS, wearPose, wornCamera, wornOffset, wornSize } from "./glasses";
+import { agentsBox, flatPin, glassesOverlay, isWorn, PANEL, panelScale, REMOVE_MS, setWorn, toggleWorn, useWorn, WEAR_MS, wearPose, wornCamera, wornOffset, wornScale, wornSize } from "./glasses";
 import { quadMatrix3d, roundedRect, transitionAmount } from "./hardwareScene";
 import type { SwitchTransition } from "./SwordPedestal";
 
@@ -87,11 +87,11 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
   React.useEffect(() => { wear.current.base.set(0, 0, 0); }, [home]);
   // That has also cleared the offset that holds the panel in front of the visitor; a new page size changes it.
   React.useEffect(() => {
-    if (isWorn() && wear.current.value === 1) { screen.offset.set(...wornOffset(size.width, size.height)); invalidate(); }
+    if (isWorn() && wear.current.value === 1) { screen.offset.set(...wornOffset(size.width, size.height)); panelScale.value = wornScale(size.width, size.height); invalidate(); }
   }, [home, screen, size, invalidate]);
   React.useEffect(() => {
     const state = wear.current, input = events.connected as HTMLElement | undefined;
-    return () => { setWorn(false); restore(state.glasses); if (orbit) orbit.maxPolarAngle = DESK_LIMIT; if (input?.style) input.style.cursor = ""; };
+    return () => { setWorn(false); panelScale.value = 1; restore(state.glasses); if (orbit) orbit.maxPolarAngle = DESK_LIMIT; if (input?.style) input.style.cursor = ""; };
   }, [events, orbit]);
 
   /** Before SceneFraming (-.5), which keeps the camera locked to the panel this moves. */
@@ -107,6 +107,7 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     state.value = t >= 1 ? state.to : THREE.MathUtils.lerp(state.from, state.to, t);
     const pose = wearPose(state.value);
     screen.offset.copy(state.base).lerp(v.a.set(...wornOffset(size.width, size.height)), pose.windows);
+    panelScale.value = THREE.MathUtils.lerp(1, wornScale(size.width, size.height), pose.windows);
     if (view.current.flying && orbit) {
       // Swing round the panel rather than through it.
       const k = state.to ? pose.camera : 1 - pose.camera, from = v.spherical.setFromVector3(view.current.from), to = v.other.setFromVector3(view.current.to);
@@ -129,7 +130,7 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     desk.current.visible = panel.current.visible = lit > .002;
     if (still) base.copy(screen.offset);
     desk.current.position.copy(base);
-    panel.current.position.set(...screen.position).add(screen.offset);
+    panel.current.position.set(...screen.position).add(screen.offset); panel.current.scale.setScalar(panelScale.value);
     rear.current.opacity = lit * .82;
     // Drawn glass has a bright edge of its own.
     rim.current.opacity = glassesOverlay.painted ? 0 : lit * .35;
@@ -160,7 +161,7 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     root?.style.setProperty("--worn", pose.lens.toFixed(3));
     if (agents) {
       // Pinned in the room beside the panel, so it turns with it. Behind the panel there is nothing to read.
-      const box = agentsBox(size.width, size.height), unit = PANEL.width / wornSize(size.width, size.height).width, ahead = box && v.a.copy(camera.position).sub(panel.current.position).normalize().z > .15;
+      const box = agentsBox(size.width, size.height), unit = PANEL.width * panelScale.value / wornSize(size.width, size.height).width, ahead = box && v.a.copy(camera.position).sub(panel.current.position).normalize().z > .15;
       if (box && ahead) {
         const quad = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([right, down]) => {
           v.a.set((box.x + right * box.width - size.width / 2) * unit, (size.height / 2 - box.y - down * box.height) * unit, 0).add(panel.current.position).project(camera);

@@ -166,7 +166,7 @@ export function installGlass(root: HTMLElement, model: boolean): GlassDesk | nul
       if (el.style.opacity !== opacity) el.style.opacity = opacity;
       const icon = kind.look === "stone", target = icon ? el.closest<HTMLElement>(".desktop-icon")! : el;
       if (kind.look === "bar") continue;
-      const above = pieces.slice(pieces.findIndex(piece => piece.el === el) + 1).filter(piece => piece.kind.look !== "stone" && piece.kind.look !== "text" && !(piece.kind.select === ".menubar")).map(piece => piece.box);
+      const above = pieces.slice(pieces.findIndex(piece => piece.el === el) + 1).filter(piece => piece.kind.look !== "stone" && piece.kind.look !== "text").map(piece => piece.box);
       // Half a name beside a menu says nothing, so a covered name goes as a whole.
       const name = icon ? target.querySelector<HTMLElement>(".icon-label") : null;
       if (name) { const n = boxIn(root, name), seen = above.some(c => c.x < n.x + n.w && c.x + c.w > n.x && c.y < n.y + n.h && c.y + c.h > n.y) ? "hidden" : ""; if (name.style.visibility !== seen) { name.style.visibility = seen; touched.add(name); } }

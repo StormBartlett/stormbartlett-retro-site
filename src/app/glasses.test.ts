@@ -23,7 +23,9 @@ describe("the glasses", () => {
     const tan = 2 * Math.tan(14 * Math.PI / 180);
     for (const [w, h] of PAGES) {
       const shown = glasses.wornSize(w, h), { cssWidth, cssHeight } = glasses.panelPixels(w, h);
-      expect(glasses.PANEL.width / (glasses.wornDistance(w, h) * tan) * h).toBeCloseTo(shown.width, 6);
+      expect(glasses.PANEL.width * glasses.wornScale(w, h) / (glasses.wornDistance(w, h) * tan) * h).toBeCloseTo(shown.width, 6);
+      // Where the monitors stand, and never shrunk.
+      expect(glasses.wornOffset(w, h)[2]).toBe(0); expect(glasses.wornScale(w, h)).toBeGreaterThanOrEqual(1);
       expect(shown.width).toBeLessThan(w); expect((h - shown.height) / 2).toBeGreaterThan(110);
       if (cssWidth === shown.width) expect(cssHeight).toBe(shown.height); else expect(cssWidth).toBeGreaterThan(shown.width);
       // Never closer than the orbit allows (OrbitControls minDistance).

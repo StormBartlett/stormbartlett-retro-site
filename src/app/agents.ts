@@ -1,81 +1,81 @@
-import { INITIAL_FILES } from "./apps/finderModel";
-
 /**
- * The agents beside the panel: three small jobs that this page really does. They read the site's own
- * files, suggest what to open and watch the desk, and every line comes from what they found.
- * No clock and no DOM here, so all of it can be tested.
+ * The four bots beside the panel. Each has one job, and reports it as a dev team would: what it did, and
+ * what came of it. The updates are written, not live, and the panel says so. No clock and no DOM here.
  */
-export type AgentId = "files" | "windows" | "desk";
-export type Site = {
-  windows: { id: string; title: string }[]; /** Front window's title. */ front: string | null; /** These windows have been put side by side already. */ tidied: boolean;
-  cup: { level: number; heat: number; stirred: boolean } | null;
-  /** Ids of everything opened during this visit. */
-  opened: readonly string[];
-};
-/** Something the visitor can say yes to. */
-export type Ask = { label: string; act: "tidy" } | { label: string; act: "coffee" } | { label: string; act: "open"; app: string };
-export type Report = { state: "running" | "waiting" | "done"; line: string; /** Opened by a tap on the row. */ app?: string; ask?: Ask };
-export type Row = Report & { id: AgentId; name: string; turn: number };
+export type BotId = "patch" | "lumen" | "grain" | "memo";
+export type Bot = { id: BotId; name: string; job: string; /** Silhouette and first colour of its face (botFaces.ts). */ shape: number; hue: number; updates: readonly string[] };
 
-const NAMES: Record<AgentId, string> = { files: "Reader", windows: "Guide", desk: "Desk" };
-export const AGENTS = Object.keys(NAMES) as AgentId[];
-
-const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
-/** The first real sentence of a file, cut at a word so that it fits two lines. */
-function gist(text: string, room: number) {
-  const line = text.split("\n").find(part => part.length > 60) ?? text;
-  if (line.length <= room) return line;
-  return `${line.slice(0, line.lastIndexOf(" ", room)).replace(/[\s,.;:]+$/, "")}…`;
-}
-const PAPERS = INITIAL_FILES.filter(file => file.kind === "text" && file.content).map(file => {
-  const folder = INITIAL_FILES.find(node => node.id === file.parentId);
-  return { name: folder?.parentId === "projects-folder" ? folder.name : file.name, content: file.content!, app: folder?.parentId === "projects-folder" ? "projects" : "finder" };
-}).sort((a, b) => Number(b.app === "projects") - Number(a.app === "projects"));
-
-/** What the guide suggests until it has been opened. */
-const PLACES = [
-  { app: "projects", name: "Projects", line: "You have not seen the projects yet" },
-  { app: "skills-md", name: "SKILL.md", line: "Storm's skills are written as SKILL.md files" },
-  { app: "project-tasks", name: "Project Manager", line: "Project Manager shows what Storm works on now" },
-  { app: "terminal", name: "Terminal", line: "The terminal takes real commands" },
+/** Each line has to make sense by itself, be believable, and fit two short lines of the panel. The first four are already in the past. */
+export const BOTS: readonly Bot[] = [
+  { id: "patch", name: "Patch", job: "Releases", shape: 0, hue: .52, updates: [
+    "Released new build. Apple took 30% of my tokens\u00a0:(",
+    "All tests passed. Merged to main.",
+    "Removed 14 unused packages. The app starts faster.",
+    "Rolled back a release. It leaked memory.",
+    "Fixed the login bug. It was a time zone.",
+    "Security patch is live. Nobody had to restart.",
+    "Opened a pull request. Waiting for a human.",
+    "Released on a Friday. Watching the logs.",
+  ] },
+  { id: "lumen", name: "Lumen", job: "Design", shape: 1, hue: .78, updates: [
+    "Added voice control. Removed half the buttons.",
+    "Fixed the contrast on 3 screens.",
+    "Dark mode now follows the light in the room.",
+    "Tested the new menu with 5 people. They found it.",
+    "Made the text larger. It reads better on glasses.",
+    "New icons are in. They stay sharp at every size.",
+    "Cut the sign-up form from 6 fields to 1.",
+    "Added keyboard control to every menu.",
+  ] },
+  { id: "grain", name: "Grain", job: "Graphics", shape: 2, hue: .08, updates: [
+    "Moved the physics to the GPU. It runs 8 times faster.",
+    "Simulated 10 million grains at 120 fps.",
+    "Fixed water that leaked through walls.",
+    "Lava now cools into stone.",
+    "Rewrote the slow shader. Frames are 3 ms faster.",
+    "Trained overnight on 8 GPUs. The new model is ready.",
+    "Ported the renderer to Rust. It uses half the memory.",
+    "Glass now bends the light behind it.",
+  ] },
+  { id: "memo", name: "Memo", job: "Research", shape: 3, hue: .36, updates: [
+    "Tested 5 models. The smallest one won.",
+    "Read 214 pull requests. Wrote one page.",
+    "Caught a wrong answer before it shipped.",
+    "Indexed the new docs. Search takes 20 ms.",
+    "Same score with half the tokens. Switched models.",
+    "Memory was full. Kept the important parts.",
+    "Wrote 30 new evals. We failed 4. Good to know.",
+    "Summarised a one hour meeting in 3 lines.",
+  ] },
 ];
-/** Reading and suggesting take two turns: say what it is doing, then say what came out. */
-const JOBS: Record<AgentId, (turn: number, site: Site) => Report> = {
-  files(turn) {
-    const paper = PAPERS[(turn >> 1) % PAPERS.length];
-    return turn % 2 ? { state: "done", line: `${paper.name}: ${gist(paper.content, 56 - paper.name.length)}`, app: paper.app } : { state: "running", line: `Reading ${paper.name}`, app: paper.app };
-  },
-  windows(turn, { windows, front, tidied, opened }) {
-    const app = "finder", next = PLACES.filter(place => !opened.includes(place.app));
-    if (windows.length >= 3 && !tidied && turn % 2 === 0) return { state: "waiting", line: `${windows.length} windows are open`, app, ask: { label: "Tidy", act: "tidy" } };
-    if (next.length && turn % 2) { const place = next[(turn >> 1) % next.length]; return { state: "waiting", line: place.line, app: place.app, ask: { label: "Open", act: "open", app: place.app } }; }
-    if (!windows.length) return { state: "running", line: "Waiting for a window to open", app };
-    return { state: "running", line: front ? `Following you in ${front}` : `Watching ${count(windows.length, "window")}`, app };
-  },
-  desk(_, { cup }) {
-    if (!cup) return { state: "waiting", line: "No coffee on the desk yet", ask: { label: "Make", act: "coffee" } };
-    if (cup.level < .06) return { state: "waiting", line: "The cup is empty. Tap it for a refill" };
-    return { state: "running", line: `Coffee: ${Math.round(cup.level * 100)}% left, ${cup.heat > .55 ? "hot" : cup.heat > .15 ? "warm" : "cold"}${cup.stirred ? ", stirred" : ""}` };
-  },
-};
+export type Post = { line: string; /** Milliseconds of the page's clock. */ at: number };
+export type Feed = Record<BotId, readonly Post[]>;
 
-const report = (id: AgentId, turn: number, site: Site): Row => ({ ...JOBS[id](turn, site), id, name: NAMES[id], turn });
-export const firstRows = (site: Site) => AGENTS.map(id => report(id, 0, site));
-/** The agent moves on to its next line; the others keep theirs. */
-export const advance = (rows: readonly Row[], id: AgentId, site: Site) => rows.map(row => row.id === id ? report(id, row.turn + 1, site) : row);
-/** Says the same thing about what is on the desktop now, for when a window opens or closes in between. A finished job stays finished. */
-export const refresh = (rows: readonly Row[], id: AgentId, site: Site) => rows.map(row => {
-  if (row.id !== id || row.state === "done") return row;
-  const now = report(id, row.turn, site);
-  return now.line === row.line && now.ask?.label === row.ask?.label ? row : now;
-});
-/** What the row says once the visitor has said yes. */
-export const answered = (rows: readonly Row[], id: AgentId, site: Site) => rows.map((row): Row => {
-  const ask = row.id === id ? row.ask : undefined;
-  if (!ask) return row;
-  const line = ask.act === "tidy" ? `Tidied ${count(site.windows.length, "window")}` : ask.act === "coffee" ? "Making a coffee" : `Opened ${PLACES.find(place => place.app === ask.app)?.name ?? "it"}`;
-  return { ...row, state: "done", ask: undefined, line };
-});
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PAST = 4;
+/** How long before the visit each bot's first four updates came, newest first. */
+const BEFORE = [2 * MINUTE, 3 * HOUR, DAY + 2 * HOUR, 4 * DAY];
 
-/** 4 to 7 seconds, never the same twice in a row. */
-export const pause = (step: number) => 4000 + step * 1700 % 3001;
+/** What the bots had done before the visitor came: newest first, no two bots at the same moment. */
+export const firstFeed = (now: number) => Object.fromEntries(BOTS.map((bot, i) =>
+  [bot.id, BEFORE.map((before, k) => ({ line: bot.updates[k], at: now - before * (1 + i * .8) }))])) as unknown as Feed;
+
+/** One bot reports something new. When it has said everything, its oldest news comes round again, and is in its history only once. */
+export function report(feed: Feed, id: BotId, now: number): Feed {
+  const { updates } = BOTS.find(bot => bot.id === id)!, posts = feed[id];
+  const line = updates.slice(PAST).find(one => !posts.some(post => post.line === one)) ?? posts[posts.length - 1].line;
+  return { ...feed, [id]: [{ line, at: now }, ...posts.filter(post => post.line !== line)] };
+}
+
+/** The bot whose news is the freshest. */
+export const latest = (feed: Feed) => BOTS.reduce((a, b) => feed[b.id][0].at > feed[a.id][0].at ? b : a);
+
+export function ago(at: number, now: number) {
+  const past = now - at;
+  return past < MINUTE ? "now" : past < HOUR ? `${Math.floor(past / MINUTE)} min` : past < DAY ? `${Math.floor(past / HOUR)} h` : past < 2 * DAY ? "yesterday" : `${Math.floor(past / DAY)} days`;
+}
+
+/** Whose turn it is: never the same bot twice in a row, and no order that a visitor would notice. */
+const TURNS: readonly BotId[] = ["lumen", "patch", "memo", "grain", "patch", "lumen", "grain", "memo"];
+export const turn = (step: number) => TURNS[step % TURNS.length];
+/** 7 to 11 seconds: long enough to read the last one. */
+export const pause = (step: number) => 7000 + step * 1700 % 4001;

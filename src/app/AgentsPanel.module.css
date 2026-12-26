@@ -1,32 +1,51 @@
 /* A second pane of the same glass, left of the desktop. The scene places it (SpatialScene); its size comes from agentsBox(). */
-.panel{position:absolute;left:0;top:0;transform-origin:0 0;width:var(--agents-w);height:var(--agents-h);opacity:var(--worn);pointer-events:auto;box-sizing:border-box;padding:18px 10px 10px;border-radius:var(--glass-radius);background:var(--glass-pane);box-shadow:var(--glass-edge),var(--glass-shadow);color:#fff;font-family:var(--font-albert),system-ui,sans-serif}
+.panel{position:absolute;left:0;top:0;transform-origin:0 0;width:var(--agents-w);height:var(--agents-h);opacity:var(--worn);pointer-events:auto;box-sizing:border-box;padding:13px 8px 6px;border-radius:var(--glass-radius);background:var(--glass-pane);box-shadow:var(--glass-edge),var(--glass-shadow);color:#fff;font-family:var(--font-albert),system-ui,sans-serif}
 [data-liquid]>.panel{background:none;box-shadow:none}
-.panel h2{margin:0;padding:0 12px 8px;font-size:16px;font-weight:600;line-height:20px}
-.panel ul{margin:0;padding:0;list-style:none}
-.panel li{position:relative}
-.row{appearance:none;display:grid;align-content:start;width:100%;height:68px;padding:7px 12px;border:0;border-radius:18px;background:none;color:inherit;font:inherit;text-align:left;transition:background-color .15s}
-.row:enabled{cursor:pointer}
-.row:enabled:hover{background:#ffffff1a}
-.row:focus-visible,.ask:focus-visible{outline:2px solid #fff;outline-offset:-2px}
-.name{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:18px}
+.panel h2{margin:0;padding:0 12px 4px;font-size:16px;font-weight:600;line-height:20px}
+.panel :is(ul,ol){margin:0;padding:0;list-style:none}
+.row{appearance:none;display:grid;grid-template-columns:46px 1fr;grid-template-rows:auto 1fr;column-gap:9px;width:100%;height:60px;padding:5px 10px 0 8px;border:0;border-radius:18px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color .15s}
+.row:hover{background:#ffffff1a}
+.panel :is(button,ol):focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.face{display:block;width:46px;height:46px}
+.row .face{grid-row:1/3;margin-top:2px}
+/* Without WebGL2: a plain rainbow drop. */
+.face[data-plain]{border-radius:46%;background:radial-gradient(circle at 40% 45%,#fff 0 7%,transparent 8%),radial-gradient(circle at 62% 45%,#fff 0 7%,transparent 8%),conic-gradient(#5fd3ff,#b78bff,#ff8fc7,#ffd27a,#8ff0b0,#5fd3ff)}
+.name{display:flex;align-items:baseline;font-size:14px;font-weight:600;line-height:17px}
 .name em{margin-left:auto;font-style:normal;font-weight:500;font-size:12px;color:#cfd5df}
-/* Half a ring while it works, a filled one when it is done, amber when it wants an answer. */
-.name i{width:9px;height:9px;box-sizing:border-box;border-radius:50%;border:2px solid #fff;border-left-color:#ffffff4d;border-bottom-color:#ffffff4d}
-.name i[data-state=done]{border-color:#7fe0b2;background:#7fe0b2}
-.name i[data-state=waiting]{border-color:#ffc56b;background:#ffc56b}
-.line{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:1px;font-size:14px;line-height:18px;color:#cfd5df;animation:swap .3s ease-out}
-.panel li:has(.ask) .line{padding-right:62px}
-.ask{position:absolute;right:10px;bottom:7px;height:30px;padding:0 13px;border:0;border-radius:99px;background:#fff;color:#0f1a30;font:600 13px/1 var(--font-albert),system-ui,sans-serif;cursor:pointer}
-.ask:hover{background:#dde2ea}
+.line{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;align-self:start;margin-top:1px;font-size:13px;line-height:16px;color:#dfe4ec;animation:swap .35s ease-out}
+.history{display:flex;flex-direction:column;height:100%;animation:swap .25s ease-out}
+.history header{flex:none;display:flex;align-items:center;gap:6px;padding:0 8px 10px 2px}
+.history header .face{width:60px;height:60px}
+.history p{display:grid;margin:0 0 0 4px;font-size:13px;line-height:18px;color:#cfd5df}
+.history strong{font-size:17px;font-weight:600;line-height:21px;color:#fff}
+.back{appearance:none;flex:none;width:32px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:12px;background:none;color:inherit;cursor:pointer}
+.back:hover{background:#ffffff1a}
+.back svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.history ol{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 8px;border-radius:14px;scrollbar-width:none;-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}
+.history ol::-webkit-scrollbar{display:none}
+.history li{padding:7px 0 8px;font-size:13px;line-height:17px;border-top:1px solid #ffffff24}
+.history li:first-child{border-top:0;padding-top:0}
+.history time{display:block;font-size:12px;line-height:16px;color:#cfd5df}
+.history .note{padding-bottom:20px;color:#cfd5df}
 @keyframes swap{from{opacity:0}}
-/* Upright phones: three short rows between the links and the panel. */
-@media(orientation:portrait){
- .panel{padding:7px 6px}
- .panel h2{display:none}
- .row{height:49px}
- .line{-webkit-line-clamp:1}
- .ask{bottom:9px}
- .panel li:has(.ask) em{display:none}
+@media(max-height:819px) and (orientation:landscape){
+ .panel{padding:8px}
+ .panel h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+ .row{height:57px;padding-top:4px}
 }
-@media(prefers-reduced-motion:reduce){.line{animation:none}}
-:global(html[data-reduce-effects=true]) .line{animation:none}
+/* Upright phones: the four in one row, and under them only the freshest news. */
+@media(orientation:portrait){
+ .panel{padding:8px}
+ .panel h2{display:none}
+ .panel ul{display:grid;grid-template-columns:repeat(4,1fr);position:relative;height:100%}
+ .row{display:block;height:92px;padding:6px 4px;text-align:center}
+ .row .face{width:54px;height:54px;margin:0 auto 2px}
+ .name{display:block}
+ .name em{display:none}
+ .line{display:none}
+ .row[data-fresh] .line{display:block;position:absolute;left:10px;right:10px;top:100px;text-align:center;font-size:14px;line-height:18px}
+ .history header{padding-bottom:4px}
+ .history header .face{width:44px;height:44px}
+}
+@media(prefers-reduced-motion:reduce){.line,.history{animation:none}}
+:global(html[data-reduce-effects=true]) :is(.line,.history){animation:none}

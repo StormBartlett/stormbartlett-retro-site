@@ -1,5 +1,20 @@
 import { bentCoordinates } from "./curvedScreen";
 
+/** Where windows may go, in the desktop's own pixels: the desktop itself, or, round the 2029 panel, the whole page. */
+export function windowReach(plane: HTMLElement, { clientToLocal }: Pick<LocalCoordinateMetrics, "clientToLocal">) {
+  const { clientWidth: width, clientHeight: height } = plane;
+  if (document.documentElement.dataset.era !== "spatial" || !plane.closest(".model-screen-content")) return { left: 0, top: 0, right: width, bottom: height, free: false };
+  // A turned panel sees the page as a crooked quadrilateral: take the upright box inside it, and never less than the panel.
+  const [a, b, c, d] = [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].map(([x, y]) => clientToLocal(x, y));
+  return { left: Math.min(0, Math.max(a.x, c.x)), top: Math.min(0, Math.max(a.y, b.y)), right: Math.max(width, Math.min(b.x, d.x)), bottom: Math.max(height, Math.min(c.y, d.y)), free: true };
+}
+
+/** Notes on the desktop whether one of its windows hangs over the edge: only then does it have to lie in front of the 3D desk (HardwareGallery.module.css). */
+export function noteLoose(plane: HTMLElement | null) {
+  const { clientWidth: width, clientHeight: height } = plane ?? { clientWidth: 0, clientHeight: 0 };
+  plane?.toggleAttribute("data-loose", Array.from(plane.querySelectorAll<HTMLElement>(":scope>.window:not([data-min])")).some(({ offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h }) => x < 0 || y < 0 || x + w > width || y + h > height));
+}
+
 type LocalCoordinateMetrics = {
   rect: DOMRect;
   width: number;

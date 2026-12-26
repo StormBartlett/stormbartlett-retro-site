@@ -20,7 +20,7 @@ import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, keyboardStart
 import { bendDesktop, bentRect, glassOutline, type Panel, type View } from "./curvedScreen";
 import { addPixelDissolve, alignedDeskObstacles, disposeMergedGeometry, glassDepth, mergeStaticMeshes, seamlessCrtBezel, seatSideVents, addMouldedPlastic, DESK_COLORS, DESK_Y, HARDWARE_FX, prepareFanRotors, quadMatrix3d, rigAlignment, rigReveal, roundedRect, screenFor, switchObstacle, transitionAmount, TRANSITION_MS, WARP_MS, type TransitionMode } from "./hardwareScene";
 import { PULL_RISE_MS, SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from "./SwordPedestal";
-import { flatPin, isWorn, usePanelPixels, wornCamera } from "./glasses";
+import { flatPin, isWorn, panelScale, usePanelPixels, wornCamera } from "./glasses";
 import { ERA_REQUEST_EVENT } from "./eras/eraSwitch";
 import { dressWorkstation, pressWorkstationControl, WorkstationScene } from "./WorkstationScene";
 import { OAK_URL } from "./modelUrl";
@@ -209,7 +209,8 @@ function HardwareModel({model:prepared,onInteractionChange,enabled,spin,shown}:{
   return <primitive object={scene} dispose={null} onPointerDown={enabled?down:undefined}/>;
 }
 
-type ScreenRect=ReturnType<typeof screenFor> & {offset:THREE.Vector3};
+type ScreenRect=ReturnType<typeof screenFor> & {offset:THREE.Vector3;/** The 2029 panel grows while the glasses go on. */grown?:{value:number}};
+const grown=(screen:ScreenRect)=>screen.grown?.value??1;
 /** Cosine between the glass normal and the view direction below which the screen counts as edge-on (about 86°). */
 const FACING_MIN=.07;
 
@@ -279,8 +280,8 @@ function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,inval
     center.set(...from.position).add(from.offset).lerp(target.set(...screen.position).add(screen.offset),t);euler.set(...screen.rotation);
     const curve=screen.curve;
     // The picture bends only once the old screen has gone: before that, its flat glass would cover the hollow middle.
-    const bent=curve?THREE.MathUtils.smoothstep(t,.6,1):0,curvature=curve?bent/curve.radius:0,arc=lerp(from.width,screen.arc,t),w=curvature?Math.sin(arc*curvature/2)/curvature:arc/2;
-    const h=lerp(from.height,screen.height,t)/2;
+    const bent=curve?THREE.MathUtils.smoothstep(t,.6,1):0,curvature=curve?bent/curve.radius:0,arc=lerp(from.width*grown(from),screen.arc*grown(screen),t),w=curvature?Math.sin(arc*curvature/2)/curvature:arc/2;
+    const h=lerp(from.height*grown(from),screen.height*grown(screen),t)/2;
     camera.updateMatrixWorld();
     // The desktop is laid out once, at its final size, in the first frame of a switch; from there only the matrix moves.
     const {cssWidth,cssHeight}=screen;
@@ -684,7 +685,7 @@ function ScreenAlignmentGuard({overlayRef,screen,transition,outlined}:{outlined:
     if(canvas.width<2||canvas.height<2)return;
     if(Math.abs(canvas.width-size.width)>1||Math.abs(canvas.height-size.height)>1){setSize(canvas.width,canvas.height,canvas.top,canvas.left);invalidate();return;}
     camera.updateMatrixWorld();
-    const [x,y,z]=screen.position,w=screen.width/2,h=screen.height/2,glass=outlined.current,box={l:Infinity,r:-Infinity,t:Infinity,b:-Infinity};
+    const [x,y,z]=screen.position,w=screen.width*grown(screen)/2,h=screen.height*grown(screen)/2,glass=outlined.current,box={l:Infinity,r:-Infinity,t:Infinity,b:-Infinity};
     for(const [dx,dy] of [[-w,-h],[w,-h],[w,h],[-w,h]]){
       const p=new THREE.Vector3(x+dx,y+dy,z).add(screen.offset).project(camera);
       const px=canvas.left+(p.x+1)/2*canvas.width,py=canvas.top+(1-p.y)/2*canvas.height;
@@ -1137,7 +1138,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     placements.forEach(parts=>parts.forEach(offset=>offset.set(0,0,0)));
   },[placements,home,canvasVersion]);
   const glassPixels=usePanelPixels();
-  const screenOf=React.useCallback((profile:HardwareProfile)=>({...screenFor(profile),...(profile.id==="spatial"?glassPixels:null),offset:placements.get(profile.id)![0]}),[placements,glassPixels]);
+  const screenOf=React.useCallback((profile:HardwareProfile)=>({...screenFor(profile),...(profile.id==="spatial"?{...glassPixels,grown:panelScale}:null),offset:placements.get(profile.id)![0]}),[placements,glassPixels]);
   const screen=React.useMemo(()=>screenOf(current),[current,screenOf]);
   const fromScreen=React.useMemo(()=>previous?screenOf(previous):screen,[previous,screen,screenOf]);
   if(contextFailed)throw new Error("The 3D desk could not be drawn.");
