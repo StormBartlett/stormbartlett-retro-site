@@ -49,9 +49,9 @@ export function near(a: string, b: string) {
   const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j);
   return (x.length <= 1 && y.length <= 1) || (x.length === 2 && x === `${y[1]}${y[0]}`);
 }
-const KNOWN = ["projects", "skills", "terminal", "coffee", "sword", "storm", "bartlett", "contact", "notetime", "windows", "glasses", "github", "linkedin", "settings", "trash", "react", "python", "typescript", "simulation", "portfolio"];
+const KNOWN = ["projects", "skills", "terminal", "coffee", "sword", "storm", "bartlett", "contact", "noteception", "windows", "glasses", "github", "linkedin", "settings", "trash", "react", "python", "typescript", "simulation", "portfolio"];
 /** Speech engines write words where a keyboard writes signs and digits. */
-const HEARD: [RegExp, string][] = [[/\bskills? (dot|point) (md|m d)\b/g, "skill.md"], [/\bskills? (dot|point) (txt|text)\b/g, "skills.txt"], [/\bnineteen eighty[- ]four\b/g, "1984"], [/\b(two thousand|twenty oh) (and )?one\b/g, "2001"], [/\btwenty twenty[- ]six\b/g, "2026"], [/\bnote ?(time|ception|session|section)\b/g, "notetime"], [/\blinked in\b/g, "linkedin"], [/\bgit hub\b/g, "github"]];
+const HEARD: [RegExp, string][] = [[/\bskills? (dot|point) (md|m d)\b/g, "skill.md"], [/\bskills? (dot|point) (txt|text)\b/g, "skills.txt"], [/\bnineteen eighty[- ]four\b/g, "1984"], [/\b(two thousand|twenty oh) (and )?one\b/g, "2001"], [/\btwenty twenty[- ]six\b/g, "2026"], [/\bnote ?(time|ception|session|section)\b/g, "noteception"], [/\blinked in\b/g, "linkedin"], [/\bgit hub\b/g, "github"]];
 export const plain = (question: string) => HEARD.reduce((line, [from, to]) => line.replace(from, to), question.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim())
   .replace(/[a-z]+/g, word => KNOWN.includes(word) || KNOWN.includes(`${word}s`) ? word : KNOWN.find(known => near(word, known)) ?? word);
 
@@ -114,11 +114,11 @@ export function answer(asked: string, site: Asked): Answer {
   /* Storm. */
   if (any("contact", "hire", "email", "reach", "github", "linkedin", "social", "message storm")) return { say: "Storm is on GitHub and LinkedIn.", acts: [], links: LINKS };
   if (any("falling sand", "sand")) return { say: sentence(paragraphs("sand-readme")[0]), acts: open("project-fallingsand") };
-  if (any("notetime")) return { say: `NoteTime is a current project: ${paragraphs("noteception-readme")[0]}`, acts: open("project-tasks") };
+  if (any("noteception")) return { say: `Noteception is a current project: ${paragraphs("noteception-readme")[0]}`, acts: open("project-tasks") };
   if (any("this site", "this page", "this portfolio", "website", "how is this made", "built with")) return { say: sentence(paragraphs("portfolio-readme")[1]), acts: open("projects") };
   if (any("project manager", "working on", "work on now", "current work")) return { say: "This is what Storm works on now.", acts: open("project-tasks") };
   if (any("project", "portfolio", "made", "built", "building")) return { say: `${PROJECTS.length} projects: ${list(PROJECTS)}.`, acts: open("projects") };
-  if (any("job", "employer", "unsw", "company", "where does storm work", "experience")) return { say: "Storm is a software developer at UNSW, and works on NoteTime.", acts: open("project-tasks") };
+  if (any("job", "employer", "unsw", "company", "where does storm work", "experience")) return { say: "Storm is a software developer at UNSW, and works on Noteception.", acts: open("project-tasks") };
   if (any("what does storm do", "who is storm", "about storm", "who is this", "storm bartlett", "bio", "resume", "cv") || /^(about|storm)$/.test(q)) return { say: about(paragraphs("about-file")[0]), acts: open("about-portfolio") };
   if (any("care about", "values")) return { say: about(paragraphs("about-file")[2]), acts: open("about-portfolio") };
   if (any("skill", "stack", "technologies", "tools", "languages") && named?.id !== "skills") return { say: `${SKILLS.length} skill files, from AI products to simulation. Each one says when Storm uses it.`, acts: open("skills-md") };

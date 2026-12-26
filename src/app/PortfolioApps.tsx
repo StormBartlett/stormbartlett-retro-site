@@ -44,7 +44,7 @@ export function PixelGlass({ size = 18 }: { size?: number }) {
 /** What opens from the desktop itself rather than as an app. */
 const PLACES = [
   { id: "about-portfolio", name: "About Storm", description: "Software developer", glyph: "icon-file-about" },
-  { id: "projects", name: "Projects", description: "NoteTime, Falling Sand", glyph: "folder" },
+  { id: "projects", name: "Projects", description: "Noteception, Falling Sand", glyph: "folder" },
   { id: "skills-md", name: "SKILL.md", description: "Skill files for agents", glyph: "icon-file-skills" },
   { id: "skills", name: "Skills.txt", description: "Languages and frameworks", glyph: "icon-file-txt" },
 ];

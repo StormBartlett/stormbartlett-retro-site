@@ -81,7 +81,7 @@ AI-backed screens also need [[ai-product]].`,
     allowedTools: "React, Next.js, Tailwind, Sass",
     body: `# React and Next.js
 
-Product architecture at NoteTime, and this site.
+Product architecture at Noteception, and this site.
 
 ## Rules
 - Components own one job each.

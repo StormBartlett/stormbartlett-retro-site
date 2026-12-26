@@ -34,7 +34,7 @@ describe("desktop file persistence", () => {
   it("keeps a file moved out of a folder through a reload, on a phone too", async () => {
     await mount(); moveFileToDesktop();
     unmount(); await mount();
-    expect(icon("project-notetime")?.textContent).toContain("NoteTime"); expect(folders().projects.items.some(entry => entry.id === "project-notetime")).toBe(false);
+    expect(icon("project-notetime")?.textContent).toContain("Noteception"); expect(folders().projects.items.some(entry => entry.id === "project-notetime")).toBe(false);
     unmount(); await mount("portrait");
     expect(shown()).toEqual([...ICONS, "project-notetime", "bin"]);
   });
@@ -58,7 +58,7 @@ describe("desktop file persistence", () => {
     store("nx-icons", [old("about", "about-portfolio", 32, 44), old("calculator", "calculator", 32, 260), old("games", "games", 392, 152, "folder"), old("terminal", "terminal", 272, 260), old("desk-folder-a", "desk-folder-a", 600, 300, "folder"), old("copy-1", "snake", 500, 300)]);
     store("nx-trash", [old("pixel-studio", "pixel-studio", 20, 20), old("skills", "skills", 20, 120)]);
     store("storm-eggs-v1", ["cow"]);
-    store(FOLDER_STORAGE_KEY, { blog: { label: "Blog", items: [] }, projects: { label: "Projects", items: [old("project-notetime", "project-notetime", 20, 20), old("game-snake", "snake", 120, 20)] },
+    store(FOLDER_STORAGE_KEY, { blog: { label: "Blog", items: [] }, projects: { label: "Projects", items: [{ ...old("project-notetime", "project-notetime", 20, 20), label: "NoteTime.txt" }, old("game-snake", "snake", 120, 20)] },
       games: { label: "Games", items: [old("game-mossblade", "mossblade", 20, 20), old("desk-folder-b", "desk-folder-b", 20, 120, "folder"), old("project-fallingsand", "project-fallingsand", 120, 20)] }, playground: { label: "Playground", items: [old("cabinet-terminal", "terminal", 20, 20)] },
       "desk-folder-a": { label: "Mine", items: [old("game-snake-2", "snake", 20, 20), old("copy-2", "skills", 20, 120)] }, "desk-folder-b": { label: "Inside Games", items: [] } });
     await mount();
@@ -66,7 +66,7 @@ describe("desktop file persistence", () => {
     // The old places had holes in them, so the site's icons take the new ones.
     expect((icon("terminal") as HTMLElement).style.left).toBe("152px");
     expect(Object.keys(folders()).sort()).toEqual(["desk-folder-a", "desk-folder-b", "projects"]);
-    expect(folders()["desk-folder-a"].items.map(item => item.id)).toEqual(["copy-2"]); expect(folders().projects.items.map(item => item.id)).toEqual(["project-notetime"]);
+    expect(folders()["desk-folder-a"].items.map(item => item.id)).toEqual(["copy-2"]); expect(folders().projects.items.map(item => item.id)).toEqual(["project-notetime"]); expect(folders().projects.items[0].label).toBe("Noteception.txt");
     expect(JSON.parse(localStorage.getItem("nx-trash")!).map((item: { id: string }) => item.id)).toEqual(["skills"]); expect(localStorage.getItem("storm-eggs-v1")).toBeNull();
   });
 

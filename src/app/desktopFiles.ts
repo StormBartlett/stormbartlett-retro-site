@@ -28,7 +28,9 @@ function storedItem(value:unknown,folderIds:ReadonlySet<string>,apps:ReadonlySet
   const item=value as Record<string,unknown>;
   if(typeof item.id!=="string"||!ITEM_ID.test(item.id)||typeof item.label!=="string"||!item.label.trim()||item.label.length>64||typeof item.app!=="string"||!Number.isFinite(item.x)||!Number.isFinite(item.y))return null;
   if(item.type==="folder"?!folderIds.has(item.id)||item.app!==item.id:folderIds.has(item.id)||!apps.has(item.app))return null;
-  return {id:item.id,label:item.label,app:item.app,type:item.type==="folder"?"folder":item.type==="file"?"file":undefined,x:Math.max(8,Math.min(2000,item.x as number)),y:Math.max(8,Math.min(2000,item.y as number))};
+  // NoteTime is called Noteception now; a name that the visitor gave the file stays.
+  const label=item.app==="project-notetime"&&item.label==="NoteTime.txt"?"Noteception.txt":item.label;
+  return {id:item.id,label,app:item.app,type:item.type==="folder"?"folder":item.type==="file"?"file":undefined,x:Math.max(8,Math.min(2000,item.x as number)),y:Math.max(8,Math.min(2000,item.y as number))};
 }
 function storedList(raw:string|null):unknown[]{
   try{const data:unknown=raw?JSON.parse(raw):[];return Array.isArray(data)?data:[];}catch{return [];}

@@ -1,7 +1,7 @@
 import styles from "./ProjectTasks.module.css";
 
 const CURRENT_WORK = [
-  { name: "NoteTime", role: "Current project", text: "React/Next.js product architecture, transcript and note workflows with AI, and search-backed interfaces.", href: "https://notetime.ai", link: "notetime.ai" },
+  { name: "Noteception", role: "Current project", text: "React/Next.js product architecture, transcript and note workflows with AI, and search-backed interfaces.", href: "https://noteception.com", link: "noteception.com" },
   { name: "UNSW", role: "Software developer", text: "Software development at the University of New South Wales." },
 ];
 

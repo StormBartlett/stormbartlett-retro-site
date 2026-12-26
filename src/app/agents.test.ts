@@ -13,9 +13,9 @@ describe("the agents", () => {
     expect(next.filter((row, i) => row !== rows[i]).map(row => row.id)).toEqual(["files"]);
   });
   it("report what the site's own files really say", () => {
-    let rows = firstRows(site); expect(line(rows, "files").line).toBe("Reading NoteTime");
+    let rows = firstRows(site); expect(line(rows, "files").line).toBe("Reading Noteception");
     rows = advance(rows, "files", site);
-    const said = line(rows, "files"), quote = said.line.replace("NoteTime: ", "").replace("…", "");
+    const said = line(rows, "files"), quote = said.line.replace("Noteception: ", "").replace("…", "");
     expect(said.state).toBe("done"); expect(quote.length).toBeGreaterThan(20); expect(INITIAL_FILES.find(file => file.id === "noteception-readme")!.content).toContain(quote);
   });
   it("ask before they act, and say so once it is done", () => {

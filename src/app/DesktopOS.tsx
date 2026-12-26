@@ -110,7 +110,7 @@ const baseIcons: Icon[] = [
   { id: "terminal", label: "Terminal", app: "terminal", x: 152, y: 260 },
 ];
 
-const PROJECT_FILES = [["project-notetime", "NoteTime.txt"], ["project-fallingsand", "FallingSandGame.txt"], ["project-portfolio", "Portfolio.txt"]] as const;
+const PROJECT_FILES = [["project-notetime", "Noteception.txt"], ["project-fallingsand", "FallingSandGame.txt"], ["project-portfolio", "Portfolio.txt"]] as const;
 function defaultFolders(): DesktopFolders {
   return { projects: { label: "Projects", items: PROJECT_FILES.map(([id, label], i) => ({ id, label, type: "file", x: 16 + i * 104, y: 16, app: id, windowId: id })) } };
 }
@@ -143,7 +143,7 @@ const portfolioFile = (id: string) => INITIAL_FILES.find(file => file.id === id)
 /** Text windows: the same files that Files and the Terminal show. */
 const TEXT_WINDOWS: Record<string, { title: string; text: string }> = {
   skills: { title: "Skills.txt", text: portfolioFile("skills-file") },
-  "project-notetime": { title: "NoteTime.txt", text: "NOTETIME\n\nReact/Next.js product architecture, AI service integration, and transcript and note workflows.\n\nhttps://notetime.ai" },
+  "project-notetime": { title: "Noteception.txt", text: "NOTECEPTION\n\nReact/Next.js product architecture, AI service integration, and transcript and note workflows.\n\nhttps://noteception.com" },
   "project-fallingsand": { title: "FallingSandGame.txt", text: portfolioFile("sand-readme") },
   "project-portfolio": { title: "Portfolio.txt", text: portfolioFile("portfolio-readme") },
 };
