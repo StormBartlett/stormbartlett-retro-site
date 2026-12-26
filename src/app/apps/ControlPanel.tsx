@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import {
   ACCENTS,
   DEFAULT_DESKTOP_PREFERENCES,
@@ -33,25 +33,8 @@ export default function ControlPanel() {
   }, []);
 
   const update = (patch: Partial<DesktopPreferences>) => updateDesktopPreferences(patch);
-  const wallpaper = WALLPAPERS[settings.wallpaper];
-  const previewStyle = {
-    "--preview-color": wallpaper.color || "var(--ui-desk)",
-    "--preview-image": wallpaper.image || "var(--ui-desk-image, none)",
-    "--preview-size": wallpaper.size || "var(--ui-desk-size, auto)",
-    "--preview-accent": ACCENTS[settings.accent].color || "var(--ui-accent)",
-  } as CSSProperties;
-
   return (
     <div className={styles.panel}>
-      <div className={styles.preview} style={previewStyle} aria-label={`${wallpaper.label} wallpaper preview`} role="img">
-        <div className={styles.previewScreen} data-scanlines={settings.scanlines && !settings.reduceEffects}>
-          <div className={styles.previewMenu}><span>◆</span><span>File</span><span>Edit</span><span>View</span></div>
-          <div className={styles.previewFile}><i /><span>hello.txt</span></div>
-          <div className={styles.previewWindow}><div /><p>Hello, world.</p><span /></div>
-        </div>
-        <span className={styles.previewStand} />
-      </div>
-
       <fieldset className={styles.fieldset}>
         <legend>Wallpaper</legend>
         <div className={styles.wallpapers}>
@@ -85,12 +68,12 @@ export default function ControlPanel() {
         <label className={styles.toggle}>
           <input type="checkbox" checked={settings.scanlines} disabled={settings.reduceEffects}
             onChange={(event) => update({ scanlines: event.target.checked })} />
-          <span><strong>Scanlines</strong><small>{settings.reduceEffects ? "Paused while effects are reduced" : "On the 1984 screen"}</small></span>
+          <span><strong>Scanlines</strong><small>{settings.reduceEffects ? "Off while effects are reduced" : "On the 1984 screen"}</small></span>
         </label>
         <label className={styles.toggle}>
           <input type="checkbox" checked={settings.reduceEffects} disabled={systemMotion}
             onChange={(event) => update({ reduceEffects: event.target.checked })} />
-          <span><strong>Reduce effects</strong><small>{systemMotion ? "Following your device preference" : "Less motion"}</small></span>
+          <span><strong>Reduce effects</strong><small>{systemMotion ? "Your device asks for this" : "Less motion"}</small></span>
         </label>
         <label className={styles.toggle}>
           <input type="checkbox" checked={settings.sound}

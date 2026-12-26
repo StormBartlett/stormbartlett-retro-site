@@ -430,7 +430,7 @@ def laptop():
       for i,key in enumerate(keys):
         x=(i-(len(keys)-1)/2)*.225;z=-.37+row*.22
         cap=cube('keycap_'+str(row)+'_'+str(i),(x,-1.247,z),(.202,.045,.187),'black',.018);cap['key']=key
-        lab=text('key legend '+str(row)+' '+str(i),key.upper(),(x,-1.221,z),.052,'label',rotation=(-math.pi/2,0,0));lab['key']=key
+        lab=text('key legend '+str(row)+' '+str(i),key.upper(),(0,.026,0),.052,'label',cap,(-math.pi/2,0,0))   # printed on its cap, so that both go down
     for key,x,w in [('Escape',-1.55,.19),('Backspace',1.47,.25),('Enter',1.42,.31)]:
       z=-.37 if key!='Enter' else .07;cap=cube('keycap_'+key,(x,-1.247,z),(w,.045,.187),'black',.016);cap['key']=key
     cap=cube('keycap_space',(0,-1.247,.51),(1.30,.045,.18),'black',.018);cap['key']=' '

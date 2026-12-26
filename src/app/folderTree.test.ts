@@ -9,7 +9,7 @@ describe("native folder moves",()=>{
  it("allows pulling an intact subtree back to root",()=>{expect(reparentError(tree,["f3"],"root")).toBeNull();});
  const folders:DesktopFolders={projects:{label:"Projects",items:[]},games:{label:"Games",items:[{id:"game-one",label:"Star Patrol",app:"star-patrol",x:20,y:20} ]}};
  const apps=new Set(["star-patrol","projects","games"]);
- it("persists app identity in folders and rejects executable injection",()=>{const restored=restoreDesktopFolders(JSON.stringify(folders),folders,apps);expect(restored.games.items[0]).toMatchObject({id:"game-one",app:"star-patrol",type:undefined});const bad=structuredClone(folders);bad.games.items[0].app="injected";expect(restoreDesktopFolders(JSON.stringify(bad),folders,apps)).toBe(folders);});
+ it("persists app identity in folders and rejects executable injection",()=>{const restored=restoreDesktopFolders(JSON.stringify(folders),folders,apps);expect(restored.games.items[0]).toMatchObject({id:"game-one",app:"star-patrol",type:undefined});const bad=structuredClone(folders);bad.games.items[0].app="injected";expect(restoreDesktopFolders(JSON.stringify(bad),folders,apps).games.items).toEqual([]);});
  it("rejects cyclic stored layouts",()=>{const bad=structuredClone(folders);bad.projects.items.push({id:"games",label:"Games",app:"games",type:"folder",x:20,y:20});bad.games.items.push({id:"projects",label:"Projects",app:"projects",type:"folder",x:20,y:20});expect(restoreDesktopFolders(JSON.stringify(bad),folders,apps)).toBe(folders);});
  it("keeps app identity on an item moved out of a folder, across a reload",()=>{
   const app={id:"game-one",label:"Star Patrol",app:"star-patrol",x:20,y:20};const emptied={...folders,games:{...folders.games,items:[]}};
@@ -55,7 +55,7 @@ describe("native folder moves",()=>{
   expect(restoreDesktopIcons(JSON.stringify(fake),[],[],folders,[],apps)).toEqual([]);
   expect(restoreDesktopTrash(JSON.stringify(fake),folders,apps)).toEqual([]);
   const shadow=structuredClone(folders);shadow.projects.items.push({id:"games",label:"Games",app:"star-patrol",x:1,y:1});
-  expect(restoreDesktopFolders(JSON.stringify(shadow),folders,apps)).toBe(folders);
+  expect(restoreDesktopFolders(JSON.stringify(shadow),folders,apps).projects.items).toEqual([]);
  });
  it("keeps one identity between Trash and folders, and survives bad Trash data",()=>{
   const trashed={id:"game-one",label:"Star Patrol",app:"star-patrol",x:20,y:20},other={id:"loose",label:"Loose",app:"star-patrol",x:20,y:20};

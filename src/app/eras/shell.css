@@ -93,7 +93,6 @@
 .marquee{position:absolute;border:1px solid var(--ui-focus);background:color-mix(in srgb,var(--ui-focus) 18%,transparent);pointer-events:none;z-index:9998}
 .file-operation-notice{position:absolute;bottom:calc(var(--dock-reserve,0px) + 24px);left:0;right:0;margin-inline:auto;width:max-content;z-index:9000;max-width:90%;padding:9px 14px;font-size:12px;line-height:1.4;background:var(--ui-paper);color:var(--ui-ink);border:var(--ui-line) solid var(--ui-line-strong);border-radius:var(--ui-radius);box-shadow:var(--ui-pop-shadow,none)}
 .file-operation-notice button{margin-left:12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
-.secret-badge{position:absolute;right:18px;bottom:calc(var(--dock-reserve,0px) + 30px);z-index:50;padding:10px 14px;font:12px/1.3 var(--ui-font);cursor:pointer;color:var(--ui-ink);background:var(--ui-paper);border:var(--ui-line) solid var(--ui-line-strong);border-radius:var(--ui-radius)}
 
 /* Icon artwork: EraArt puts every generation's drawing in the DOM and the skin shows one. */
 .art{position:relative;display:grid;place-items:center;width:var(--art);height:var(--art);flex:none}
@@ -132,15 +131,13 @@
 .window-resize-handle:is(.n,.s){left:12px;right:12px;height:5px}.window-resize-handle.n{top:-3px;cursor:n-resize}.window-resize-handle.s{bottom:-3px;cursor:s-resize}
 .window-resize-handle:is(.w,.e){top:12px;bottom:12px;width:5px}.window-resize-handle.w{left:-3px;cursor:w-resize}.window-resize-handle.e{right:-3px;cursor:e-resize}
 .blog-window{width:420px;height:350px}
-.portfolio-app-window{width:540px;height:490px;max-width:calc(100% - 24px);max-height:calc(100% - var(--dock-reserve,0px) - 16px);min-height:240px}
+.text-window{width:480px;height:430px}
+.portfolio-app-window{width:540px;height:490px;max-width:calc(100% - 24px);max-height:calc(100% - var(--dock-reserve,0px) - 16px);min-height:220px}
 .portfolio-app-window .window-body{padding:0;font-size:13px;touch-action:auto}
-.app-pixel-studio{width:400px;height:420px}.app-terminal{width:560px;height:430px}.app-finder{width:650px;height:490px}.app-project-tasks{width:560px;height:430px}.app-preferences{width:390px;height:560px}.app-postcards{width:430px;height:590px}.app-snake{width:430px;height:520px}.app-sound-lab{width:450px;height:620px}.app-focus-timer{width:420px;height:530px}.portfolio-app-window.app-games{width:420px;height:350px}
-.portfolio-app-window:is(.app-star-patrol,.app-balloon-bastion,.app-mossblade){width:680px;height:680px}
+.app-terminal{width:560px;height:430px}.app-finder{width:650px;height:490px}.app-project-tasks{width:480px;height:auto}.app-preferences{width:360px;height:auto}
 :is(.app-project-tasks,.app-finder) .window-body{display:flex;overflow:hidden}
-:is(.app-postcards,.app-focus-timer) .window-body{display:flex;justify-content:center}
 .skills-md-window{width:640px;height:450px;max-width:calc(100% - 24px)}
 .skills-md-window .window-body{display:flex;padding:0;overflow:hidden;container-type:inline-size}
-.window[data-app="playground"]{height:412px}
 
 /* About this developer */
 .window.about-portfolio-window{width:400px;height:auto;min-width:268px;max-height:calc(100% - var(--dock-reserve,0px) - 12px)}
@@ -182,7 +179,7 @@
 .launcher-results>button{appearance:none;display:flex;align-items:center;gap:12px;width:100%;padding:7px 10px;border:0;border-radius:var(--ui-radius);background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
 .launcher-results>button.active{background:var(--ui-select);color:var(--ui-on-select)}
 .launcher-results>button>span:nth-child(2){flex:1;min-width:0}
-.launcher-results strong{display:block;font-weight:600}
+.launcher-results strong{display:block;font-weight:600;white-space:nowrap}
 .launcher-results small{display:block;margin-top:2px;font-size:.88em;opacity:.7}
 .launcher-results>button>span:last-child{opacity:0}.launcher-results>button.active>span:last-child{opacity:1}
 .app-launcher footer{flex:none;padding:8px 14px;border-top:1px solid var(--ui-line-soft);font-size:11px;color:var(--ui-ink-soft)}
@@ -205,17 +202,16 @@
 .mobile .titlebar{min-height:32px}
 .mobile .window{min-width:0;max-width:calc(100% - 16px);max-height:calc(100% - var(--dock-reserve,0px) - 32px);min-height:180px}
 .mobile .portfolio-app-window,.mobile .skills-md-window{width:calc(100% - 16px);height:calc(100% - 88px)}
-.mobile .portfolio-app-window.app-games,.mobile .blog-window{width:min(86%,420px);height:min(350px,calc(100% - 88px))}
+.mobile .blog-window{width:min(86%,420px);height:min(350px,calc(100% - 88px))}
+.mobile .text-window{width:calc(100% - 16px);height:min(560px,calc(100% - 88px))}
 .mobile .portfolio-app-window:is(.app-project-tasks,.app-preferences){height:auto}
-.mobile .app-pixel-studio{height:min(540px,calc(100% - 88px))}
-.mobile .activity-window{min-width:0;width:calc(100% - 16px)}
-.mobile .falling-sand-window{min-width:0;width:calc(100% - 16px)}
 .mobile .window.about-portfolio-window{width:min(94%,400px);height:auto}
 .mobile .portfolio-app-window button{min-height:32px}
 .mobile .portfolio-app-window :is(.window-controls,.titlebar) button{min-height:0}
 .mobile .portfolio-app-window input:not([type=range],[type=color],[type=checkbox]){min-height:32px;font-size:16px}
 .mobile .launcher-search input{font-size:16px}
 .mobile .launcher-backdrop{padding-top:10px}
+.mobile .app-launcher footer{display:none}
 .mobile .desktop-dock{bottom:max(8px,env(safe-area-inset-bottom));padding:5px 4px 2px;gap:0;overflow-x:auto;scrollbar-width:none}
 .mobile .desktop-dock>button{min-width:46px;padding:3px 5px 7px;font-size:9px}
 .mobile .desktop-signature{left:20px;bottom:calc(var(--dock-reserve,0px) + 28px);max-width:calc(100% - 40px)}

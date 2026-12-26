@@ -1,6 +1,6 @@
 # Storm OS
 
-Storm Bartlett’s personal portfolio, disguised as a small retro computer. Next.js, React, TypeScript, Three.js; original browser-local mini apps.
+Storm Bartlett’s portfolio: a 3D desk whose computer changes by year, with a working desktop on its screen. Next.js, React, TypeScript, Three.js and a Rust renderer on WebGPU.
 
 ## Run
 
@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Next.js. `npm run build` produces the production build; `npm start` serves it. `npm test` runs the Vim editor, filesystem integrity, and app-launch integration tests. `npm run lint` checks source.
+Open the URL printed by Next.js. `npm run build` produces the production build; `npm start` serves it. `npm test` runs the unit and integration tests. `npm run lint` checks source.
 
 ## Compare the desk renderers
 
@@ -32,32 +32,20 @@ npm run build
 
 ## Explore
 
-- **About Storm / Project Manager:** portfolio and current Noteception / UNSW work, with a separate visitor task list.
-- **Files:** nested folders, breadcrumbs, search and type filters, icon/list views, editable visitor notes. Original portfolio files stay protected.
-- **Playground:** Pixel Studio (drawing tools, fill, history, PNG export), Sound Lab (chiptune sequencer/WAV export), Focus Garden, Post Office (SVG postcards), Terminal, and Control Panel.
-- **Games:** Star Patrol, Balloon Bastion, Mossblade, Snake Garden, and Falling Sand.
-- **Search:** click the magnifier or press Command/Ctrl K. Desktop icons open with double-click; touch and keyboard activation open directly.
-
-## Games
-
-All art is original procedural pixel art; these are small browser games, with no third-party game assets.
-
-| Game | Controls / objective |
-| --- | --- |
-| Star Patrol | Select rangers; right-click to move/attack. On touch, Squad → Move/Attack → tap map. Train reinforcements and protect the relay through four waves. Space pauses. |
-| Balloon Bastion | Select a tower, place it on grass, start a round. Select placed towers to upgrade/sell. Protect your lives through 12 rounds. |
-| Mossblade | WASD/arrows move; Space/J swings. Touch D-pad and sword button provided. Find three sunstones and reach the north arch. |
-| Snake Garden | Focus the game, then use arrows/WASD, swipe, or touch D-pad. |
-
-New games pause when the browser tab hides or another app takes focus; resume explicitly. Closing a game ends its current session.
+- **About Storm, Projects, Project Manager:** who Storm is, what Storm has built and what Storm works on now.
+- **Skills.txt and SKILL.md:** the same skills as a plain list and as agent skill files that link to each other.
+- **Files:** the portfolio files, and folders and notes that a visitor makes. The portfolio files are read-only.
+- **Terminal:** `help` lists the commands. `about`, `skills`, `projects` and `contact` answer directly.
+- **Control Panel:** wallpaper, accent, reduced motion and interface sounds.
+- **Search:** the magnifier, or Command/Ctrl K. Desktop icons open with a double-click; touch and keyboard open them directly.
 
 ## Local data
 
-Notes, task lists, artwork, postcard drafts, compositions, preferences, and scores stay in this browser profile. No server database or public guestbook. Restricted storage falls back to the current session; clearing site data removes saved work. Export artwork, audio, and postcards to keep copies.
+Notes, folders, icon places and preferences stay in this browser profile. There is no server database. Without storage they last for the visit; clearing the site data removes them. Data of apps that the site no longer has is ignored when it loads, and notes that a visitor kept in a removed folder move to Notes (`finderModel.ts`, `desktopFiles.ts`).
 
 ## Implementation
 
-`PortfolioApps.tsx` is the lazy-loaded app registry and shared launcher. Each mini app owns its component and CSS module under `src/app/apps`. `finderModel.ts` validates stored visitor files and rejects filesystem cycles and app injection. `DesktopOS.tsx` owns windows and legacy desktop interactions; `storm-app-focus` pauses background games. `RetroHardware.tsx` creates the keyboard and mouse using instanced keys and a local label atlas; its gesture events connect to desktop actions. The physical mouse moves a screen pointer and activates controls; physical keys type into the last focused input. Drag/throw either device, or tap the selected computer to bring them back.
+`PortfolioApps.tsx` is the lazy-loaded app registry and the launcher. Each app has its component and CSS module under `src/app/apps`. `finderModel.ts` holds the portfolio files that Files, the Terminal and the text windows show; it validates stored visitor files and rejects cycles. `DesktopOS.tsx` owns the windows, the icons and moves between folders. `contextMenus.ts` decides which `contextmenu` events open the desktop’s own menu: a right click, a Ctrl-click on a Mac or a finger that rests, on the desktop or an icon, and never during a drag or from inside a window. `RetroHardware.tsx` creates the keyboard and mouse using instanced keys and a local label atlas; its gesture events connect to desktop actions. The physical mouse moves a screen pointer and activates controls; physical keys type into the last focused input. Drag/throw either device, or tap the selected computer to bring them back.
 
 The default desktop and phone view is 3D. The flat desktop preference is remembered separately for each. Desktop/model view and CSS3D screen alignment need real-device checks in iOS Safari, Chrome iOS, and embedded webviews before claiming complete cross-browser parity. See `docs/portfolio-review.md` for the review findings.
 
@@ -103,6 +91,6 @@ The puddle uses a filtered thickness field to raise a mesh above the desk. Impac
 
 The classic Mac defaults to a tapered angular case. **Case: angular / rounded** restores the earlier model instantly; its original GLB is retained. Mouse and keyboard use blockier geometry and collide with each other and the computer. Hardware changes are kept in a separate commit for a complete revert.
 
-Games is a plain folder. Games boot into play/building; **Esc / ?** opens controls and pause/resume. Desktop files keep their artwork while dragging into/out of folders and Trash. New folders and moved subtrees can nest five levels; older deep Finder notes remain readable. Finder also supports cut/paste and undoing moves.
+Desktop files keep their artwork while they are dragged into and out of folders and the Trash. New folders and moved subtrees can nest five levels; older, deeper notes stay readable. Files also has cut, paste and undo for moves.
 
 See [interaction notes](docs/retro-interactions.md) for implementation and validation details.

@@ -25,7 +25,6 @@ import { ERA_REQUEST_EVENT } from "./eras/eraSwitch";
 import { dressWorkstation, pressWorkstationControl, WorkstationScene } from "./WorkstationScene";
 import { OAK_URL } from "./modelUrl";
 import { setEra } from "./eras";
-import { findEgg } from "./eggs";
 import styles from "./HardwareGallery.module.css";
 
 // Parts that most visits never see, or not yet, come in their own files.
@@ -1050,7 +1049,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const forward=()=>{
     if(busy)return;
     if(isLast){swordCue.current=cueNow("hum");setNotice("The sword hums.");return;}
-    mark(`switch-click:${following.id}`);pendingMode.current="scan";setNotice("");select(following.id);findEgg("button");
+    mark(`switch-click:${following.id}`);pendingMode.current="scan";setNotice("");select(following.id);
   };
   const pull=()=>{
     if(busy)return;
@@ -1066,7 +1065,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   },[current]);
   const complete=React.useCallback(()=>{
     mark("switch-end");transition.current=null;
-    if(swordCue.current?.kind==="pull"){swordCue.current=null;setUnlocked(true);findEgg("sword");}
+    if(swordCue.current?.kind==="pull"){swordCue.current=null;setUnlocked(true);}
     setPulling(false);setPrevious(null);setScreenFx(null);
     setIntro(value=>value==="revealing"?"done":value);
   },[]);

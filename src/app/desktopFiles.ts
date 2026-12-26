@@ -34,23 +34,40 @@ function storedList(raw:string|null):unknown[]{
   try{const data:unknown=raw?JSON.parse(raw):[];return Array.isArray(data)?data:[];}catch{return [];}
 }
 
-/** Restore layout only; stored data cannot introduce executable apps or cyclic folders. */
+/** Folders that an older version of the site had. Custom folders are the visitor's own. */
+const isRetired=(id:string,defaults:DesktopFolders)=>!Object.hasOwn(defaults,id)&&!id.startsWith(CUSTOM_FOLDER);
+
+/** What a visitor had put into a folder that the site no longer has, as one more layout for restoreDesktopIcons. The site's own shortcuts in it go with the folder. */
+export function retiredFolderItems(raw:string|null,defaults:DesktopFolders):string|null{
+  if(!raw||raw.length>500_000)return null;
+  try{
+    const data=JSON.parse(raw) as Record<string,{items?:unknown}|null>;
+    return JSON.stringify(Object.keys(data).filter(id=>isRetired(id,defaults)).flatMap(id=>{const items=data[id]?.items;return Array.isArray(items)?items.filter(item=>!/^(cabinet|game)-/.test(String(item?.id))):[];}));
+  }catch{return null;}
+}
+
+/**
+ * Restore layout only; stored data cannot introduce executable apps or cyclic folders. Shortcuts to
+ * apps and folders that the site no longer has are left out, and everything around them stays.
+ */
 export function restoreDesktopFolders(raw:string|null,defaults:DesktopFolders,apps:ReadonlySet<string>):DesktopFolders{
   if(!raw||raw.length>500_000)return defaults;
   try{
     const data:unknown=JSON.parse(raw);
     if(!data||typeof data!=="object"||Array.isArray(data))return defaults;
-    const pairs=Object.entries(data);if(pairs.length>200||Object.keys(defaults).some(id=>!Object.hasOwn(data,id)))return defaults;
-    const ids=new Set(pairs.map(([id])=>id)),used=new Set<string>();
-    const result:DesktopFolders={};
+    const pairs=Object.entries(data);if(pairs.length>200)return defaults;
+    const ids=new Set([...Object.keys(defaults),...pairs.map(([id])=>id).filter(id=>!isRetired(id,defaults))]),used=new Set<string>();
+    const result:DesktopFolders={...defaults};
     for(const [id,value] of pairs){
+      if(!ids.has(id))continue;
       if(!ITEM_ID.test(id)||!value||typeof value!=="object")return defaults;
       const folder=value as DesktopFolder;
       if(typeof folder.label!=="string"||!folder.label.trim()||folder.label.length>64||!Array.isArray(folder.items)||folder.items.length>200)return defaults;
       const items:FolderItem[]=[];
       for(const entry of folder.items){
         const item=storedItem(entry,ids,apps);
-        if(!item||used.has(item.id))return defaults;
+        if(!item)continue;
+        if(used.has(item.id))return defaults;
         used.add(item.id);items.push({...item,windowId:item.app});
       }
       result[id]={label:folder.label,items};
@@ -84,7 +101,9 @@ export function restoreDesktopIcons(raw:string|null,otherLayouts:readonly (strin
   const baseIds=new Set(base.map(item=>item.id));
   const saved=storedList(raw);
   const positions=new Map<string,{x:number;y:number}>();
-  for(const value of saved){
+  // Saved with icons that are gone now: their places would stay empty, so the site's own icons start from its new arrangement.
+  const known=(value:unknown)=>{const item=value as {id?:unknown;app?:unknown}|null;return typeof item?.app!=="string"||item.app.startsWith(CUSTOM_FOLDER)||apps.has(item.app);};
+  if(saved.every(known))for(const value of saved){
     const item=value as {id?:unknown;x?:unknown;y?:unknown}|null;
     if(typeof item?.id==="string"&&Number.isFinite(item.x)&&Number.isFinite(item.y))positions.set(item.id,{x:item.x as number,y:item.y as number});
   }

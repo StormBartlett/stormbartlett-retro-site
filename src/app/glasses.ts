@@ -2,7 +2,6 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { ERA_EVENT } from "./eras";
-import { findEgg } from "./eggs";
 import { CAMERA_FOV, SCREEN_Z } from "./deskView";
 
 /**
@@ -24,12 +23,8 @@ export function setWorn(next: boolean) {
 /** Arriving in 2029 puts them on without asking, unless they were taken off on purpose. */
 export function arriveWorn() { if (!declined) setWorn(true); }
 
-/** The visitor's own hand, so putting them back on counts as a discovery. */
-export function toggleWorn() {
-  if (worn) declined = true;
-  else if (declined) findEgg("worn");
-  setWorn(!worn);
-}
+/** The visitor's own hand: once taken off they stay off until it puts them on again. */
+export function toggleWorn() { declined = worn; setWorn(!worn); }
 
 export const isWorn = () => worn;
 
@@ -46,7 +41,7 @@ export function useWorn() {
 }
 
 /** Nodes of the overlay that the scene moves during a flight or an orbit, without a React render. */
-export const glassesOverlay: { root: HTMLElement | null; chip: HTMLElement | null; agents: HTMLElement | null; /** Asks the scene to place them again. */ place: () => void } = { root: null, chip: null, agents: null, place: () => {} };
+export const glassesOverlay: { root: HTMLElement | null; chip: HTMLElement | null; agents: HTMLElement | null; /** Asks the scene to place them again. */ place: () => void; /** Set by the glass (glassDesk.ts) while it wants the picture of the desk, to be read in the frame that drew it. */ painted: ((desk: HTMLCanvasElement) => void) | null; /** Set by the glass too: a pane of the overlay came or went. */ changed: (() => void) | null } = { root: null, chip: null, agents: null, place: () => {}, painted: null, changed: null };
 
 /** The panel in world units (build_hardware.py: spatial). 1 unit is 25 cm, so it is a 60 cm window. */
 export const PANEL = { width: 2.4, height: 1.284 };

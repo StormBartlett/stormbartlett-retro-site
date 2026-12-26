@@ -10,42 +10,7 @@
   background: var(--term);
   color: var(--term-ink);
   font: var(--term-font);
-}
-
-.statusBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-  gap: 12px;
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--term-line);
-  background: var(--term-2);
-  color: var(--term-soft);
-  font-size: calc(11px*var(--ui-type,1));
-  letter-spacing: .08em;
-}
-
-.connection {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.statusDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--term-key);
-  
-}
-
-.sessionInfo {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  letter-spacing: 0;
+  font-variant-ligatures: none;
 }
 
 .output {
@@ -97,14 +62,15 @@
   color: var(--term-key);
 }
 
-.matrix {
+.result a {
   color: var(--term-key);
-  
 }
 
-.empty {
-  margin: 0;
-  color: var(--term-soft);
+/* Drawings keep their shape and scroll sideways in a narrow window. */
+.drawing.drawing {
+  white-space: pre;
+  overflow: auto hidden;
+  line-height: 1.3;
 }
 
 .inputArea {
@@ -113,14 +79,6 @@
   border-top: 1px solid var(--term-line);
   background: var(--term-2);
 }
-
-.currentPath {
-  margin-bottom: 5px;
-  color: var(--term-soft);
-  overflow-wrap: anywhere;
-  font-size: calc(11px*var(--ui-type,1));
-}
-
 
 .commandForm {
   display: flex;
@@ -225,12 +183,6 @@
 }
 
 @media (max-width: 420px) {
-  .statusBar {
-    gap: 6px;
-    padding: 8px 11px;
-    font-size: calc(11px*var(--ui-type,1));
-  }
-
   .output {
     padding: 14px 11px 10px;
   }

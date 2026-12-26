@@ -43,7 +43,7 @@ export function installDesktopSounds() {
   const click = (event: MouseEvent) => {
     if (!allowed()) return;
     const target = event.target as HTMLElement;
-    if (!target.closest("button") || target.closest(".app-sound-lab")) return;
+    if (!target.closest("button")) return;
     const now = performance.now();
     if (now - last < 70) return;
     last = now;

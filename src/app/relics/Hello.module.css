@@ -1,8 +1,0 @@
-.hello{position:fixed;inset:0;z-index:10040;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,#050709d9,#05070980 45%,transparent 72%);animation:leave .7s 4.4s ease-in both}
-.hello svg{width:min(640px,82vw)}
-.hello path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:write 2.5s .25s cubic-bezier(.45,.05,.55,.95) both}
-.ink{stroke:url(#hello-ink);stroke-width:9}
-.shadow{stroke:#fff;stroke-width:13}
-@keyframes write{from{stroke-dashoffset:1;opacity:0}2%{opacity:1}to{stroke-dashoffset:0}}
-@keyframes leave{to{opacity:0}}
-@media(prefers-reduced-motion:reduce){.hello path{animation:none}}

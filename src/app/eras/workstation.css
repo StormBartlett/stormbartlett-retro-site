@@ -49,6 +49,7 @@
   & .desktop-icon:hover .art::before,& .browser-icon:hover .art::before{border-color:var(--ui-accent)}
   & :is(.desktop-icon,.browser-icon).is-selected .art::before{border-color:var(--ui-accent);background:var(--ui-select)}
   & :is(.desktop-icon,.browser-icon).is-selected .art-glyph{color:var(--ui-accent)}
+  & .desktop-icon .icon-label{padding:0}
   & .desktop-signature{bottom:calc(var(--dock-reserve) + 28px);gap:9px}
   & .desktop-signature>span{color:var(--ui-ink-soft)}
   & .desktop-signature nav{gap:6px}
@@ -87,7 +88,7 @@
   & .dock-grid::before{content:"ctrl K";font-size:10px;padding:3px 6px;border:1px solid var(--ui-line-strong);border-radius:3px;color:var(--ui-ink)}
 
   & .app-launcher{width:620px;border:1px solid var(--ui-line-strong);border-radius:4px;box-shadow:0 30px 90px #000;font-size:12px}
-  & .launcher-search .pixel-glass{display:none}
+  & .launcher-search .era-glyph{display:none}
   & .launcher-search::before{content:">";color:var(--ui-accent);font-weight:700}
   & .launcher-results>button{padding:6px 10px;border-radius:2px}
   & .launcher-results .art{width:26px;height:26px}
@@ -97,7 +98,7 @@
   & .era-welcome strong{font-size:18px}
 
   &.mobile .desktop-signature nav>*{font-size:min(2.5cqw,13px)!important}
-  &.mobile .desktop-icon .icon-label{font-size:11px;padding:0}
+  &.mobile .desktop-icon .icon-label{font-size:11px}
   /* Phones: the status line keeps the glyphs and drops the names. */
   &.mobile .desktop-dock{justify-content:space-between;height:40px;--gl-line:1.5}
   &.mobile .desktop-dock>button{flex:none;min-width:40px;justify-content:center;padding:0}

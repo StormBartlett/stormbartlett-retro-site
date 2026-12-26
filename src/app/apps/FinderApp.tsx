@@ -7,26 +7,24 @@ import EraArt from "../eras/EraArt";
 import { folderDepth, MAX_FOLDER_DEPTH } from "../folderTree";
 import { finderMoveError, finderTree, moveFinderNode, descendants, FINDER_STORAGE_KEY, INITIAL_FILES, MAX_NOTES_LENGTH, MAX_VISITOR_ITEMS, removeVisitorNode, restoreFiles, ROOT_ID, serializeFiles, uniqueName, validName, type FinderNode } from "./finderModel";
 
-type Props = { onOpenApp?: (id: string) => void };
 type Filter = "all" | FinderNode["kind"];
 type NameAction = { kind: "folder" | "text" | "rename"; name: string; error?: string };
 
-/** Folders, files and apps look as they do on the desktop; small ones in the sidebar stay plain. */
-function Glyph({ kind, small = false, app }: { kind: FinderNode["kind"] | "disk"; small?: boolean; app?: string }) {
+/** Folders and files look as they do on the desktop; small ones in the sidebar stay plain. */
+function Glyph({ kind, small = false }: { kind: FinderNode["kind"] | "disk"; small?: boolean }) {
   const drawing = <svg className={small ? styles.smallGlyph : styles.glyph} viewBox="0 0 40 36" fill="none" aria-hidden="true">
-    {kind === "folder" ? <><path d="M3 8h13l4 5h17v19H3z" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M3 13h34M6 17h28" stroke="currentColor" strokeWidth="1.5" /></> : kind === "disk" ? <><rect x="6" y="3" width="28" height="30" rx="2" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><rect x="10" y="7" width="20" height="15" stroke="currentColor" strokeWidth="1.4" /><path d="M10 27h20M13 30h1" stroke="currentColor" strokeWidth="1.7" /></> : kind === "app" ? <><rect x="4" y="5" width="32" height="27" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M4 11h32M9 8h2m3 0h2M13 20l-4 4 4 4m14-8 4 4-4 4m-5-10-4 12" stroke="currentColor" strokeWidth="1.7" /></> : <><path d="M9 3h15l8 8v22H9z" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M24 3v9h8M14 18h13m-13 5h13m-13 5h9" stroke="currentColor" strokeWidth="1.5" /></>}
+    {kind === "folder" ? <><path d="M3 8h13l4 5h17v19H3z" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M3 13h34M6 17h28" stroke="currentColor" strokeWidth="1.5" /></> : kind === "disk" ? <><rect x="6" y="3" width="28" height="30" rx="2" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><rect x="10" y="7" width="20" height="15" stroke="currentColor" strokeWidth="1.4" /><path d="M10 27h20M13 30h1" stroke="currentColor" strokeWidth="1.7" /></> : <><path d="M9 3h15l8 8v22H9z" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M24 3v9h8M14 18h13m-13 5h13m-13 5h9" stroke="currentColor" strokeWidth="1.5" /></>}
   </svg>;
-  return small || kind === "disk" ? drawing : <span className={styles.artwork}><EraArt id={app ?? kind} type={kind === "folder" ? "folder" : "file"} size={40}>{drawing}</EraArt></span>;
+  return small || kind === "disk" ? drawing : <span className={styles.artwork}><EraArt id={kind} type={kind === "folder" ? "folder" : "file"} size={40}>{drawing}</EraArt></span>;
 }
 
 const favorites = [
   { id: ROOT_ID, label: "Home", kind: "disk" },
   { id: "projects-folder", label: "Projects", kind: "folder" },
-  { id: "playground-folder", label: "Playground", kind: "folder" },
   { id: "notes-folder", label: "Notes", kind: "folder" },
 ] as const;
 
-export default function FinderApp({ onOpenApp }: Props) {
+export default function FinderApp() {
   const [nodes, setNodes] = useState<FinderNode[]>(INITIAL_FILES);
   const [ready, setReady] = useState(false);
   const [storageState, setStorageState] = useState<"saved" | "session">("saved");
@@ -86,7 +84,7 @@ export default function FinderApp({ onOpenApp }: Props) {
   const items = useMemo(() => {
     const term = query.trim().toLowerCase();
     const candidates = term ? descendants(nodes, folder.id) : nodes.filter(node => node.parentId === folder.id);
-    const order = { folder: 0, app: 1, text: 2 };
+    const order = { folder: 0, text: 1 };
     return candidates.filter(node => (filter === "all" || node.kind === filter) && (!term || `${node.name}\n${node.content ?? ""}`.toLowerCase().includes(term))).sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
   }, [nodes, folder.id, filter, query]);
 
@@ -100,11 +98,6 @@ export default function FinderApp({ onOpenApp }: Props) {
   }
 
   function open(node: FinderNode) {
-    if (node.kind === "app") {
-      if (onOpenApp && node.appId) onOpenApp(node.appId);
-      else setNotice("This app opens from the desktop.");
-      return;
-    }
     if (node.id !== current.id) {
       setNavigation(previous => ({ entries: [...previous.entries.slice(0, previous.index + 1), node.id], index: previous.index + 1 }));
     }
@@ -143,7 +136,7 @@ export default function FinderApp({ onOpenApp }: Props) {
 
   function startDrag(event:ReactPointerEvent<HTMLButtonElement>,node:FinderNode) {
     pointerType.current=event.pointerType;suppressClick.current=false;
-    if(event.button!==0||!rootRef.current)return;
+    if(event.button!==0||event.ctrlKey||!rootRef.current)return;
     const element=event.currentTarget, pointer=event.pointerId, x=event.clientX,y=event.clientY;
     let metrics:ReturnType<typeof createLocalCoordinateMetrics>|null=null;
     let started=false,frame=0,lastX=x,lastY=y,spring:{id:string;timer:number}|null=null;
@@ -345,23 +338,23 @@ export default function FinderApp({ onOpenApp }: Props) {
         {current.kind === "text" ? <article className={styles.reader}>
           <header><span>{current.protected ? "PORTFOLIO DOCUMENT" : "YOUR TEXT FILE"}</span><span>{current.protected ? "Read only" : storageState === "saved" ? "Autosaved" : "Session only"}</span></header>
           {current.protected ? <div className={styles.readOnlyText} tabIndex={0}>{current.content}</div> : <textarea aria-label={`Edit ${current.name}`} placeholder="" value={current.content ?? ""} maxLength={MAX_NOTES_LENGTH} spellCheck onChange={event => setNodes(previous => previous.map(node => node.id === current.id ? { ...node, content: event.target.value } : node))} />}
-          <footer><span>{(current.content ?? "").length.toLocaleString()} characters</span><button type="button" onClick={() => open(folder)}>Show in folder ↗</button></footer>
+          <footer><span>{(current.content ?? "").length.toLocaleString()} characters</span><button type="button" onClick={() => open(folder)}>Show in folder</button></footer>
         </article> : <>
           <div className={styles.searchRow}>
             <label className={styles.search}><span aria-hidden="true">⌕</span><input ref={searchRef} type="search" aria-label={`Search ${folder.name}`} placeholder={`Search ${folder.id === ROOT_ID ? "all files" : folder.name}`} value={query} onChange={event => { setQuery(event.target.value); setSelectedId(null); setNameAction(null); setDeleteId(null); }} /></label>
-            <select aria-label="Filter file type" value={filter} onChange={event => { setFilter(event.target.value as Filter); setSelectedId(null); }}><option value="all">All items</option><option value="folder">Folders</option><option value="text">Documents</option><option value="app">Apps</option></select>
+            <select aria-label="Filter file type" value={filter} onChange={event => { setFilter(event.target.value as Filter); setSelectedId(null); }}><option value="all">All items</option><option value="folder">Folders</option><option value="text">Documents</option></select>
           </div>
           {query.trim() && <p className={styles.searchCaption}>Searching names & contents in {folder.id === ROOT_ID ? "all files" : folder.name}</p>}
           <div data-finder-folder={folder.id} className={`${styles.items} ${view === "icons" ? styles.iconGrid : styles.list} ${dropId===folder.id?styles.dropTarget:""}`} role="group" aria-label={`${folder.name} items`}>
             {view === "list" && items.length > 0 && <div className={styles.listHeader}><span>Name</span><span>Kind</span></div>}
             {items.map(node => <button type="button" key={node.id} data-finder-folder={node.kind==="folder"?node.id:undefined} className={`${styles.item} ${selectedId===node.id?styles.selected:""} ${dropId===node.id?styles.dropTarget:""} ${drag?.id===node.id||cutId===node.id?styles.dragSource:""}`} aria-label={`${node.name}, ${node.kind === "text" ? "text document" : node.kind}${node.protected ? ", read only" : ""}`} aria-pressed={selectedId === node.id} onPointerDown={event=>startDrag(event,node)} onClick={event => { if(suppressClick.current){suppressClick.current=false;return;}setSelectedId(node.id); setNameAction(null); setDeleteId(null); if (event.detail === 0 || pointerType.current === "touch" || pointerType.current === "pen") open(node); }} onDoubleClick={() => { if(suppressClick.current)return;if (pointerType.current !== "touch" && pointerType.current !== "pen") open(node); }}>
-              <Glyph kind={node.kind} app={node.appId} />
-              <span className={styles.itemName}>{node.name}{query.trim() && <small>{nodes.find(parent => parent.id === node.parentId)?.name}</small>}</span>
-              <span className={styles.itemKind}>{node.kind === "folder" ? "Folder" : node.kind === "app" ? "App ↗" : "Text"}</span>
+              <Glyph kind={node.kind} />
+              <span className={styles.itemName}>{node.name.replace(/(\.[a-z]+)$/i, "\u200b$1")}{query.trim() && <small>{nodes.find(parent => parent.id === node.parentId)?.name}</small>}</span>
+              <span className={styles.itemKind}>{node.kind === "folder" ? "Folder" : "Text"}</span>
             </button>)}
             {items.length === 0 && <div className={styles.empty}><Glyph kind="folder" /><strong>{query || filter !== "all" ? "No matching items" : "Empty folder"}</strong><p>{query || filter !== "all" ? "Try another search or file type." : "No items."}</p>{(query || filter !== "all") && <button type="button" onClick={() => { setQuery(""); setFilter("all"); }}>Clear filters</button>}</div>}
           </div>
-          <div className={styles.selectionBar}><span>{selected?.name}</span>{selected && <button type="button" onClick={() => open(selected)}>Open ↗</button>}</div>
+          {selected && <div className={styles.selectionBar}><span>{selected.name}</span><button type="button" onClick={() => open(selected)}>Open</button></div>}
         </>}
       </main>
     </div>

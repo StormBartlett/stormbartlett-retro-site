@@ -2,13 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 
 /** [sprite glyph, plate, hue of its Aqua gel tile]. */
 const ART: Record<string, [string, "app" | "doc" | "folder" | "bin", number]> = {
-  about: ["person", "doc", 212], "about-portfolio": ["person", "doc", 212],
-  skills: ["bolt", "doc", 32], "skills-md": ["bolt", "doc", 268],
-  projects: ["layers", "folder", 208], playground: ["shapes", "folder", 208], games: ["gamepad", "folder", 208],
-  calculator: ["calculator", "app", 28], "falling-sand": ["sand", "app", 42], activity: ["tasks", "app", 140], "project-tasks": ["tasks", "app", 140],
-  "pixel-studio": ["brush", "app", 330], terminal: ["terminal", "app", 222], finder: ["files", "app", 208],
-  "star-patrol": ["star", "app", 238], "balloon-bastion": ["balloon", "app", 354], mossblade: ["sword", "app", 158],
-  "sound-lab": ["note", "app", 272], "focus-timer": ["leaf", "app", 112], snake: ["snake", "app", 92], postcards: ["mail", "app", 12], preferences: ["sliders", "app", 215],
+  "about-portfolio": ["person", "doc", 212], skills: ["list", "doc", 212], "skills-md": ["bolt", "doc", 268], projects: ["layers", "folder", 208],
+  "project-tasks": ["tasks", "app", 140], terminal: ["terminal", "app", 222], finder: ["files", "app", 208], preferences: ["sliders", "app", 215],
   github: ["github", "app", 215], linkedin: ["linkedin", "app", 206], bin: ["trash", "bin", 210],
 };
 

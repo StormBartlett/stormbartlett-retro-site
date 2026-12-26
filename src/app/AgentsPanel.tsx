@@ -1,30 +1,16 @@
 import * as React from "react";
 import { advance, AGENTS, answered, firstRows, pause, refresh, type Row, type Site } from "./agents";
-import { deskStatus } from "./deskStatus";
-import { egg, EGG_IDS, foundEggs } from "./eggs";
 import { glassesOverlay } from "./glasses";
 import { openDesktopApp, tidyWindows } from "./openDesktopApp";
+import { lookAround } from "./siteState";
 import styles from "./AgentsPanel.module.css";
 
-const started = Date.now(), opened = new Set<string>();
 /** Kept between two wearings, so taking the glasses off does not start every job again. */
 let rows: Row[] | null = null, step = AGENTS.indexOf("windows"), tidied = "";
 const key = (windows: Site["windows"]) => windows.map(win => win.id).sort().join();
+const look = (): Site => { const site = lookAround(); return { ...site, tidied: key(site.windows) === tidied }; };
 
-function look(): Site {
-  const windows = Array.from(document.querySelectorAll<HTMLElement>(".storm-desktop .window[data-app]:not([data-min])"));
-  const title = (win: HTMLElement | undefined) => win?.querySelector(".title")?.textContent?.trim() ?? "";
-  windows.forEach(win => opened.add(win.dataset.app!));
-  const list = windows.map(win => ({ id: win.dataset.app!, title: title(win) }));
-  return {
-    windows: list, tidied: key(list) === tidied, front: title(windows.find(win => win.hasAttribute("data-front"))) || null,
-    found: foundEggs().length, total: EGG_IDS.length, hints: EGG_IDS.filter(id => !foundEggs().includes(id)).map(id => egg(id).hint), minutes: Math.floor((Date.now() - started) / 60_000),
-    time: new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
-    cup: deskStatus.cup, opened: [...opened],
-  };
-}
-
-const pin = (node: HTMLElement | null) => { glassesOverlay.agents = node; if (node) glassesOverlay.place(); };
+const pin = (node: HTMLElement | null) => { glassesOverlay.agents = node; if (node) glassesOverlay.place(); glassesOverlay.changed?.(); };
 
 /** Lives only while the glasses are on, and rests while the tab is hidden: one timer, one row at a time. */
 export default function AgentsPanel() {
@@ -44,13 +30,15 @@ export default function AgentsPanel() {
   }, []);
   const agree = (row: Row) => {
     const site = look();
-    if (row.ask!.act === "tidy") { tidyWindows(); tidied = key(site.windows); } else openDesktopApp(row.ask!.app);
+    if (row.ask!.act === "tidy") { tidyWindows(); tidied = key(site.windows); }
+    else if (row.ask!.act === "coffee") window.dispatchEvent(new Event("storm-coffee"));
+    else openDesktopApp(row.ask!.app);
     setList(rows = answered(rows!, row.id, site));
   };
-  return <section ref={pin} className={styles.panel} aria-label="Agents">
+  return <section ref={pin} data-pane className={styles.panel} aria-label="Agents">
     <h2>Agents</h2>
     <ul>{list.map(row => <li key={row.id}>
-      <button type="button" className={styles.row} onClick={() => openDesktopApp(row.app)}>
+      <button type="button" className={styles.row} disabled={!row.app} onClick={() => row.app && openDesktopApp(row.app)}>
         <span className={styles.name}><i data-state={row.state} aria-hidden/>{row.name}<em>{row.state}</em></span>
         <span key={row.line} className={styles.line}>{row.line}</span>
       </button>

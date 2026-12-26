@@ -33,13 +33,8 @@ export function openingMotion(element: HTMLElement) {
     return;
   }
   if (era === "spatial") {
-    // Condenses out of light: a bright haze where it was asked for gathers into a pane.
-    const dx = recent ? (recent.x - element.offsetLeft - element.offsetWidth / 2) * .3 : 0, dy = recent ? (recent.y - element.offsetTop - element.offsetHeight / 2) * .3 : 40;
-    element.animate([
-      { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.72)`, filter: "brightness(3) blur(22px)" },
-      { opacity: .9, transform: `translate(${dx * .2}px,${dy * .2}px) scale(.97)`, filter: "brightness(1.7) blur(6px)", offset: .45 },
-      { opacity: 1, transform: "none", filter: "brightness(1) blur(0)" },
-    ], { duration: 560, easing: "cubic-bezier(.16,1,.3,1)" });
+    // The glass grows by itself and brings its text (glassDesk.ts). A solid pane only fades in.
+    if (!desktop.parentElement?.hasAttribute("data-liquid")) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
     return;
   }
   // The genie: pours out of its icon (or the dock) as a narrow neck, then opens to full width.

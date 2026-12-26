@@ -6,13 +6,12 @@ import { useDeskDrag, type DeskBounds } from "./RetroHardware";
 import type { DeskWorld } from "./deskPhysics";
 import type { HardwareId } from "./hardwareProfiles";
 import { advanceCoffee, coolCoffee, CUP_BOTTOM, disturbCoffee, dryCoffee, FULL, freshCoffee, isEmpty, pourOffset, RADIUS, REFILL, refillCoffee, RIM, STORM, stirCoffee, turnStir, type Coffee } from "./coffee";
-import { artFor, LATTE_ARTS, makeFoam } from "./coffeeFoam";
+import { artFor, makeFoam } from "./coffeeFoam";
 import { COLUMN, columnGeometry, contactTexture, CUP_FOR, CUPS, cupFinish, cupGeometry, cupWalls, lidGeometry, makeGlass, mokaPot, saucerFinish, saucerGeometry, saucerTop, SPOUT, type CupKind } from "./coffeeCups";
 import { filmGeometry, makeFilm } from "./coffeeFilm";
 import { makeSteam } from "./coffeeSteam";
 import { makeSpill } from "./coffeeSpill";
 import { useSurfaceGesture } from "./useSurfaceGesture";
-import { findEgg } from "./eggs";
 import { deskStatus } from "./deskStatus";
 
 const smooth=(t:number)=>THREE.MathUtils.smoothstep(t,0,1);
@@ -171,8 +170,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
     return stirring||h.circle>0;
   };
 
-  const brew=(c:Coffee)=>{set.foam.churn();hand.current.strike=.7;hand.current.busy=0;c.vx+=.3;findEgg("tempest");};
-  const refilled=(c:Coffee)=>{if(c.fills===LATTE_ARTS.length-1)findEgg("refill");};
+  const brew=(c:Coffee)=>{set.foam.churn();hand.current.strike=.7;hand.current.busy=0;c.vx+=.3;};
 
   /** The pot, its stream and the milk rising through the new coffee. */
   const serve=(c:Coffee)=>{
@@ -293,8 +291,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
   const pour=()=>{
     const c=sim.current;
     if(c.pour||c.filling)return;
-    if(refillCoffee(c))refilled(c);
-    else{
+    if(!refillCoffee(c)){
       c.direction=(groupRef.current?.position.x??0)>(desk.minX+desk.maxX)/2?-1:1;
       c.pour=1.1;
     }

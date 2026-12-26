@@ -59,14 +59,14 @@
 .items { flex: 1; min-height: 150px; overflow: auto; overscroll-behavior: contain; }
 .iconGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 10px 3px; padding: 12px 8px 20px; }
 .item { color: var(--finder-ink); min-width: 0; border: 1px solid transparent; background: transparent; }
-.iconGrid .item { display: flex; align-items: center; flex-direction: column; gap: 7px; padding: 6px 2px 8px; }
+.iconGrid .item { display: flex; align-items: center; flex-direction: column; gap: 7px; padding: 6px 0 8px; }
 .glyph { display: block; width: 40px; height: 36px; flex-shrink: 0; }
 .artwork { display: grid; place-items: center; min-height: 40px; }
 .list .artwork { min-height: 0; zoom: .56; }
 .empty .artwork { opacity: .45; margin-bottom: 12px; }
 .smallGlyph { display: block; width: 17px; height: 17px; flex-shrink: 0; }
-.itemName { overflow-wrap: anywhere; font-size: calc(11.5px*var(--ui-type,1)); }
-.iconGrid .itemName { padding: 1px 3px; max-width: 100%; line-height: 1.4; }
+.itemName { overflow-wrap: break-word; font-size: calc(11.5px*var(--ui-type,1)); }
+.iconGrid .itemName { padding: 1px 2px; max-width: 100%; line-height: 1.4; }
 .itemName small { display: block; font-size: calc(11px*var(--ui-type,1)); opacity: .65; margin-top: 3px; }
 .item:hover { border-color: var(--ui-line-soft); background: var(--ui-paper-2); }
 .iconGrid .selected .itemName { color: var(--ui-on-select); background: var(--ui-select); }

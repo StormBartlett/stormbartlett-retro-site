@@ -130,7 +130,9 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     if (still) base.copy(screen.offset);
     desk.current.position.copy(base);
     panel.current.position.set(...screen.position).add(screen.offset);
-    rear.current.opacity = lit * .82; rim.current.opacity = lit * .35;
+    rear.current.opacity = lit * .82;
+    // Drawn glass has a bright edge of its own.
+    rim.current.opacity = glassesOverlay.painted ? 0 : lit * .35;
 
     /* The flight: off the stand, round to face away, then past the camera. */
     const glasses = state.glasses, rest = glasses?.userData.rest as Rest | undefined;
@@ -179,6 +181,26 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     chip.style.opacity = String(lit * (1 - Math.sin(Math.PI * k)));
   });
 
+  /*
+   * The glass shows the desk behind it, but on the page the panel is a hole in this very picture. So the
+   * scene is drawn once more without the hole: in every frame that turns the view, and now and then while
+   * something small moves on the desk. This runs after everything else, because this part of the scene arrives last.
+   */
+  const painted = React.useRef({ view: new THREE.Matrix4(), at: 0, by: null as unknown });
+  useFrame(() => {
+    const paint = glassesOverlay.painted, last = painted.current, now = performance.now();
+    if (!paint || !active || (last.by === paint && last.view.equals(camera.matrixWorld) && now - last.at < 400)) return;
+    last.view.copy(camera.matrixWorld); last.at = now; last.by = paint;
+    const hole = scene.children.find(child => child.renderOrder === -1), own = panel.current;
+    const were = [hole?.visible, own.visible];
+    if (hole) hole.visible = false;
+    own.visible = false;
+    gl.render(scene, camera);
+    paint(gl.domElement);
+    if (hole) hole.visible = were[0]!;
+    own.visible = were[1]!;
+  });
+
   const look = (on: boolean) => {
     v.hover = on;
     const input = events.connected as HTMLElement | undefined;
@@ -194,8 +216,8 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
       </mesh>
     </group>
     <group ref={panel} visible={false} name="spatial-panel">
-      <mesh geometry={back} raycast={ignore} position={[0, 0, -.018]} rotation={[0, Math.PI, 0]} renderOrder={6}><meshBasicMaterial ref={rear} color="#1a2150" {...glass}/></mesh>
-      <mesh geometry={edge} raycast={ignore} renderOrder={7}><meshBasicMaterial ref={rim} color="#cfdcf5" {...glass}/></mesh>
+      <mesh geometry={back} raycast={ignore} position={[0, 0, -.018]} rotation={[0, Math.PI, 0]} renderOrder={6}><meshBasicMaterial ref={rear} color="#14171e" {...glass}/></mesh>
+      <mesh geometry={edge} raycast={ignore} renderOrder={7}><meshBasicMaterial ref={rim} color="#dfe4ec" {...glass}/></mesh>
     </group>
   </>;
 }

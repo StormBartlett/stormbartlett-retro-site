@@ -66,7 +66,6 @@
   & .window{border-radius:8px 8px 3px 3px;border:1px solid #00000059;box-shadow:0 4px 12px #0000003d;background:var(--lines)}
   & .window[data-front]{box-shadow:0 0 0 .5px #0000004d,0 18px 44px #0000008c}
   & .titlebar{height:23px;justify-content:center;background:var(--chrome);border-bottom:1px solid #00000047;border-radius:7px 7px 0 0;box-shadow:inset 0 1px 0 #ffffffa6;padding:0 84px;font-size:13px;color:var(--ui-ink)}
-  & .window[data-app=calculator] .titlebar{padding:0 8px 0 80px}
   & .window:not([data-front]) .titlebar{color:var(--ui-ink-soft)}
   & .window-controls{left:8px;gap:10px;top:50%;transform:translateY(-50%)}
   & .window-controls button{width:14px;height:14px;border-radius:50%;--c:#b9bdc3;background:radial-gradient(90% 55% at 50% 100%,#ffffffc4,transparent 72%),radial-gradient(66% 42% at 50% 22%,#ffffffe8 30%,transparent 100%),var(--c);box-shadow:inset 0 0 0 1px #00000047,inset 0 1px 2px #00000052,0 1px 0 #ffffff8c}

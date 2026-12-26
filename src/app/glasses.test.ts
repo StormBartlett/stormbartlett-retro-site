@@ -3,16 +3,16 @@ import manifest from "../../public/models/hardware-manifest.json";
 import { ERA_EVENT } from "./eras";
 
 type Glasses = typeof import("./glasses");
-let glasses: Glasses, eggs: typeof import("./eggs");
-beforeEach(async () => { localStorage.clear(); vi.resetModules(); eggs = await import("./eggs"); glasses = await import("./glasses"); });
+let glasses: Glasses;
+beforeEach(async () => { localStorage.clear(); vi.resetModules(); glasses = await import("./glasses"); });
 const PAGES = [[390, 844], [1024, 768], [1280, 640], [1512, 860], [1920, 970], [2560, 1300]] as const;
 
 describe("the glasses", () => {
-  it("arrive on the face without counting as a discovery; putting them back on does", () => {
-    glasses.arriveWorn(); expect(glasses.isWorn()).toBe(true); expect(eggs.foundEggs()).toEqual([]);
+  it("arrive on the face, and stay off once the visitor has taken them off", () => {
+    glasses.arriveWorn(); expect(glasses.isWorn()).toBe(true);
     glasses.toggleWorn(); expect(glasses.isWorn()).toBe(false);
     glasses.arriveWorn(); expect(glasses.isWorn()).toBe(false);
-    glasses.toggleWorn(); expect(glasses.isWorn()).toBe(true); expect(eggs.foundEggs()).toEqual(["worn"]);
+    glasses.toggleWorn(); expect(glasses.isWorn()).toBe(true);
   });
   it("runs from the stand to the eye without a jump, and in the right order", () => {
     expect(glasses.wearPose(0)).toEqual({ flight: 0, lens: 0, windows: 0, camera: 0 }); expect(glasses.wearPose(1)).toEqual({ flight: 1, lens: 1, windows: 1, camera: 1 });

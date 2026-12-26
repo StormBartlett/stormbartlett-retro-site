@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { rememberField, typeHardwareKey } from "./hardwareKeys";
 import Image from "next/image";
 import AppErrorBoundary from "./AppErrorBoundary";
 import dynamic from "next/dynamic";
@@ -9,18 +10,19 @@ import { ERA_EVENT, era as eraInfo, useEra, type EraChange } from "./eras";
 import type { HardwareId } from "./hardwareProfiles";
 import EraArt, { EraGlyph } from "./eras/EraArt";
 import { OPEN_APP_EVENT, TIDY_WINDOWS_EVENT } from "./openDesktopApp";
-import { findEgg } from "./eggs";
 import { openingMotion } from "./eras/windowMotion";
 import { setDark, useDarkMode } from "./eras/theme";
 import SkillsApp from "./apps/SkillsApp";
 import { installDesktopSounds } from "./DesktopSounds";
 import { suppressDragClick } from "./dragClicks";
+import { meantForMenu, menuTarget, watchPresses } from "./contextMenus";
 import { createLocalCoordinateMetrics, settleIcons } from "./desktopCoordinates";
-import { copyFileItems, desktopMoveError, FOLDER_STORAGE_KEY, purgeDesktopFolders, restoreDesktopFolders, restoreDesktopIcons, restoreDesktopTrash, type DesktopFolders } from "./desktopFiles";
+import { copyFileItems, desktopMoveError, FOLDER_STORAGE_KEY, purgeDesktopFolders, restoreDesktopFolders, restoreDesktopIcons, restoreDesktopTrash, retiredFolderItems, type DesktopFolders } from "./desktopFiles";
 import { hydrateDesktopPreferences } from "./apps/desktopPreferences";
+import { INITIAL_FILES } from "./apps/finderModel";
+/** Real glass and the voice control, only for 2029. */
+const SpatialShell = dynamic(() => import("./SpatialShell"));
 const TiptapEditor = dynamic(() => import("./TiptapEditor"));
-const TodoEditor = dynamic(() => import("./TodoEditor"));
-const FallingSand = dynamic(() => import("./FallingSand"));
 import { MOBILE_MEDIA_QUERY, useFullscreen } from "./FullscreenContext";
 
 const LINKS = { github: "https://github.com/stormbartlett", linkedin: "https://www.linkedin.com/in/stormbartlett/", youtube: "https://www.youtube.com/@stormbartlett64" };
@@ -44,41 +46,39 @@ type DesktopOSProps = {
   onViewModeChange?: (mode: ViewMode) => void;
 };
 
-const WINDOW_CASCADE_BASE = { x: 80, y: 28 };
+/** Right of the two columns of icons, so that a new window leaves them in reach. */
+const BESIDE_ICONS = 280;
 /** Down and right, so the title bar and the buttons of the window before stay in reach. */
 const WINDOW_CASCADE_STEP = { x: 28, y: 28 };
 const MOBILE_WINDOW_CASCADE_STEP = { x: 4, y: 8 };
 const WINDOW_CASCADE_SLOTS = 8;
 const DESKTOP_ICON_SIZE = 96;
+/** Where a new icon asks to go: the first free place near it is found by settleOnDesktop. */
+const FREE_SPOT = { x: 32, y: 368 };
+/** The Trash keeps this corner on every screen until the visitor drags it. */
+const CORNER = { left: "auto", top: "auto", right: "24px", bottom: "calc(var(--dock-reserve,0px) + 14px)" };
 const BROWSER_ICON_SIZE = 96;
 const MOBILE_ICON_SIZE = 100;
 
-const DESKTOP_BIN_POSITION = { x: 392, y: 44 };
-const MOBILE_TOP_ROW_ORDER = ["about", "projects", "playground", "pixel-studio", "activity", "terminal", "skills", "skills-md", "games", "bin"] as const;
+const MOBILE_ORDER = ["about", "projects", "activity", "skills", "skills-md", "terminal", "bin"] as const;
 const ICON_STORAGE_KEYS = ["nx-icons", "nx-icons-mobile-portrait", "nx-icons-mobile-landscape"];
-const TRASH_POSITION_STORAGE_KEYS = ["nx-trash-pos", "nx-trash-pos-mobile-portrait", "nx-trash-pos-mobile-landscape"];
-const BIN_POSITION_STORAGE_KEYS = ["nx-bin-pos", "nx-bin-pos-mobile-portrait", "nx-bin-pos-mobile-landscape"];
+/** What games, toys and old settings of this site left in the browser. Drawings and postcards stay: visitors made those. */
+const RETIRED_STORAGE_KEYS = ["storm-eggs-v1", "storm-snake-garden-best-v1", "storm-os:focus-timer:v1", "storm-sound-lab-v1", "nx-crt-off", "nx-trash-pos", "nx-trash-pos-mobile-portrait", "nx-trash-pos-mobile-landscape"];
 const TEXT_FILE_EXTENSION_RE = /\.(txt|md|markdown|rtf)$/i;
 
-function getSpriteId({ id, label, type, app }: { id: string; label: string; type?: "file" | "folder"; app?: string }) {
+function getSpriteId({ id, label, type }: { id: string; label: string; type?: "file" | "folder" }) {
   if (type === "folder") return "icon-folder";
   if (id === "about") return "icon-file-about";
-  if (id === "skills" || id === "skills-md") return "icon-file-skills";
-  if (id === "calculator") return "icon-calculator";
-  if (id === "falling-sand" || app === "falling-sand") return "icon-hourglass";
-  if (id === "activity") return "icon-activity";
+  if (id === "skills-md") return "icon-file-skills";
   if (type === "file" || TEXT_FILE_EXTENSION_RE.test(label)) return "icon-file-txt";
   return "icon-file";
 }
 
-
-
-
 function IconArtwork({item,size=48}:{item:{id:string;label:string;app?:string;windowId?:string;type?:"file"|"folder"};size?:number}) {
   const app=item.app??item.windowId??item.id;
-  const glyph=portfolioApps.find(entry=>entry.id===app)?.glyph??(app==="playground"?"workshop":undefined);
+  const glyph=portfolioApps.find(entry=>entry.id===app)?.glyph;
   return <EraArt id={app} type={item.type} label={item.label} size={size}>
-    {glyph?<AppGlyph glyph={glyph} size={size}/>:<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><use href={`#${getSpriteId({ ...item, app })}`}/></svg>}
+    {glyph?<AppGlyph glyph={glyph} size={size}/>:<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><use href={`#${getSpriteId(item)}`}/></svg>}
   </EraArt>;
 }
 
@@ -88,64 +88,46 @@ const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.r
 const breakable = (label: string) => label.split(/(?<=[a-z])(?=[A-Z])|(?=\.[a-z]+$)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr/>}{part}</Fragment>);
 
 /** The dock's permanent set. Other open windows join it while they run. */
-const DOCK_PINNED = [
+const DOCK_PINNED: { id: string; label: string; type?: "folder" }[] = [
   { id: "finder", label: "Files" },
-  { id: "project-tasks", label: "Project Manager" },
+  { id: "projects", label: "Projects", type: "folder" },
   { id: "skills-md", label: "SKILL.md" },
+  { id: "project-tasks", label: "Project Manager" },
   { id: "terminal", label: "Terminal" },
-  { id: "games", label: "Games" },
-  { id: "pixel-studio", label: "Pixel Studio" },
-] as const;
-/** Windows with no app entry and (after a move to the trash) possibly no icon: [dock label, artwork id]. */
-const DOCK_FALLBACKS: Record<string, [string, string]> = {
-  "about-portfolio": ["About", "about"], about: ["About", "about"], skills: ["Skills.txt", "skills"], calculator: ["Calculator", "calculator"],
-  activity: ["Activity", "activity"], "falling-sand": ["Falling Sand", "falling-sand"], bin: ["Trash", "bin"],
-};
+];
 
 function DockButton({ label, running, onClick, children }: { label: string; running: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button onClick={onClick} aria-label={running ? `${label}, open` : `Open ${label}`} title={label} className={running ? "running" : ""}>{children}<span>{label}</span></button>;
 }
 
+/** Who, what and with what, in two columns. The Trash has the corner at the bottom right. */
 const baseIcons: Icon[] = [
   { id: "about", label: "About Storm", app: "about-portfolio", x: 32, y: 44 },
-  { id: "skills", label: "Skills.txt", app: "skills", x: 32, y: 152 },
-  { id: "calculator", label: "Calculator", app: "calculator", x: 32, y: 260 },
-  { id: "projects", label: "Projects", app: "projects", x: 152, y: 44, type: "folder" },
-  { id: "falling-sand", label: "Falling Sand", app: "falling-sand", x: 152, y: 152 },
-  { id: "activity", label: "Project Manager", app: "project-tasks", x: 152, y: 260 },
-  { id: "playground", label: "Playground", app: "playground", x: 272, y: 44, type: "folder" },
-  { id: "pixel-studio", label: "Pixel Studio", app: "pixel-studio", x: 272, y: 152 },
-  { id: "terminal", label: "Terminal", app: "terminal", x: 272, y: 260 },
-  { id: "games", label: "Games", app: "games", x: 392, y: 152, type: "folder" },
-  { id: "skills-md", label: "SKILL.md", app: "skills-md", x: 392, y: 260 },
+  { id: "projects", label: "Projects", app: "projects", x: 32, y: 152, type: "folder" },
+  { id: "activity", label: "Project Manager", app: "project-tasks", x: 32, y: 260 },
+  { id: "skills", label: "Skills.txt", app: "skills", x: 152, y: 44 },
+  { id: "skills-md", label: "SKILL.md", app: "skills-md", x: 152, y: 152 },
+  { id: "terminal", label: "Terminal", app: "terminal", x: 152, y: 260 },
 ];
 
-/** Phones show a shorter set of the built-in icons; anything the visitor added always shows. */
-const shownOnMobile = (icon: { id: string }) => (MOBILE_TOP_ROW_ORDER as readonly string[]).includes(icon.id) || !baseIcons.some(item => item.id === icon.id);
-
+const PROJECT_FILES = [["project-notetime", "NoteTime.txt"], ["project-fallingsand", "FallingSandGame.txt"], ["project-portfolio", "Portfolio.txt"]] as const;
 function defaultFolders(): DesktopFolders {
-  return {
-    blog:{label:"Blog",items:[{id:"blog-recursion",label:"Recursive Algorithms.txt",type:"file",x:20,y:20,app:"blog-recursion",windowId:"blog-recursion"},{id:"blog-sorting",label:"Mathematics of Sorting.txt",type:"file",x:120,y:20,app:"blog-sorting",windowId:"blog-sorting"},{id:"blog-graphs",label:"Graph Theory.txt",type:"file",x:220,y:20,app:"blog-graphs",windowId:"blog-graphs"},{id:"test-folder",label:"Test Folder",type:"folder",app:"test-folder",x:20,y:120}]},
-    "test-folder":{label:"Test Folder",items:[]},
-    projects:{label:"Projects",items:[{id:"project-notetime",label:"NoteTime.txt",type:"file",x:20,y:20,app:"project-notetime",windowId:"project-notetime"},{id:"project-fallingsand",label:"FallingSandGame.txt",type:"file",x:120,y:20,app:"project-fallingsand",windowId:"project-fallingsand"}]},
-    games:{label:"Games",items:[...portfolioApps.filter(app=>["star-patrol","balloon-bastion","mossblade","snake"].includes(app.id)),{id:"falling-sand",name:"Falling Sand"}].map((app,i)=>({id:`game-${app.id}`,app:app.id,windowId:app.id,label:app.name,x:20+i%3*110,y:20+Math.floor(i/3)*110}))},
-    playground:{label:"Playground",items:portfolioApps.filter(app=>app.category!=="Games"&&app.id!=="games"&&app.id!=="relics").map((app,i)=>({id:`cabinet-${app.id}`,app:app.id,windowId:app.id,label:app.name,x:20+i%3*110,y:20+Math.floor(i/3)*110}))},
-  };
+  return { projects: { label: "Projects", items: PROJECT_FILES.map(([id, label], i) => ({ id, label, type: "file", x: 16 + i * 104, y: 16, app: id, windowId: id })) } };
 }
 
-function buildMobileTopRowLayout(width: number, isPortrait: boolean) {
-  const preferredColumnCount = isPortrait || width < 740 ? 3 : MOBILE_TOP_ROW_ORDER.length;
-  const maxColumnCount = Math.max(1, Math.min(MOBILE_TOP_ROW_ORDER.length, Math.floor(width / (MOBILE_ICON_SIZE + 2))));
+function buildMobileLayout(width: number, isPortrait: boolean) {
+  const preferredColumnCount = isPortrait || width < 740 ? 3 : MOBILE_ORDER.length;
+  const maxColumnCount = Math.max(1, Math.min(MOBILE_ORDER.length, Math.floor(width / (MOBILE_ICON_SIZE + 2))));
   const columnCount = Math.min(preferredColumnCount, maxColumnCount);
   // Even gutters, centred: the grid breathes on wide phones and still fits narrow ones.
   const gap = Math.max(2, Math.min(28, Math.floor((width - MOBILE_ICON_SIZE * columnCount) / (columnCount + 1))));
   const totalWidth = MOBILE_ICON_SIZE * columnCount + gap * (columnCount - 1);
   const startX = Math.max(2, Math.floor((width - totalWidth) / 2));
-  const startY = isPortrait ? 64 : 48;
+  const startY = isPortrait ? 36 : 44;
   const rowHeight = isPortrait ? 112 : 104;
-  const layout: Partial<Record<(typeof MOBILE_TOP_ROW_ORDER)[number], { x: number; y: number }>> = {};
+  const layout: Partial<Record<(typeof MOBILE_ORDER)[number], { x: number; y: number }>> = {};
 
-  MOBILE_TOP_ROW_ORDER.forEach((id, index) => {
+  MOBILE_ORDER.forEach((id, index) => {
     const column = index % columnCount;
     const row = Math.floor(index / columnCount);
     layout[id] = {
@@ -157,105 +139,13 @@ function buildMobileTopRowLayout(width: number, isPortrait: boolean) {
   return layout;
 }
 
-const aboutText = `Hi, I'm Storm Bartlett, a software engineer focused on AI and agentic systems. I build agents, the tools they use, and the interfaces people use to work with them.
-
-My work includes AI and search-backed interfaces, React/Next.js product architecture at Noteception, and visualisation for simulation and data-heavy tools.
-
-I care about clear component boundaries, fast UI, reliable data flow, tests and documentation.
-
-About this site:
-- Retro desktop OS interface design
-- Built with Next.js, React, TypeScript, and Three.js
-- TipTap/ProseMirror editor with custom Vim behaviour
-- Interactive falling-sand simulation`;
-
-const skillsText = `AI & Agentic Systems:
-AI service integration, transcript and note workflows, indexed search, automated checks for AI answers and clear links back to sources
-
-Back-End & Data:
-Node.js/Express, Python/Flask/Django, REST APIs, WebSockets, JWT/OAuth
-PostgreSQL, MongoDB, SQL, Firebase Firestore, ETL/data pipelines, time-series and IoT telemetry
-
-Front-End:
-React, Next.js, TypeScript, JavaScript, HTML, CSS/Sass, Tailwind
-Component architecture, responsive and accessible UI, performance profiling, dashboards, search-backed UI, Chrome extensions
-
-Simulation, Optimisation & Research:
-Java parallel genetic algorithms, clustering optimisation, simulation data flows, visualisation of model outputs, Rust/WGPU physics simulation, Three.js, Matplotlib, scikit-learn
-
-Engineering Practice:
-Git/GitHub, GitHub Actions, Docker, Linux, CI/CD, automated testing, code review, ADRs, documentation, Agile/Scrum`;
-
-const blogPostTexts = {
-  recursion: `Understanding Recursive Algorithms
-Published: March 15, 2024
-
-Recursion is one of the most elegant problem-solving techniques in computer science. When we define a function that calls itself, we're leveraging the power of mathematical induction.
-
-The classic example is the Fibonacci sequence, defined as:
-
-F(n) = F(n-1) + F(n-2)
-
-where F(0) = 0 and F(1) = 1.
-
-In functional programming, this translates beautifully:
-
-function fibonacci(n) {
-  if (n <= 1) return n;
-  return fibonacci(n - 1) + fibonacci(n - 2);
-}
-
-The time complexity follows the golden ratio: O(phi^n) where phi ~= 1.618. This exponential growth makes naive recursion impractical for large n, but memoization can reduce it to O(n).`,
-  sorting: `The Mathematics of Sorting
-Published: February 28, 2024
-
-Sorting algorithms reveal fundamental limits in computation. The comparison-based sorting lower bound tells us that any comparison sort must perform at least Omega(n log n) comparisons in the worst case.
-
-This comes from information theory. With n! possible permutations, we need at least:
-
-log2(n!) ~= n log2(n) - n log2(e)
-
-bits of information to distinguish between all permutations.
-
-For merge sort, the recurrence relation is:
-
-T(n) = 2T(n/2) + O(n)
-
-Solving this using the master theorem gives us T(n) = O(n log n), which matches the theoretical lower bound. Quicksort achieves O(n log n) average case, but its worst case is O(n^2) due to poor pivot selection.
-
-The optimal sorting algorithm depends on your data distribution. For nearly-sorted data, insertion sort's O(n) best case makes it ideal.`,
-  graphs: `Graph Theory and Network Analysis
-Published: January 10, 2024
-
-Graphs model relationships in everything from social networks to routing algorithms. The shortest path problem is fundamental to network analysis.
-
-Dijkstra's algorithm finds the shortest path from a source vertex s to all other vertices in a weighted graph. The key insight is maintaining a priority queue of vertices ordered by their current shortest distance estimate.
-
-The algorithm's time complexity is O((V + E) log V) using a binary heap, where V is vertices and E is edges. For dense graphs, this becomes O(V^2 log V).
-
-The Bellman-Ford algorithm handles negative edge weights but has higher complexity: O(VE). It's based on the relaxation principle:
-
-d[v] = min(d[v], d[u] + w(u,v))
-
-where d[v] is the shortest distance to vertex v, and w(u,v) is the weight of edge (u,v).
-
-For unweighted graphs, breadth-first search gives us the shortest path in O(V + E) time, optimal for this case. The BFS tree structure reveals interesting properties about graph connectivity.
-
-Network flow problems extend these concepts. The max-flow min-cut theorem states that the maximum flow equals the minimum cut capacity, a beautiful duality result connecting optimization and graph structure.`,
-};
-
-const projectPostTexts = {
-  notetime: `NoteTime
-
-Try it at https://notetime.ai.`,
-  fallingsand: `Falling Sand Game (working title)
-Status: In development - not yet announced
-
-A falling-sand simulation crossed with a mining game, written in Rust. Every pixel is a cell with real physical behavior: sand piles, water flows, lava ignites wood, steam rises when the two meet, and the world is fully destructible.
-
-The simulation runs on the GPU via compute shaders, which is what makes it viable at a meaningful scale: millions of cells updated in parallel per frame instead of the thousands a CPU-bound cellular automaton tops out at. The mining layer sits on top of the sim, so tunnels collapse, fluids drain into what you dig, and ore veins react to heat and pressure like everything else.
-
-More details coming when it's ready to announce.`,
+const portfolioFile = (id: string) => INITIAL_FILES.find(file => file.id === id)?.content ?? "";
+/** Text windows: the same files that Files and the Terminal show. */
+const TEXT_WINDOWS: Record<string, { title: string; text: string }> = {
+  skills: { title: "Skills.txt", text: portfolioFile("skills-file") },
+  "project-notetime": { title: "NoteTime.txt", text: "NOTETIME\n\nReact/Next.js product architecture, AI service integration, and transcript and note workflows.\n\nhttps://notetime.ai" },
+  "project-fallingsand": { title: "FallingSandGame.txt", text: portfolioFile("sand-readme") },
+  "project-portfolio": { title: "Portfolio.txt", text: portfolioFile("portfolio-readme") },
 };
 
 const aboutPortfolioRows = [
@@ -276,34 +166,14 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   const initialIcons: Icon[] = baseIcons;
   const variantStorageSuffix = mobileVariant ?? "landscape";
   const iconStorageKey = isMobile ? `nx-icons-mobile-${variantStorageSuffix}` : "nx-icons";
-  const trashPosStorageKey = isMobile ? `nx-trash-pos-mobile-${variantStorageSuffix}` : "nx-trash-pos";
   const binPosStorageKey = isMobile ? `nx-bin-pos-mobile-${variantStorageSuffix}` : "nx-bin-pos";
   const mobileWindowCascadeBase = { x: isMobilePortrait ? 8 : 14, y: isMobilePortrait ? 20 : 8 };
-  const initialWindowCascadeBase = isMobile ? mobileWindowCascadeBase : WINDOW_CASCADE_BASE;
   const [icons, setIcons] = useState<Icon[]>(initialIcons);
   const [trash, setTrash] = useState<Icon[]>([]);
   const [folders,setFolders]=useState<DesktopFolders>(defaultFolders);
   const [fileNotice,setFileNotice]=useState("");
-  const [windows, setWindows] = useState<Record<string, Win>>({
-    ...Object.fromEntries([...portfolioApps.map(app => app.id), "playground"].map(id => [id, { id, open: false, z: 10 }])),
-    about: { id: "about", open: false, z: 11, ...initialWindowCascadeBase },
-    "about-portfolio": { id: "about-portfolio", open: false, z: 10 },
-    skills: { id: "skills", open: false, z: 10 },
-    "skills-md": { id: "skills-md", open: false, z: 10 },
-    calculator: { id: "calculator", open: false, z: 10 },
-    activity: { id: "activity", open: false, z: 10 },
-    todo: { id: "todo", open: false, z: 10 },
-    "falling-sand": { id: "falling-sand", open: false, z: 10 },
-    trash: { id: "trash", open: false, z: 10 },
-    bin: { id: "bin", open: false, z: 10 },
-    "blog-recursion": { id: "blog-recursion", open: false, z: 10 },
-    "blog-sorting": { id: "blog-sorting", open: false, z: 10 },
-    "blog-graphs": { id: "blog-graphs", open: false, z: 10 },
-    "test-folder": { id: "test-folder", open: false, z: 10 },
-    projects: { id: "projects", open: false, z: 10 },
-    "project-notetime": { id: "project-notetime", open: false, z: 10 },
-    "project-fallingsand": { id: "project-fallingsand", open: false, z: 10 },
-  });
+  const [windows, setWindows] = useState<Record<string, Win>>(() => Object.fromEntries(
+    [...portfolioApps.map(app => app.id), "about-portfolio", "skills-md", "projects", "bin", ...Object.keys(TEXT_WINDOWS)].map(id => [id, { id, open: false, z: 10 }])));
   const [nextZ, setNextZ] = useState(11);
   const [launcherOpen, setLauncherOpen] = useState(false);
   // Auto-hiding dock: pointer hot zone or keyboard focus reveal it (CSS); touch uses the handle.
@@ -322,41 +192,16 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   useEffect(() => {
     hydrateDesktopPreferences();
     const stopSounds = installDesktopSounds();
-    let sequence = "";
-    let lastTextInput: HTMLInputElement | HTMLTextAreaElement | null = null;
-    const rememberTextInput = (event: FocusEvent) => {
-      if(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) lastTextInput = event.target;
-    };
-    document.addEventListener("focusin", rememberTextInput);
+    document.addEventListener("focusin", rememberField);
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setLauncherOpen(v => !v); return; }
-      if ((e.target as HTMLElement)?.closest("input,textarea,[contenteditable=true]")) return;
-      sequence = (sequence + e.key).slice(-128);
-      if (sequence.endsWith("ArrowUpArrowUpArrowDownArrowDownArrowLeftArrowRightArrowLeftArrowRightba")) { findEgg("konami"); openWinRef.current("terminal"); }
     };
     const onHardware = (e: Event) => {
       const key = (e as CustomEvent<{ key: string }>).detail?.key;
       if (!key) return;
       if (key === "Escape") { setLauncherOpen(false); document.activeElement?.dispatchEvent(new KeyboardEvent("keydown",{key,code:"Escape",bubbles:true,cancelable:true})); return; }
-      const focused = document.activeElement;
-      const active = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement
-        ? focused : lastTextInput?.isConnected ? lastTextInput : focused;
-      if ((active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && !active.readOnly && !active.disabled) {
-        active.focus({preventScroll:true});
-        if(key === "Enter") { active.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles:true,cancelable:true})); return; }
-        if(key.length === 1 || key === "Backspace") {
-          const start = active.selectionStart ?? active.value.length, end = active.selectionEnd ?? start;
-          const from = key === "Backspace" && start === end ? Math.max(0,start-1) : start;
-          const value = active.value.slice(0,from) + (key === "Backspace" ? "" : key) + active.value.slice(end);
-          const prototype = active instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-          Object.getOwnPropertyDescriptor(prototype,"value")?.set?.call(active,value);
-          active.dispatchEvent(new Event("input", { bubbles:true }));
-          const cursor = from + (key === "Backspace" ? 0 : 1);
-          try { active.setSelectionRange(cursor,cursor); } catch {}
-          return;
-        }
-      }
-      if(key.length === 1) setHardwareQuery(key);
+      if (typeHardwareKey(key)) return;
+      setHardwareQuery(key);
       setLauncherOpen(true);
     };
     const onHardwarePointer = (event: Event) => {
@@ -383,15 +228,13 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           return;
         }
       }
-      openWinRef.current("playground");
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("storm-hardware-key", onHardware);
     window.addEventListener("storm-hardware-click", onHardwareClick);
     window.addEventListener("storm-hardware-pointer", onHardwarePointer);
-    return () => { stopSounds(); document.removeEventListener("focusin", rememberTextInput); window.removeEventListener("keydown", onKey); window.removeEventListener("storm-hardware-key", onHardware); window.removeEventListener("storm-hardware-click", onHardwareClick); window.removeEventListener("storm-hardware-pointer", onHardwarePointer); };
+    return () => { stopSounds(); document.removeEventListener("focusin", rememberField); window.removeEventListener("keydown", onKey); window.removeEventListener("storm-hardware-key", onHardware); window.removeEventListener("storm-hardware-click", onHardwareClick); window.removeEventListener("storm-hardware-pointer", onHardwarePointer); };
   }, []);
-  const [crtOff, setCrtOff] = useState(false);
   const [clock, setClock] = useState("--:--");
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [iconsReady, setIconsReady] = useState(false);
@@ -421,7 +264,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   const binRef = useRef<HTMLButtonElement | null>(null);
   const [trashCtxMenu, setTrashCtxMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const trashCtxRef = useRef<HTMLDivElement | null>(null);
-  const [trashPos, setTrashPos] = useState<{ x: number; y: number } | null>(null);
   const [binPos, setBinPos] = useState<{ x: number; y: number } | null>(null);
   const binDragStateRef = useRef<{ hasDragged: boolean }>({ hasDragged: false });
 
@@ -442,44 +284,31 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     };
   };
 
-  const getMobileTopRowLayout = () => {
+  const getMobileLayout = () => {
     const { width } = getDesktopSize();
     // The screen inside the 3D computer is always landscape, however the phone is held.
-    return buildMobileTopRowLayout(width, isMobilePortrait && !modelScreen);
+    return buildMobileLayout(width, isMobilePortrait && !modelScreen);
   };
 
+  /** Bottom right, as in CORNER; on phones the last place in the grid. */
   const getDefaultBinPosition = () => {
-    if (isMobile) {
-      const mobileLayout = getMobileTopRowLayout();
-      const bin = mobileLayout.bin ?? DESKTOP_BIN_POSITION;
-      return clampToDesktop(bin.x, bin.y);
-    }
-
-    return clampToDesktop(DESKTOP_BIN_POSITION.x, DESKTOP_BIN_POSITION.y);
+    if (isMobile) { const bin = getMobileLayout().bin!; return clampToDesktop(bin.x, bin.y); }
+    const { width, height } = getDesktopSize();
+    return clampToDesktop(width - DESKTOP_ICON_SIZE - 24, height - dockReserve(desktopRef.current) - DESKTOP_ICON_SIZE - 14);
   };
 
+  useEffect(watchPresses, []);
   useEffect(() => {
-    const apps=new Set(Object.keys(windows));
-    const restoredFolders=restoreDesktopFolders(desktopStorage.getItem(FOLDER_STORAGE_KEY),folders,apps);
+    RETIRED_STORAGE_KEYS.forEach(key=>desktopStorage.removeItem(key));
+    const apps=new Set(Object.keys(windows)),savedFolders=desktopStorage.getItem(FOLDER_STORAGE_KEY);
+    const restoredFolders=restoreDesktopFolders(savedFolders,folders,apps);
     setFolders(restoredFolders);
     for(const id of Object.keys(restoredFolders))setWindows(prev=>prev[id]?prev:{...prev,[id]:{id,open:false,z:10}});
     const restoredTrash=restoreDesktopTrash(desktopStorage.getItem("nx-trash"),restoredFolders,apps);
     setTrash(restoredTrash);
-    const otherLayouts=ICON_STORAGE_KEYS.filter(key=>key!==iconStorageKey).map(key=>desktopStorage.getItem(key));
+    const otherLayouts=[...ICON_STORAGE_KEYS.filter(key=>key!==iconStorageKey).map(key=>desktopStorage.getItem(key)),retiredFolderItems(savedFolders,folders)];
     setIcons(settleOnDesktop(fitIconsToViewport(restoreDesktopIcons(desktopStorage.getItem(iconStorageKey),otherLayouts,initialIcons,restoredFolders,restoredTrash,apps))));
     setIconsReady(true);
-    const savedTrashPos = desktopStorage.getItem(trashPosStorageKey);
-    if (savedTrashPos) {
-      try {
-        const p = JSON.parse(savedTrashPos) as { x: number; y: number };
-        if (typeof p?.x === 'number' && typeof p?.y === 'number') {
-          const c = clampToDesktop(p.x, p.y);
-          setTrashPos(c);
-        }
-      } catch {}
-    } else {
-      setTrashPos(null);
-    }
     const savedBinPos = desktopStorage.getItem(binPosStorageKey);
     if (savedBinPos) {
       try {
@@ -492,8 +321,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     } else {
       setBinPos(null);
     }
-    const savedCrt = desktopStorage.getItem("nx-crt-off");
-    if (savedCrt === "1") setCrtOff(true);
     const update = () => {
       const d = new Date();
       setClock(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
@@ -502,7 +329,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     const t = setInterval(update, 30_000);
     setLoadedIconStorageKey(iconStorageKey);
     return () => clearInterval(t);
-  }, [binPosStorageKey, iconStorageKey, initialIcons, trashPosStorageKey]);
+  }, [binPosStorageKey, iconStorageKey, initialIcons]);
 
   useEffect(()=>{if(iconsReady)desktopStorage.setItem(FOLDER_STORAGE_KEY,JSON.stringify(folders));},[folders,iconsReady]);
 
@@ -517,24 +344,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     return () => window.removeEventListener("resize", arrangeIcons);
   }, [iconsReady, isMobile, mobileVariant, modelScreen]);
 
-  // Initialize trash position on mobile if not set
-  useEffect(() => {
-    if (!iconsReady) return;
-    if (!isMobile) return;
-    if (trashPos !== null) return; // Only initialize if not already set
-    // Wait for next frame to ensure desktopRef is available
-    requestAnimationFrame(() => {
-      if (!desktopRef.current) return;
-      const deskRect = desktopRef.current.getBoundingClientRect();
-      const width = deskRect.width || (typeof window !== "undefined" ? window.innerWidth : 1280);
-      const height = deskRect.height || (typeof window !== "undefined" ? window.innerHeight - 28 : 772);
-      const defaultX = Math.max(8, width - 96 - 8);
-      const defaultY = Math.max(36, height - 96 - 8);
-      const clamped = clampToDesktop(defaultX, defaultY);
-      setTrashPos(clamped);
-    });
-  }, [iconsReady, isMobile, trashPos]);
-
   useEffect(() => {
     if (!iconsReady || loadedIconStorageKey !== iconStorageKey) return;
     desktopStorage.setItem(iconStorageKey, JSON.stringify(icons));
@@ -545,37 +354,12 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   }, [iconStorageKey, iconsReady, loadedIconStorageKey, trash]);
   useEffect(() => {
     if (!iconsReady || loadedIconStorageKey !== iconStorageKey) return;
-    if (trashPos) {
-      desktopStorage.setItem(trashPosStorageKey, JSON.stringify(trashPos));
-    } else {
-      desktopStorage.removeItem(trashPosStorageKey);
-    }
-  }, [iconStorageKey, iconsReady, loadedIconStorageKey, trashPos, trashPosStorageKey]);
-  useEffect(() => {
-    if (!iconsReady || loadedIconStorageKey !== iconStorageKey) return;
     if (binPos) {
       desktopStorage.setItem(binPosStorageKey, JSON.stringify(binPos));
     } else {
       desktopStorage.removeItem(binPosStorageKey);
     }
   }, [binPos, binPosStorageKey, iconStorageKey, iconsReady, loadedIconStorageKey]);
-
-  // Ensure trash icon stays visible on window resize
-  useEffect(() => {
-    if (!trashPos) return;
-    const handleResize = () => {
-      const clamped = clampToDesktop(trashPos.x, trashPos.y);
-      if (clamped.x !== trashPos.x || clamped.y !== trashPos.y) {
-        setTrashPos(clamped);
-      }
-    };
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-    };
-  }, [trashPos]);
 
   // Ensure bin icon stays visible on window resize
   useEffect(() => {
@@ -614,7 +398,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     const error=desktopMoveError(next,[...icons,item],trash,[id],parentId);
     if(error){setFileNotice(error);return;}
     setFolders(prev=>({...prev,[id]:{label,items:[]},...(parentId!=="desktop"?{[parentId]:{...prev[parentId],items:[...prev[parentId].items,{...item,windowId:id}]}}:{})}));
-    if(parentId==="desktop")setIcons(prev=>[...prev,{...item,...clampToDesktop(40+icons.length%5*104,60+Math.floor(icons.length/5)*104)}]);
+    if(parentId==="desktop")setIcons(prev=>settleOnDesktop([...prev,{...item,...FREE_SPOT}]));
     setWindows(prev=>({...prev,[id]:{id,open:false,z:10}}));setSelection(new Set([id]));setFileNotice("");
   }
 
@@ -628,7 +412,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   }
   const clipDesktopSelection=(mode:"copy"|"cut")=>clip(mode,icons.filter(icon=>selection.has(icon.id)).map(item=>({item,from:"desktop"})));
   function placeIn(target:string,items:Icon[]){
-    if(target==="desktop"){setIcons(prev=>[...prev,...items.map((item,i)=>({...item,...clampToDesktop(40+(prev.length+i)%5*104,60+Math.floor((prev.length+i)/5)*104)}))]);setSelection(new Set(items.map(item=>item.id)));return;}
+    if(target==="desktop"){setIcons(prev=>settleOnDesktop([...prev,...items.map(item=>({...item,...FREE_SPOT}))]));setSelection(new Set(items.map(item=>item.id)));return;}
     setFolders(prev=>prev[target]?{...prev,[target]:{...prev[target],items:[...prev[target].items,...items.map((item,i)=>{const n=prev[target].items.length+i;return {...item,x:20+n%3*110,y:20+Math.floor(n/3)*110,windowId:item.type==="folder"?item.id:item.app};})]}}:prev);
   }
   function pasteInto(target:string){
@@ -853,7 +637,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
 
   /** Start dragging an item that lives in a folder window or the trash. */
   function beginItemDrag(e:React.PointerEvent,source:DragSource,item:DragItem) {
-    if(e.button!==0||!desktopRef.current||dragStateRef.current)return;
+    if(e.button!==0||e.ctrlKey||!desktopRef.current||dragStateRef.current)return;
     dragClickCleanupRef.current?.();dragClickCleanupRef.current=null;
     const element=e.currentTarget as HTMLElement,pointer=e.pointerId,startX=e.clientX,startY=e.clientY;
     let metrics:ReturnType<typeof createLocalCoordinateMetrics>|null=null;
@@ -879,6 +663,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
 
   /** Desktop icons live-move; the controller only tracks targets and the drop. */
   function beginDesktopDrag(iconIds: string[]) {
+    setCtxMenu(null);
     const dragged = icons.filter((i) => iconIds.includes(i.id));
     dragStateRef.current = {
       source: { kind: "desktop" },
@@ -886,13 +671,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
       startPositions: new Map(dragged.map((i) => [i.id, { x: i.x, y: i.y }])),
     };
   }
-
-  useEffect(() => {
-    const crt = document.querySelector(".crt");
-    if (!crt) return;
-    crt.classList.toggle("crt-off", crtOff);
-    desktopStorage.setItem("nx-crt-off", crtOff ? "1" : "0");
-  }, [crtOff]);
 
   /** A card names the computer that has just started, then goes away. */
   const [welcome, setWelcome] = useState<HardwareId | null>(null);
@@ -976,10 +754,9 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     const estimatedWindowHeight = Math.min(490, Math.max(180, desktopHeight - 88));
     const maxX = Math.max(8, desktopWidth - estimatedWindowWidth - 8);
     const maxY = Math.max(0, desktopHeight - estimatedWindowHeight - 8);
-    // Wide desktops have room beside the icons, so new windows leave them reachable.
-    const base = isMobile ? mobileWindowCascadeBase : desktopWidth >= 1300 ? { x: 528, y: 72 } : WINDOW_CASCADE_BASE;
-    const step = isMobile ? MOBILE_WINDOW_CASCADE_STEP : WINDOW_CASCADE_STEP;
-    const x = base.x + slot * step.x;
+    const step = isMobile ? MOBILE_WINDOW_CASCADE_STEP : WINDOW_CASCADE_STEP, base = isMobile ? mobileWindowCascadeBase : { x: Math.min(BESIDE_ICONS, maxX), y: 44 };
+    // Without room on the right the cascade goes left, so that every title bar still shows.
+    const x = base.x + (base.x + 3 * step.x <= maxX ? 1 : -1) * (slot % 4) * step.x;
     // On a short screen the cascade starts again from the top before it runs out of room.
     const rows = Math.max(1, Math.floor((maxY - base.y) / step.y) + 1), y = base.y + (slot % rows) * step.y;
 
@@ -1019,7 +796,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     if (window.matchMedia(MOBILE_MEDIA_QUERY).matches) return;
     let placed = false;
     const place = () => {
-      const { width } = getDesktopSize(), beside = 500, w = Math.min(400, width - beside - 14);
+      const { width } = getDesktopSize(), beside = 272, w = Math.min(400, width - beside - 14);
       if (width < 760) return;
       const at = { x: beside + Math.max(0, Math.min(120, (width - beside - w) / 4)), y: 44, w }, first = !placed;
       placed = true;
@@ -1048,8 +825,8 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
 
   /** Master and stack, right of the icons: the first window takes half the space, the rest share the other half. */
   function tiled(list: Record<string, Win>): Record<string, Win> {
-    const { width, height } = getDesktopSize(), gap = 10, left = width >= 1000 ? 500 : gap;
-    const open = Object.values(list).filter(win => win.open && !win.min && win.id !== "calculator").sort((a, b) => a.z - b.z);
+    const { width, height } = getDesktopSize(), gap = 10, left = width >= 900 ? 268 : gap;
+    const open = Object.values(list).filter(win => win.open && !win.min).sort((a, b) => a.z - b.z);
     if (isMobile || width < 760 || !open.length) return list;
     const bottom = dockReserve(desktopRef.current), area = { w: width - left - gap, h: height - bottom - 2 * gap }, next = { ...list };
     const masterW = open.length === 1 ? Math.min(area.w, 620) : Math.floor((area.w - gap) / 2), stack = open.length - 1, rowH = stack ? Math.floor((area.h - gap * (stack - 1)) / stack) : 0;
@@ -1066,15 +843,15 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   const dockEntry = (id: string): { label: string; item: Parameters<typeof IconArtwork>[0]["item"] } => {
     const app = portfolioApps.find(entry => entry.id === id);
     if (app) return { label: app.name, item: { id, label: app.name, app: id } };
-    const icon = icons.find(entry => entry.app === id || entry.id === id);
+    const icon = [...icons, ...trash, ...baseIcons, { id: "bin", label: "Trash", app: "bin" }].find(entry => entry.app === id);
     if (icon) return { label: icon.label, item: icon };
     for (const folder of Object.values(folders)) {
       const file = folder.items.find(entry => (entry.windowId ?? entry.app ?? entry.id) === id);
       if (file) return { label: file.label, item: file };
     }
     if (folders[id]) return { label: folders[id].label, item: { id, label: folders[id].label, type: "folder" } };
-    const [label, artId] = DOCK_FALLBACKS[id] ?? [id, id];
-    return { label, item: { id: artId, label, app: id } };
+    const label = TEXT_WINDOWS[id]?.title ?? id;
+    return { label, item: { id, label, app: id } };
   };
   const frontWin = (id: string) => {
     window.dispatchEvent(new CustomEvent("storm-app-focus", {detail:{id}}));
@@ -1091,16 +868,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
       const entries = Object.entries(w).map(([k, v]) => [k, { ...v, open: false }]);
       return Object.fromEntries(entries) as typeof w;
     });
-  }
-
-  function resetIcons() {
-    // Reset positions, not filesystem membership, visitor folders or Trash.
-    const defaults=new Map(initialIcons.map(item=>[item.id,item]));
-    setIcons(list=>list.map((item,index)=>{
-      const position=defaults.get(item.id)??{x:32+(index%4)*120,y:44+Math.floor(index/4)*108};
-      return {...item,...clampToDesktop(position.x,position.y)};
-    }));
-    setSelection(new Set());
   }
 
   function deleteSelectedIcons() {
@@ -1183,39 +950,11 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     return { x: Math.min(Math.max(8, x), maxX), y: Math.min(Math.max(0, y), maxY) };
   }
 
-  function restoreIcon(id: string, at?: { x: number; y: number }) {
-    setTrash((t) => {
-      const idx = t.findIndex((it) => it.id === id);
-      if (idx < 0) return t;
-      const item = t[idx];
-      const pos = at ? clampToDesktop(at.x, at.y) : { x: item.x, y: item.y };
-      setIcons((list) => {
-        // Check if icon already exists on desktop
-        const existingIdx = list.findIndex((i) => i.id === id);
-        if (existingIdx >= 0) {
-          // Update existing icon position
-          return list.map((i) => i.id === id ? { ...i, x: pos.x, y: pos.y } : i);
-        }
-        // Add new icon
-        return [{ ...item, x: pos.x, y: pos.y }, ...list];
-      });
-      const next = [...t];
-      next.splice(idx, 1);
-      return next;
-    });
-  }
-
-  function restoreAll() {
-    setTrash((t) => {
-      if (t.length === 0) return t;
-      setIcons((list) => {
-        // Filter out any items that already exist on desktop to avoid duplicates
-        const existingIds = new Set(list.map(i => i.id));
-        const newItems = t.filter(item => !existingIds.has(item.id));
-        return [...newItems, ...list];
-      });
-      return [];
-    });
+  /** Out of the Trash: the site's own icons go back to their places, others to a free one. */
+  function putBack(ids: string[]) {
+    const items = trash.filter(item => ids.includes(item.id));
+    setTrash(prev => prev.filter(item => !ids.includes(item.id)));
+    setIcons(prev => settleOnDesktop([...prev, ...items.filter(item => !prev.some(icon => icon.id === item.id)).map(item => ({ ...item, ...(({ x, y }) => ({ x, y }))(baseIcons.find(icon => icon.id === item.id) ?? { ...item, ...FREE_SPOT }) }))]));
   }
 
   function clientToDesktop(clientX: number, clientY: number): { left: number; top: number } | null {
@@ -1223,8 +962,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     const point = createLocalCoordinateMetrics(desktopRef.current).clientToLocal(clientX, clientY);
     return { left: point.x, top: point.y };
   }
-
-  // Drag-to-trash disabled
 
   /** Saved layouts come from other screen sizes (full window, wider RTX panel); fit and de-overlap them. */
   function settleOnDesktop<T extends Icon>(list: T[]): T[] {
@@ -1238,10 +975,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
       settled.forEach((icon, i) => { if (icon !== own[i]) iconHomes.set(icon, { x: own[i].x, y: own[i].y }); });
       return settled.every((icon, i) => icon.x === list[i].x && icon.y === list[i].y) ? list : settled;
     }
-    // Icons the phone does not show must not claim grid cells and push the visible ones around.
-    const settled = settleIcons(list.filter(shownOnMobile), area, binSpot ? [binSpot] : [], MOBILE_ICON_SIZE);
-    const moved = new Map(settled.map(icon => [icon.id, icon]));
-    return list.some(icon => moved.get(icon.id) !== icon && moved.has(icon.id)) ? list.map(icon => moved.get(icon.id) ?? icon) : list;
+    return settleIcons(list, area, binSpot ? [binSpot] : [], MOBILE_ICON_SIZE);
   }
   const settleRef = useRef(settleOnDesktop); settleRef.current = settleOnDesktop;
   useEffect(() => {
@@ -1256,59 +990,37 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   function arrangeIcons() {
     setIcons((list) => {
       if (isMobile) {
-        const mobileLayout = getMobileTopRowLayout();
+        const mobileLayout = getMobileLayout();
         return list.map((icon) => {
           const position = mobileLayout[icon.id as keyof typeof mobileLayout];
           return position ? { ...icon, ...position } : icon;
         });
       }
 
-      const colWidth = isMobile ? 150 : 120;
-      const rowHeight = isMobile ? 126 : 96;
-      const startX = isMobile ? 28 : 40;
-      const startY = 64;
-      // The desktop area, not the browser window: in 3D it is the screen inside the model.
-      const usableHeight = Math.max(200, getDesktopSize().height - startY - 24);
-      const perColumn = Math.max(1, Math.floor(usableHeight / rowHeight));
-      const sorted = [...list].sort((a, b) => a.label.localeCompare(b.label));
-      return sorted.map((icon, idx) => {
-        const col = Math.floor(idx / perColumn);
-        const row = idx % perColumn;
-        return { ...icon, x: startX + col * colWidth, y: startY + row * rowHeight };
-      });
+      let extra = 0;
+      return settleOnDesktop(list.map(icon => {
+        const home = baseIcons.find(entry => entry.id === icon.id), n = home ? 0 : extra++;
+        return { ...icon, x: home?.x ?? 32 + (2 + Math.floor(n / 3)) * 120, y: home?.y ?? 44 + n % 3 * 108 };
+      }));
     });
   }
 
-  // Removed copyPortfolioLink (unused)
-
-  function resetTrashPosition() {
-    setTrashPos(null);
-    setBinPos(null);
-    TRASH_POSITION_STORAGE_KEYS.forEach((key) => desktopStorage.removeItem(key));
-    BIN_POSITION_STORAGE_KEYS.forEach((key) => desktopStorage.removeItem(key));
-  }
-
   function onContextMenu(e: React.MouseEvent) {
-    if (isMobile) return;
+    const target = menuTarget(e.target);
+    if (target === "browser") return;
     e.preventDefault();
-    e.stopPropagation();
-    // If right-clicked an icon and it's not selected, select it
-    const target = e.target as HTMLElement;
-    const iconBtn = target.closest<HTMLButtonElement>('.desktop-icon');
-    // If clicking on empty desktop (no icon), restrict to Select All only
-    const restricted = !iconBtn;
-    if (iconBtn) {
-      const id = iconBtn.dataset.id || "";
-      if (id && !selection.has(id)) setSelection(new Set([id]));
-    }
-    if (!desktopRef.current) return;
-    const point = clientToDesktop(e.clientX, e.clientY);
+    const point = target && meantForMenu() && !dragStateRef.current && !marqueeRef.current ? clientToDesktop(e.clientX, e.clientY) : null;
     if (!point) return;
-    setCtxMenu({ x: point.left, y: point.top, restricted });
+    const id = target === "icon" ? (e.target as HTMLElement).closest<HTMLElement>(".desktop-icon")?.dataset.id : undefined;
+    if (!id || !selection.has(id)) setSelection(new Set(id ? [id] : []));
+    setOpenMenu(null);
+    setTrashCtxMenu(id === "bin" ? { x: point.left, y: point.top, id } : null);
+    // On the bare desktop the menu has only what needs no icon.
+    setCtxMenu(id === "bin" ? null : { x: point.left, y: point.top, restricted: !id });
   }
 
   function onDesktopMouseDown(e: React.MouseEvent) {
-    if ((e as unknown as PointerEvent).button !== 0) return; // left-click only
+    if (e.button !== 0 || e.ctrlKey) return;
     const target = e.target as HTMLElement;
     const clickedIcon = !!target.closest('.desktop-icon');
     const clickedWindow = !!target.closest('.window');
@@ -1369,9 +1081,8 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     isMobilePortrait ? "mobile-portrait" : isMobile ? "mobile-landscape" : "",
   ].filter(Boolean).join(" ");
 
-  // Compute default bin position if not set; ensure it's inside the desktop container
-  const placedBinPos = isMobile && modelScreen ? null : binPos;
-  const defaultBinPos = placedBinPos ?? (iconsReady ? getDefaultBinPosition() : DESKTOP_BIN_POSITION);
+  const placedBinPos = (isMobile && modelScreen ? null : binPos) ?? (isMobile && iconsReady ? getDefaultBinPosition() : null);
+  const binStyle = placedBinPos ? { left: `${placedBinPos.x}px`, top: `${placedBinPos.y}px`, right: "auto", bottom: "auto" } : CORNER;
   useMenuInside(ctxMenuRef, ctxMenu);
   useMenuInside(trashCtxRef, trashCtxMenu);
   const toggleViewMode = () => {
@@ -1384,6 +1095,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     setOpenMenu(null);
   };
 
+  const frame = { windows, frontWin, closeWin, minimizeWin, floatWin };
   const openWindows = Object.values(windows).filter(win => win.open), frontWindow = openWindows.filter(win => !win.min).sort((a, b) => b.z - a.z)[0]?.id;
   const openSelection = () => { for (const id of selection) { const icon = icons.find(entry => entry.id === id); if (icon) openWin(icon.app); else if (id === "bin") openWin("bin"); } };
   const item = (label: string, action: () => void, disabled = false) => <button className="menu-entry" role="menuitem" disabled={disabled} onClick={() => { action(); setOpenMenu(null); }}>{label}</button>;
@@ -1426,14 +1138,12 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           {menu("view", "View", <>
             {item(currentViewMode === "desktop" ? "3D Desk" : "Full Screen", toggleViewMode)}
             <hr/>
-            {item("Clean Up Icons", arrangeIcons)}
-            {!isMobile && item("Reset Icons", () => { resetIcons(); resetTrashPosition(); })}
+            {item("Clean Up Icons", () => { arrangeIcons(); setBinPos(null); setSelection(new Set()); })}
           </>)}
           {menu("go", "Go", <>
             {item("Projects", () => openWin("projects"))}
             {item("Skills", () => openWin("skills-md"))}
             {item("Files", () => openWin("finder"))}
-            {item("Playground", () => openWin("playground"))}
             <hr/>
             {[["GitHub", LINKS.github], ["LinkedIn", LINKS.linkedin], ["YouTube", LINKS.youtube]].map(([label, href]) => <a key={label} className="menu-entry" role="menuitem" href={href} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}>{label}</a>)}
           </>)}
@@ -1461,8 +1171,9 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
         </div>
       </header>
 
+      {generation === "spatial" && <SpatialShell root={rootRef} model={modelScreen} onToggleView={toggleViewMode} />}
       <main id="desktop" className="desktop" ref={desktopRef} data-dropzone="desktop" onContextMenu={onContextMenu} onMouseDown={onDesktopMouseDown}>
-        {icons.filter(icon => !isMobile || shownOnMobile(icon)).map((icon) => (
+        {icons.map((icon) => (
           <DesktopIcon
             key={icon.id}
             icon={icon}
@@ -1500,11 +1211,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           className={`desktop-icon trash-icon ${trash.length > 0 ? 'has-items' : ''} ${dropTarget === 'bin' ? 'is-over' : ''} ${selection.has("bin") ? "is-selected" : ""}`}
           data-id="bin"
           data-dropzone="bin"
-          style={{ 
-            position: 'absolute', 
-            left: defaultBinPos.x,
-            top: defaultBinPos.y,
-          }}
+          style={{ position: "absolute", ...binStyle }}
           onDoubleClick={() => {
             // Only open window if we didn't drag
             if (!binDragStateRef.current.hasDragged) {
@@ -1513,7 +1220,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
             binDragStateRef.current.hasDragged = false;
           }}
           onPointerDown={(e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || e.ctrlKey) return;
             binDragStateRef.current.hasDragged = false;
             // Toggle selection (like DesktopIcon)
             const nextSel = selection.has("bin") ? new Set(selection) : new Set(["bin"]);
@@ -1525,10 +1232,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
             let startLocal = { x: 0, y: 0 };
             let moved: { x: number; y: number } | null = null;
 
-            // Use the stored position as starting point (like DesktopIcon does with icon.x/y)
-            const currentPos = binPos || defaultBinPos;
-            const sx = currentPos.x;
-            const sy = currentPos.y;
+            const sx = e.currentTarget.offsetLeft, sy = e.currentTarget.offsetTop;
             let dragging = false;
 
             // Moves write to the element; React only hears about the final position.
@@ -1546,7 +1250,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
               if (ev.cancelable) ev.preventDefault();
               const currentLocal = desktopMetrics!.clientToLocal(ev.clientX, ev.clientY);
               moved = clampToDesktop(sx + currentLocal.x - startLocal.x, sy + currentLocal.y - startLocal.y);
-              if (binRef.current) { binRef.current.style.left = `${moved.x}px`; binRef.current.style.top = `${moved.y}px`; }
+              if (binRef.current) Object.assign(binRef.current.style, { left: `${moved.x}px`, top: `${moved.y}px`, right: "auto", bottom: "auto" });
             };
 
             const finish = (commit: boolean) => {
@@ -1556,7 +1260,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
               window.removeEventListener('blur', blur);
               if (dragging) { try { binRef.current?.releasePointerCapture(pointer); } catch {} }
               if (commit && moved) setBinPos(moved);
-              else if (binRef.current) { binRef.current.style.left = `${sx}px`; binRef.current.style.top = `${sy}px`; }
+              else if (binRef.current) Object.assign(binRef.current.style, binStyle);
               if (dragCleanupRef.current === abort) dragCleanupRef.current = null;
             };
             const up = (ev: PointerEvent) => { if (ev.pointerId === pointer) finish(true); };
@@ -1570,15 +1274,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
             window.addEventListener('pointerup', up);
             window.addEventListener('pointercancel', cancel);
             window.addEventListener('blur', blur);
-          }}
-          onContextMenu={(e) => {
-            if (isMobile) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (!desktopRef.current) return;
-            const point = clientToDesktop(e.clientX, e.clientY);
-            if (!point) return;
-            setTrashCtxMenu({ x: point.left, y: point.top, id: 'bin' });
           }}
           onClick={(e) => {if (!binDragStateRef.current.hasDragged && (e.detail === 0 || isMobile)) openWin("bin");}}
           aria-label="Trash"
@@ -1603,7 +1298,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
         <div className="dock-hotzone" aria-hidden="true" />
         <button type="button" className={`dock-handle${dockShown ? " is-hidden" : ""}`} aria-label="Show dock" aria-expanded={dockShown} onClick={() => setDockShown(shown => !shown)}><span aria-hidden="true" /></button>
         <nav className={`desktop-dock${dockShown ? " dock-shown" : ""}`} aria-label="Dock">
-          {DOCK_PINNED.map(app => <DockButton key={app.id} label={app.label} running={!!windows[app.id]?.open} onClick={() => { openWin(app.id); setDockShown(false); }}><IconArtwork item={{ id: app.id, label: app.label, app: app.id }} size={28}/></DockButton>)}
+          {DOCK_PINNED.map(app => <DockButton key={app.id} label={app.label} running={!!windows[app.id]?.open} onClick={() => { openWin(app.id); setDockShown(false); }}><IconArtwork item={{ ...app, app: app.id }} size={28}/></DockButton>)}
           {/* Anything else that is open joins the dock while it runs, like macOS. */}
           {runningDockIds.length > 0 && <span className="dock-divider" aria-hidden="true" />}
           {runningDockIds.map(id => { const entry = dockEntry(id); return <DockButton key={id} label={entry.label} running onClick={() => { openWin(id); setDockShown(false); }}><IconArtwork item={entry.item} size={28}/></DockButton>; })}
@@ -1611,55 +1306,25 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           <button onClick={() => { setLauncherOpen(true); setDockShown(false); }} aria-label="All apps"><span className="dock-grid" aria-hidden="true"/><span>All apps</span></button>
         </nav>
         {fileNotice&&<div className="file-operation-notice" role="status">{fileNotice}<button onClick={()=>setFileNotice("")} aria-label="Dismiss">×</button></div>}
-        {portfolioApps.map(app=>{const App=appComponents[app.id];return <Window key={app.id} id={app.id} title={app.name} windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className={`portfolio-app-window app-${app.id}`}>{app.id==="games"?<BlogBrowser folderId="games" items={folders.games.items} windows={windows} openWin={openWin} setNextZ={setNextZ} beginItemDrag={beginItemDrag} dropTarget={dropTarget} dragSourceId={dragGhost?.item.id??null} folderCounts={folderCounts} onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onClip={(mode,folderId,items)=>clip(mode,items.map(item=>({item:{id:item.id,label:item.label,app:item.app||item.windowId||item.id,type:item.type,x:0,y:0},from:folderId})))} onPaste={pasteInto} canPaste={!!clipboard}/>:<App onOpenApp={openWin}/>}</Window>;})}
-        {Object.entries(folders).filter(([id])=>!["blog","test-folder","projects","games"].includes(id)).map(([id,folder])=><Window key={id} id={id} title={folder.label} windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window"><BlogBrowser folderId={id} items={folder.items} windows={windows} openWin={openWin} setNextZ={setNextZ} beginItemDrag={beginItemDrag} dropTarget={dropTarget} dragSourceId={dragGhost?.item.id??null} folderCounts={folderCounts} onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onClip={(mode,folderId,items)=>clip(mode,items.map(item=>({item:{id:item.id,label:item.label,app:item.app||item.windowId||item.id,type:item.type,x:0,y:0},from:folderId})))} onPaste={pasteInto} canPaste={!!clipboard}/></Window>)}
+        {portfolioApps.map(app => { const App = appComponents[app.id]; return <Window key={app.id} id={app.id} title={app.name} {...frame} className={`portfolio-app-window app-${app.id}`}><App onOpenApp={openWin}/></Window>; })}
+        {Object.entries(folders).map(([id, folder]) => <Window key={id} id={id} title={folder.label} {...frame} className="blog-window">
+          <FolderBrowser folderId={id} items={folder.items} windows={windows} openWin={openWin} beginItemDrag={beginItemDrag} dropTarget={dropTarget} dragSourceId={dragGhost?.item.id ?? null} folderCounts={folderCounts}
+            onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onPaste={pasteInto} canPaste={!!clipboard}
+            onClip={(mode, folderId, items) => clip(mode, items.map(item => ({ item: { id: item.id, label: item.label, app: item.app || item.windowId || item.id, type: item.type, x: 0, y: 0 }, from: folderId })))}/>
+        </Window>)}
+        {Object.entries(TEXT_WINDOWS).map(([id, { title, text }]) => <Window key={id} id={id} title={title} {...frame} className="blog-window text-window"><TiptapEditor initialText={text} /></Window>)}
         {launcherOpen && <AppLauncher initialQuery={hardwareQuery} onOpenApp={openWin} onClose={() => {setLauncherOpen(false);setHardwareQuery("");}}/>}
 
-        <Window id="about" title="About Me" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin}>
-          <TiptapEditor initialText={aboutText} />
-        </Window>
-        <Window id="about-portfolio" title="About Storm Bartlett" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="about-portfolio-window">
+        <Window id="about-portfolio" title="About Storm Bartlett" {...frame} className="about-portfolio-window">
           <AboutPortfolioContent openWin={openWin} brief={modelScreen || isMobile} />
         </Window>
-        <Window id="skills" title="Skills" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin}>
-          <TiptapEditor initialText={skillsText} />
-        </Window>
-        <Window id="skills-md" title="SKILL.md" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="skills-md-window">
+        <Window id="skills-md" title="SKILL.md" {...frame} className="skills-md-window">
           <SkillsApp />
         </Window>
-        <Window id="calculator" title="Calculator" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="calculator-window">
-          <Calculator />
-        </Window>
-        <Window id="activity" title="Activity Monitor" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="activity-window">
-          <ActivityMonitor openWin={openWin} />
-        </Window>
-        <Window id="todo" title="TODO.txt" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin}>
-          <TodoEditor initialText={`[ ] First task`} />
-        </Window>
-        <Window id="falling-sand" title="Falling Sand" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="falling-sand-window">
-          <FallingSand />
-        </Window>
-        
-        <Window id="trash" title="Blog" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window">
-          <BlogBrowser
-            folderId="blog"
-            items={folders.blog.items}
-            windows={windows}
-            openWin={openWin}
-            setNextZ={setNextZ}
-           
-            beginItemDrag={beginItemDrag}
-            dropTarget={dropTarget}
-            dragSourceId={dragGhost?.item.id ?? null}
-            folderCounts={folderCounts} onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onClip={(mode,folderId,items)=>clip(mode,items.map(item=>({item:{id:item.id,label:item.label,app:item.app||item.windowId||item.id,type:item.type,x:0,y:0},from:folderId})))} onPaste={pasteInto} canPaste={!!clipboard}
-          />
-        </Window>
-
-        <Window id="bin" title="Trash" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window">
+        <Window id="bin" title="Trash" {...frame} className="blog-window">
           <TrashBrowser
             trash={trash}
-            restoreIcon={restoreIcon}
-            restoreAll={restoreAll}
+            putBack={putBack}
             deletePermanently={deletePermanently}
             trashCtxMenu={trashCtxMenu}
             setTrashCtxMenu={setTrashCtxMenu}
@@ -1673,50 +1338,6 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           />
         </Window>
         
-        {/* Individual blog post windows */}
-        <Window id="blog-recursion" title="Recursive Algorithms.txt" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window blog-post-window">
-          <BlogPostContent postId="recursion" />
-        </Window>
-        <Window id="blog-sorting" title="Mathematics of Sorting.txt" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window blog-post-window">
-          <BlogPostContent postId="sorting" />
-        </Window>
-        <Window id="blog-graphs" title="Graph Theory.txt" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window blog-post-window">
-          <BlogPostContent postId="graphs" />
-        </Window>
-        <Window id="test-folder" title="Test Folder" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window">
-          <BlogBrowser
-            folderId="test-folder"
-            items={folders["test-folder"].items}
-            windows={windows}
-            openWin={openWin}
-            setNextZ={setNextZ}
-           
-            beginItemDrag={beginItemDrag}
-            dropTarget={dropTarget}
-            dragSourceId={dragGhost?.item.id ?? null}
-            folderCounts={folderCounts} onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onClip={(mode,folderId,items)=>clip(mode,items.map(item=>({item:{id:item.id,label:item.label,app:item.app||item.windowId||item.id,type:item.type,x:0,y:0},from:folderId})))} onPaste={pasteInto} canPaste={!!clipboard}
-          />
-        </Window>
-        <Window id="projects" title="Projects" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window">
-          <BlogBrowser
-            folderId="projects"
-            items={folders.projects.items}
-            windows={windows}
-            openWin={openWin}
-            setNextZ={setNextZ}
-           
-            beginItemDrag={beginItemDrag}
-            dropTarget={dropTarget}
-            dragSourceId={dragGhost?.item.id ?? null}
-            folderCounts={folderCounts} onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onClip={(mode,folderId,items)=>clip(mode,items.map(item=>({item:{id:item.id,label:item.label,app:item.app||item.windowId||item.id,type:item.type,x:0,y:0},from:folderId})))} onPaste={pasteInto} canPaste={!!clipboard}
-          />
-        </Window>
-        <Window id="project-notetime" title="NoteTime.txt" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window blog-post-window">
-          <ProjectPostContent postId="notetime" />
-        </Window>
-        <Window id="project-fallingsand" title="FallingSandGame.txt" windows={windows} frontWin={frontWin} closeWin={closeWin} minimizeWin={minimizeWin} floatWin={floatWin} className="blog-window blog-post-window">
-          <ProjectPostContent postId="fallingsand" />
-        </Window>
         {welcome && <div className="era-welcome" key={welcome} role="status"><b>{eraInfo(welcome).year}</b><strong>{eraInfo(welcome).os}</strong></div>}
         {ctxMenu && (
           <div
@@ -1757,15 +1378,9 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
             }}
             role="menu"
           >
-            {trash.length > 0 && (
-              <>
-                <button className="menu-entry" role="menuitem" onClick={() => { restoreAll(); setTrashCtxMenu(null); }}>Put Back All</button>
-                <button className="menu-entry" role="menuitem" onClick={() => { deletePermanently(trash.map(item => item.id)); setTrashCtxMenu(null); }}>Empty Trash</button>
-              </>
-            )}
-            {trash.length === 0 && (
-              <div className="menu-entry" style={{ opacity: 0.7, cursor: "default" }}>Trash is empty</div>
-            )}
+            <button className="menu-entry" role="menuitem" onClick={() => { openWin("bin"); setTrashCtxMenu(null); }}>Open</button>
+            <button className="menu-entry" role="menuitem" disabled={!trash.length} onClick={() => { putBack(trash.map(item => item.id)); setTrashCtxMenu(null); }}>Put Back All</button>
+            <button className="menu-entry" role="menuitem" disabled={!trash.length} onClick={() => { deletePermanently(trash.map(item => item.id)); setTrashCtxMenu(null); }}>Empty Trash</button>
           </div>
         )}
       </main>
@@ -1778,7 +1393,7 @@ function DesktopIcon({ icon, icons, canDrag, canStartDrag, selection, setSelecti
   const cleanupRef=useRef<(()=>void)|null>(null);
   useEffect(()=>()=>cleanupRef.current?.(),[]);
   const down=(e:React.PointerEvent)=>{
-    if(e.button!==0||!canDrag||!canStartDrag())return;e.preventDefault();
+    if(e.button!==0||e.ctrlKey||!canDrag||!canStartDrag())return;e.preventDefault();
     const nextSel=selection.has(icon.id)?new Set(selection):new Set(e.shiftKey?[...selection,icon.id]:[icon.id]);setSelection(nextSel);didDrag.current=false;
     const desktop=ref.current?.closest<HTMLElement>(".desktop");if(!desktop)return;
     const pointer=e.pointerId,startX=e.clientX,startY=e.clientY;
@@ -1858,10 +1473,9 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
   // Each generation opens (and restores) a window its own way.
   useEffect(() => { if (w?.open && !w.min && divRef.current) openingMotion(divRef.current); }, [w?.open, w?.min]);
 
-  /** Fills the desktop, or the full height in the middle of curved glass. The calculator only gets bigger keys. */
+  /** Fills the desktop, or the full height in the middle of curved glass. */
   const fill = (el: HTMLElement, desktop: HTMLElement) => {
     const height = desktop.clientHeight - dockReserve(desktop), wide = widestWindow(desktop);
-    if (id === "calculator") { el.style.width = "270px"; el.style.height = `${Math.min(370, height)}px`; return; }
     el.style.left = `${Math.round((desktop.clientWidth - wide) / 2)}px`; el.style.top = "0px"; el.style.width = `${wide}px`; el.style.height = `${height}px`;
   };
 
@@ -1886,7 +1500,7 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
     const observer = new ResizeObserver(fit);
     observer.observe(desktop); observer.observe(el);
     return () => observer.disconnect();
-  }, [w?.open]);// eslint-disable-line react-hooks/exhaustive-deps
+  }, [w?.open]);
 
   useEffect(() => {
     // Autofocus any ProseMirror instance inside when window opens or is brought to front
@@ -1927,7 +1541,7 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
       const currentLocal = dragMetrics?.clientToLocal(ev.clientX, ev.clientY) ?? { x: ev.clientX, y: ev.clientY };
       const dx = currentLocal.x - startLocal.x;
       const dy = currentLocal.y - startLocal.y;
-      if (divRef.current && !(restoreRef.current && id !== "calculator")) {
+      if (divRef.current && !restoreRef.current) {
         // The title bar always stays in reach.
         divRef.current.style.left = `${Math.max(0, Math.min((dragPlane?.clientWidth ?? innerWidth) - Math.min(divRef.current.offsetWidth, 120), windowStartX + dx))}px`;
         divRef.current.style.top = `${Math.max(0, Math.min((dragPlane?.clientHeight ?? innerHeight) - Math.max(70, dockReserve(dragPlane) + 30), windowStartY + dy))}px`;
@@ -2061,8 +1675,7 @@ type BrowserItem = { id: string; label: string; type?: "file" | "folder"; app: s
 function TrashBrowser({
   trash,
   deletePermanently,
-  restoreIcon,
-  restoreAll,
+  putBack,
   trashCtxMenu,
   setTrashCtxMenu,
   trashCtxRef,
@@ -2074,8 +1687,7 @@ function TrashBrowser({
 }: {
   trash: Icon[];
   deletePermanently: (ids: string[]) => void;
-  restoreIcon: (id: string, at?: { x: number; y: number }) => void;
-  restoreAll: () => void;
+  putBack: (ids: string[]) => void;
   trashCtxMenu: { x: number; y: number; id: string } | null;
   setTrashCtxMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number; id: string } | null>>;
   trashCtxRef: React.RefObject<HTMLDivElement | null>;
@@ -2127,6 +1739,7 @@ function TrashBrowser({
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              if (!meantForMenu()) return;
               if (browserRef.current) {
                 const point = createLocalCoordinateMetrics(browserRef.current).clientToLocal(e.clientX, e.clientY);
                 setTrashCtxMenu({ ...point, id: icon.id });
@@ -2156,12 +1769,12 @@ function TrashBrowser({
           role="menu"
         >
           <button className="menu-entry" role="menuitem" onClick={() => {
-            restoreIcon(trashCtxMenu.id);
+            putBack([trashCtxMenu.id]);
             setTrashCtxMenu(null);
             setSelection(new Set());
           }}>Put Back</button>
           <button className="menu-entry" role="menuitem" onClick={() => {
-            restoreAll();
+            putBack(trash.map(item => item.id));
             setTrashCtxMenu(null);
             setSelection(new Set());
           }}>Put Back All</button>
@@ -2176,12 +1789,11 @@ function TrashBrowser({
   );
 }
 
-function BlogBrowser({
+function FolderBrowser({
   folderId,
   items,
   windows,
   openWin,
-  setNextZ,
   beginItemDrag,
   dropTarget,
   dragSourceId,
@@ -2196,7 +1808,6 @@ function BlogBrowser({
   items: BrowserItem[];
   windows: Record<string, Win>;
   openWin: (id: string) => void;
-  setNextZ: (fn: (z: number) => number) => void;
   beginItemDrag: (e: React.PointerEvent, source: DragSource, item: DragItem) => void;
   dropTarget: string | null;
   dragSourceId: string | null;
@@ -2225,14 +1836,18 @@ function BlogBrowser({
 
   useMenuInside(browserCtxMenuRef, browserCtxMenu);
 
+  // Items keep the places a visitor gave them; a narrower window only pulls them in from its edge.
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = browserRef.current; if (!el) return;
+    const measure = () => setWidth(el.clientWidth), observer = new ResizeObserver(measure);
+    measure(); observer.observe(el); return () => observer.disconnect();
+  }, []);
+  const placed = width ? settleIcons(items, { width, height: 4000 }, [], BROWSER_ICON_SIZE) : items;
+
   const openItem = (item: BrowserItem) => {
-    if (item.type !== "folder" && item.windowId) {
-      if (windows[item.windowId]) openWin(item.windowId);
-      setNextZ((z) => z + 1);
-    } else if (item.type === "folder") {
-      openWin(item.id);
-      setNextZ((z) => z + 1);
-    }
+    const id = item.type === "folder" ? item.id : item.windowId;
+    if (id && windows[id]) openWin(id);
   };
 
   return (
@@ -2248,11 +1863,12 @@ function BlogBrowser({
         // Empty space: New Folder and Paste. Items handle their own menu.
         if (e.target !== browserRef.current) return;
         e.preventDefault(); e.stopPropagation();
+        if (!meantForMenu()) return;
         setSelection(new Set());
         setBrowserCtxMenu({ ...createLocalCoordinateMetrics(browserRef.current).clientToLocal(e.clientX, e.clientY), itemId: null });
       }}
     >
-      {items.map((item) => (
+      {placed.map((item) => (
         <button
           key={item.id}
           className={`browser-icon ${item.type} ${selection.has(item.id) ? "is-selected" : ""} ${dragSourceId === item.id ? "is-drag-source" : ""} ${item.type === "folder" && dropTarget === `folder:${item.id}` ? "drag-over" : ""}`}
@@ -2268,7 +1884,7 @@ function BlogBrowser({
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (!browserRef.current) return;
+            if (!browserRef.current || !meantForMenu()) return;
             setBrowserCtxMenu({ ...createLocalCoordinateMetrics(browserRef.current).clientToLocal(e.clientX, e.clientY), itemId: item.id });
             if (!selection.has(item.id)) setSelection(new Set([item.id]));
           }}
@@ -2328,15 +1944,6 @@ function BlogBrowser({
   );
 }
 
-  
-function BlogPostContent({ postId }: { postId: "recursion" | "sorting" | "graphs" }) {
-  return <TiptapEditor initialText={blogPostTexts[postId]} />;
-}
-
-function ProjectPostContent({ postId }: { postId: "notetime" | "fallingsand" }) {
-  return <TiptapEditor initialText={projectPostTexts[postId]} />;
-}
-
 /** `brief` leaves out the name and links where the page header (3D) or the desktop (phones) already shows them. */
 function AboutPortfolioContent({ openWin, brief }: { openWin: (id: string) => void; brief: boolean }) {
   return (
@@ -2363,153 +1970,6 @@ function AboutPortfolioContent({ openWin, brief }: { openWin: (id: string) => vo
         <a className="era-button" href={LINKS.github} target="_blank" rel="noopener noreferrer">GitHub</a>
         <a className="era-button" href={LINKS.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
       </nav>}
-    </div>
-  );
-}
-
-type ActivityProcess = {
-  pid: number;
-  name: string;
-  status: string;
-  base: number;   // typical %CPU
-  jitter: number; // random-walk range around base
-  href?: string;  // external link
-  opens?: string; // window id to open on double-click
-};
-
-const ACTIVITY_PROCESSES: ActivityProcess[] = [
-  { pid: 404, name: "noteception.com", status: "running", base: 58, jitter: 14, href: "https://noteception.com" },
-  { pid: 1024, name: "Xenostratum", status: "compiling", base: 76, jitter: 16, opens: "falling-sand" },
-  { pid: 7, name: "learning_rust", status: "running", base: 38, jitter: 20 },
-  { pid: 68, name: "vibe_coding", status: "idle", base: 3, jitter: 2 },
-];
-
-function ActivityMonitor({ openWin }: { openWin: (id: string) => void }) {
-  const [tick, setTick] = useState(0);
-  const [cpus, setCpus] = useState<number[]>(() => ACTIVITY_PROCESSES.map((p) => p.base));
-  const historyRef = useRef<number[]>([]);
-  const graphRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setTick((k) => k + 1);
-      setCpus((prev) =>
-        prev.map((v, i) => {
-          const p = ACTIVITY_PROCESSES[i];
-          const next = v + (Math.random() - 0.5) * p.jitter;
-          const min = Math.max(1, p.base - p.jitter);
-          const max = Math.min(99, p.base + p.jitter);
-          return Math.round(Math.min(max, Math.max(min, next)));
-        })
-      );
-    }, 900);
-    return () => clearInterval(t);
-  }, []);
-
-  const total = Math.min(100, Math.round(cpus.reduce((a, b) => a + b, 0) / cpus.length));
-
-  // Blocky scrolling load graph, quantised into 4px cells
-  useEffect(() => {
-    const hist = historyRef.current;
-    hist.push(total);
-    if (hist.length > 96) hist.shift();
-    const canvas = graphRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const { width, height } = canvas;
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = getComputedStyle(canvas).color;
-    const colW = 4;
-    const gap = 2;
-    const cols = Math.floor(width / (colW + gap));
-    const recent = hist.slice(-cols);
-    recent.forEach((v, i) => {
-      const steps = Math.max(1, Math.round((v / 100) * (height / 4)));
-      for (let s = 0; s < steps; s++) {
-        ctx.fillRect(i * (colW + gap), height - (s + 1) * 4 + 1, colW, 3);
-      }
-    });
-  }, [total]);
-
-  return (
-    <div className="activity">
-      <div className="activity-summary">
-        <span>CPU load (simulated)</span>
-        <span>{total}%</span>
-      </div>
-      <canvas ref={graphRef} className="activity-graph" width={396} height={64} aria-label="CPU load history" />
-      <div className="proc-row proc-header" aria-hidden="true">
-        <span>PID</span>
-        <span>Process</span>
-        <span>Status</span>
-        <span className="proc-cpu">%CPU</span>
-        <span />
-      </div>
-      {ACTIVITY_PROCESSES.map((p, i) => (
-        <div
-          key={p.pid}
-          className="proc-row"
-          onDoubleClick={p.opens ? () => openWin(p.opens!) : undefined}
-          title={p.opens ? "Double-click to open" : undefined}
-        >
-          <span>{p.pid}</span>
-          <span className="proc-name">
-            {p.href ? (
-              <a href={p.href} target="_blank" rel="noopener noreferrer">{p.name}</a>
-            ) : (
-              p.name
-            )}
-          </span>
-          <span className="proc-status">
-            {p.status}
-            {p.status === "compiling" ? ".".repeat((tick % 3) + 1) : ""}
-          </span>
-          <span className="proc-cpu">{cpus[i]}</span>
-          <div className="proc-bar" role="progressbar" aria-valuenow={cpus[i]} aria-valuemin={0} aria-valuemax={100}>
-            <div className="proc-bar-fill" style={{ width: `${cpus[i]}%` }} />
-          </div>
-        </div>
-      ))}
-      <div className="activity-footer">{ACTIVITY_PROCESSES.length} processes</div>
-    </div>
-  );
-}
-
-function Calculator() {
-  const [expr, setExpr] = useState("0");
-  const append = (k: string) => setExpr((e) => (e === "0" && /[0-9]/.test(k) ? k : e + k));
-  const clear = () => setExpr("0");
-  const evalExpr = () => {
-    try {
-      const safe = expr.replace(/[^0-9+\-*/.]/g, "");
-      setExpr(String(Function("\"use strict\";return(" + safe + ")")()));
-    } catch {
-      setExpr("Error");
-      setTimeout(clear, 900);
-    }
-  };
-  return (
-    <div className="calc">
-      <div className="calc-display">{expr}</div>
-      <div className="calc-keys">
-        <button className="key wide" onClick={clear}>C</button>
-        <button className="key" onClick={() => append("/")}>÷</button>
-        <button className="key" onClick={() => append("*")}>×</button>
-        <button className="key" onClick={() => append("7")}>7</button>
-        <button className="key" onClick={() => append("8")}>8</button>
-        <button className="key" onClick={() => append("9")}>9</button>
-        <button className="key" onClick={() => append("-")}>−</button>
-        <button className="key" onClick={() => append("4")}>4</button>
-        <button className="key" onClick={() => append("5")}>5</button>
-        <button className="key" onClick={() => append("6")}>6</button>
-        <button className="key" onClick={() => append("+")}>+</button>
-        <button className="key" onClick={() => append("1")}>1</button>
-        <button className="key" onClick={() => append("2")}>2</button>
-        <button className="key" onClick={() => append("3")}>3</button>
-        <button className="key tall" onClick={evalExpr}>=</button>
-        <button className="key wide" onClick={() => append("0")}>0</button>
-        <button className="key" onClick={() => append(".")}>.</button>
-      </div>
     </div>
   );
 }

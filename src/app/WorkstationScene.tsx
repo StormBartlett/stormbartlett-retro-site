@@ -3,7 +3,6 @@
 import type * as React from "react";
 import * as THREE from "three";
 import { coolantColor, extrudeRoute, layRibbon, routePoints } from "./coolantLoop";
-import { findEgg } from "./eggs";
 import type { SwitchTransition } from "./SwordPedestal";
 
 /** Scene extras for the workstation (inside the Canvas). The Rust renderer has no lamps; its glow comes from the decals below. */
@@ -26,7 +25,6 @@ export function pressWorkstationControl(object?: THREE.Object3D) {
   if (control === "logo") logoLit = !logoLit;
   else if (control === "pump" || control === "power") {
     pressed[control as keyof typeof pressed] = performance.now();
-    findEgg(control === "pump" ? "overclock" : "homelab");
   }
 }
 /** 0 at rest, 1 at full tilt: a quick spool up and a slow wind down. */

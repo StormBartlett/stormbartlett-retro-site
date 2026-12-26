@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import DesktopOS from "./DesktopOS";
 import { openDesktopApp } from "./openDesktopApp";
 import FormingDesk from "./FormingDesk";
-import EasterEggs from "./EasterEggs";
 import { opensInModel, rendererLink } from "./bootView";
 import EraBackdrop from "./eras/EraBackdrop";
 import { installEraMorph } from "./eras/eraMorph";
@@ -218,7 +217,6 @@ function HomeContent() {
       )}
       {/* Its own boundary, or the whole page would wait for the 3D code before it comes alive. */}
       <Suspense fallback={null}><Hardware3DLink /></Suspense>
-      <EasterEggs flat={viewMode === "desktop"} />
     </>
   );
 }

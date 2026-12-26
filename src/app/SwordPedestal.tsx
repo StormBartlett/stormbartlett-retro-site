@@ -9,7 +9,6 @@ import { DESK_SLAB } from "./deskView";
 import { stoneGeometry, STONE_TOP, swordBladeGeometry } from "./peripheralGeometry";
 import { addPixelDissolve, boxProjectUVs, HARDWARE_FX, SWITCH_POSITION, transitionAmount, type TransitionMode } from "./hardwareScene";
 import { crackGeometry, dialAngle, dialTexture, DIAL_RADIUS, DIAL_TOP, numeralGeometry, numeralGlow, pointerGeometry, seeded, stoneTexture } from "./pedestalDial";
-import { allEggsFound, findEgg, useFoundEggs } from "./eggs";
 import styles from "./HardwareGallery.module.css";
 
 export type SwitchTransition = { from: string; to: string; start: number; mode: TransitionMode; duration: number };
@@ -124,7 +123,6 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
   const { spiral, cracks, pointer, numeral1, numeral2, numeral3, numeral4, bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
   const hours = [numeral1, numeral2, numeral3, numeral4];
   // Every relic found: the blade turns to gold and stays that way.
-  const golden = allEggsFound(useFoundEggs());
   const skins = React.useMemo(() => ({ stone: stoneTexture(), dial: dialTexture() }), []);
   React.useEffect(() => () => { skins.stone.dispose(); skins.dial.dispose(); }, [skins]);
   const lit = React.useRef<(THREE.MeshStandardMaterial | null)[]>([]), hand = React.useRef<THREE.Mesh>(null!), crack = React.useRef<THREE.MeshBasicMaterial>(null!);
@@ -203,7 +201,7 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
     const h = hold.current;
     if (h.since) {
       h.charge = Math.min(1, (now - h.since) / HOLD_MS); h.long = now - h.since > 380;
-      if (h.charge === 1 && !h.done) { h.done = now; cue.current ??= { kind: "hum", start: now }; findEgg("runes"); }
+      if (h.charge === 1 && !h.done) { h.done = now; cue.current ??= { kind: "hum", start: now }; }
     } else if (h.done && now - h.done < 900) h.charge = 1;
     else h.charge = Math.max(0, h.charge - Math.min(delta, .1) * 2.2);
     if (!h.since && !h.charge) h.done = 0;
@@ -264,7 +262,7 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
       <mesh ref={cap} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, .008]} scale={[1, .55, 1]}><sphereGeometry args={[.052, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial ref={button} color="#b23a26" emissive={busy ? "#ffb347" : "#ff6a3d"} emissiveIntensity={.45} roughness={.35} /></mesh>
     </group>
     <group ref={sword} position={[0, GUARD_Y, 0]}>
-      <mesh geometry={bladeGeometry} castShadow><meshStandardMaterial vertexColors color={golden ? "#ffc646" : "#ffffff"} emissive={golden ? "#ff9d1c" : "#000000"} emissiveIntensity={golden ? .22 : 0} metalness={golden ? .7 : .82} roughness={.2} envMapIntensity={1.6} /></mesh>
+      <mesh geometry={bladeGeometry} castShadow><meshStandardMaterial vertexColors metalness={.82} roughness={.2} envMapIntensity={1.6} /></mesh>
       <mesh geometry={guardGeometry} castShadow><meshStandardMaterial color="#27488a" metalness={.6} roughness={.28} envMapIntensity={1.2} /></mesh>
       <mesh geometry={gems}><meshStandardMaterial ref={gem} color="#2b8fb0" emissive="#6ee6ff" emissiveIntensity={.2} roughness={.12} flatShading /></mesh>
       <mesh geometry={grip} castShadow><meshStandardMaterial color="#1a2542" roughness={.88} /></mesh>

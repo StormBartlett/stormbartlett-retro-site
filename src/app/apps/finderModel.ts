@@ -1,14 +1,11 @@
 import { reparentError, type TreeEntry } from "../folderTree";
-export const FINDER_APP_IDS = ["falling-sand", "calculator", "activity", "todo", "star-patrol", "balloon-bastion", "mossblade", "snake"] as const;
-export type FinderAppId = typeof FINDER_APP_IDS[number];
 
 export type FinderNode = {
   id: string;
   parentId: string | null;
   name: string;
-  kind: "folder" | "text" | "app";
+  kind: "folder" | "text";
   content?: string;
-  appId?: FinderAppId;
   protected?: boolean;
 };
 
@@ -21,26 +18,15 @@ const core = (node: FinderNode): FinderNode => ({ ...node, protected: true });
 
 export const INITIAL_FILES: FinderNode[] = [
   core({ id: ROOT_ID, parentId: null, name: "Storm's files", kind: "folder" }),
-  core({ id: "about-file", parentId: ROOT_ID, name: "About.txt", kind: "text", content: "STORM BARTLETT\nSoftware Developer · UNSW\n\nI'm a software engineer focused on AI and agentic systems. I build agents, the tools they use, and the interfaces people use to work with them.\n\nMy work includes AI and search-backed interfaces, React/Next.js product architecture at Noteception, and visualisation for simulation and data-heavy tools.\n\nI care about clear component boundaries, fast interfaces, reliable data flow, tests and documentation.\n\nABOUT THIS SITE\nA personal portfolio built with Next.js, React, TypeScript and Three.js. Projects has my work, Playground has the apps.\n\nYou can make folders and notes here. They stay in this browser." }),
-  core({ id: "skills-file", parentId: ROOT_ID, name: "Skills.txt", kind: "text", content: "AI & AGENTIC SYSTEMS\nAI service integration, transcript and note workflows, indexed search, evaluation harnesses and regression suites.\n\nBACK END & DATA\nNode.js/Express · Python/Flask/Django · REST · WebSockets · JWT/OAuth\nPostgreSQL · MongoDB · SQL · Firebase Firestore · ETL/data pipelines\n\nFRONT END\nReact · Next.js · TypeScript · JavaScript · HTML · CSS/Sass · Tailwind\nComponent architecture, accessible interfaces, performance profiling, dashboards, search-backed UI and Chrome extensions.\n\nSIMULATION & VISUALISATION\nJava parallel genetic algorithms, clustering optimisation, Rust/WGPU physics simulation, Three.js, Matplotlib and scikit-learn.\n\nENGINEERING\nGit/GitHub · GitHub Actions · Docker · Linux · CI/CD\nAutomated testing, code review, ADRs and documentation." }),
+  core({ id: "about-file", parentId: ROOT_ID, name: "About.txt", kind: "text", content: "STORM BARTLETT\nSoftware Developer · UNSW\n\nI'm a software engineer focused on AI and agentic systems. I build agents, the tools they use, and the interfaces people use to work with them.\n\nMy work includes AI and search-backed interfaces, React/Next.js product architecture at Noteception, and visualisation for simulation and data-heavy tools.\n\nI care about clear component boundaries, fast interfaces, reliable data flow, tests and documentation.\n\nABOUT THIS SITE\nA personal portfolio built with Next.js, React, TypeScript and Three.js. Projects has my work.\n\nYou can make folders and notes here. They stay in this browser." }),
+  core({ id: "skills-file", parentId: ROOT_ID, name: "Skills.txt", kind: "text", content: "AI & AGENTIC SYSTEMS\nAI service integration, transcript and note workflows, indexed search, automated checks for AI answers, and clear links back to sources.\n\nBACK END & DATA\nNode.js/Express, Python/Flask/Django, REST APIs, WebSockets, JWT/OAuth.\nPostgreSQL, MongoDB, SQL, Firebase Firestore, ETL and data pipelines, time-series and IoT telemetry.\n\nFRONT END\nReact, Next.js, TypeScript, JavaScript, HTML, CSS/Sass, Tailwind.\nComponent architecture, responsive and accessible UI, performance profiling, dashboards, search-backed UI, Chrome extensions.\n\nSIMULATION & RESEARCH\nJava parallel genetic algorithms, clustering optimisation, simulation data flows, Rust/WGPU physics simulation, Three.js, Matplotlib, scikit-learn.\n\nENGINEERING PRACTICE\nGit/GitHub, GitHub Actions, Docker, Linux, CI/CD, automated testing, code review, ADRs, documentation, Agile/Scrum." }),
   core({ id: "projects-folder", parentId: ROOT_ID, name: "Projects", kind: "folder" }),
   core({ id: "noteception-folder", parentId: "projects-folder", name: "Noteception", kind: "folder" }),
   core({ id: "noteception-readme", parentId: "noteception-folder", name: "Read me.txt", kind: "text", content: "NOTECEPTION\n\nReact/Next.js product architecture, AI-backed transcript and note workflows, and search-backed interfaces." }),
   core({ id: "sand-project-folder", parentId: "projects-folder", name: "Falling Sand Game", kind: "folder" }),
-  core({ id: "sand-readme", parentId: "sand-project-folder", name: "Read me.txt", kind: "text", content: "FALLING SAND GAME\nWorking title · In development\n\nA falling-sand simulation crossed with a mining game, written in Rust. Every pixel is a cell: sand piles, water flows, lava ignites wood and steam rises when water and lava meet.\n\nThe simulation runs on the GPU via compute shaders. The mining layer sits on top of the simulation: tunnels collapse and fluids drain into what you dig.\n\nThe Playground folder includes a separate browser-based falling-sand experiment you can try here." }),
+  core({ id: "sand-readme", parentId: "sand-project-folder", name: "Read me.txt", kind: "text", content: "FALLING SAND GAME\nWorking title · In development\n\nA falling-sand simulation crossed with a mining game, written in Rust. Every pixel is a cell: sand piles, water flows, lava ignites wood and steam rises when water and lava meet.\n\nThe simulation runs on the GPU in compute shaders. They update millions of cells per frame, where a CPU manages thousands. The mining layer sits on top: tunnels collapse, fluids drain into what you dig, and ore veins react to heat and pressure." }),
   core({ id: "portfolio-project-folder", parentId: "projects-folder", name: "This Portfolio", kind: "folder" }),
-  core({ id: "portfolio-readme", parentId: "portfolio-project-folder", name: "Read me.txt", kind: "text", content: "THIS PORTFOLIO\n\nNext.js · React · TypeScript · Three.js\n\nA retro desktop with a 3D computer, windowed apps, a TipTap/ProseMirror editor with custom Vim behaviour, and an interactive falling-sand simulation.\n\nFiles you make here are stored in your browser." }),
-  core({ id: "playground-folder", parentId: ROOT_ID, name: "Playground", kind: "folder" }),
-  core({ id: "sand-app", parentId: "playground-folder", name: "Falling Sand", kind: "app", appId: "falling-sand" }),
-  core({ id: "calculator-app", parentId: "playground-folder", name: "Calculator", kind: "app", appId: "calculator" }),
-  core({ id: "activity-app", parentId: "playground-folder", name: "Activity Monitor", kind: "app", appId: "activity" }),
-  core({ id: "todo-app", parentId: "playground-folder", name: "Notes & To-dos", kind: "app", appId: "todo" }),
-  core({ id: "games-folder", parentId: ROOT_ID, name: "Games", kind: "folder" }),
-  core({ id: "star-patrol-app", parentId: "games-folder", name: "Star Patrol", kind: "app", appId: "star-patrol" }),
-  core({ id: "balloon-bastion-app", parentId: "games-folder", name: "Balloon Bastion", kind: "app", appId: "balloon-bastion" }),
-  core({ id: "mossblade-app", parentId: "games-folder", name: "Mossblade", kind: "app", appId: "mossblade" }),
-  core({ id: "snake-game-app", parentId: "games-folder", name: "Snake", kind: "app", appId: "snake" }),
-  core({ id: "sand-game-app", parentId: "games-folder", name: "Falling Sand", kind: "app", appId: "falling-sand" }),
+  core({ id: "portfolio-readme", parentId: "portfolio-project-folder", name: "Read me.txt", kind: "text", content: "THIS PORTFOLIO\n\nNext.js · React · TypeScript · Three.js\n\nA desktop inside a 3D computer, with windows, files, a terminal and a TipTap/ProseMirror editor with custom Vim behaviour. The desk is drawn by a Rust renderer on WebGPU.\n\nFiles you make here are stored in your browser." }),
   core({ id: "notes-folder", parentId: ROOT_ID, name: "Notes", kind: "folder" }),
   core({ id: "notes-welcome", parentId: "notes-folder", name: "Start here.txt", kind: "text", content: "NOTES\n\nUse + Note or + Folder to start.\n\nClick an item to select it. Double-click to open; on a touch screen, just tap. Enter opens the selected item, and Delete removes visitor-created items.\n\nNotes save automatically in this browser and aren't sent anywhere. Clearing site data removes them.\n\nThe original portfolio files are read-only." }),
 ];
@@ -66,6 +52,9 @@ export function descendants(nodes: FinderNode[], parentId: string): FinderNode[]
   return result;
 }
 
+/** Folders of an older version. What visitors kept in them moves to Notes. */
+const RETIRED_FOLDERS = new Set(["playground-folder", "games-folder"]);
+
 /** Persist only visitor content; a stored payload can never replace portfolio files. */
 export function restoreFiles(raw: string | null): { nodes: FinderNode[]; recovered: boolean } {
   const fallback = { nodes: [...INITIAL_FILES], recovered: raw !== null };
@@ -84,27 +73,24 @@ export function restoreFiles(raw: string | null): { nodes: FinderNode[]; recover
       usedIds.add(node.id);
       visitors.push({ id: node.id, parentId: node.parentId, name: node.name, kind: node.kind, ...(node.kind === "text" ? { content: node.content as string } : {}) });
     }
-    // The Games folder was added to version 1. Keep a visitor's older folder
-    // (and all its children) if they already used that name on the root disk.
-    const oldGames = data.version === 1 ? visitors.find(node => node.parentId === ROOT_ID && node.name.toLowerCase() === "games") : undefined;
-    if (oldGames) {
-      const rootNames = new Set([...INITIAL_FILES, ...visitors].filter(node => node.parentId === ROOT_ID).map(node => node.name.toLowerCase()));
-      let name = "Games (visitor)";
-      for (let suffix = 2; rootNames.has(name.toLowerCase()); suffix++) name = `Games (visitor ${suffix})`;
-      oldGames.name = name;
-    }
     const all = [...INITIAL_FILES.map(node=>({...node})), ...visitors];
     if(data.version===2){
-      if(!("placements" in data)||!Array.isArray(data.placements)||data.placements.length>INITIAL_FILES.length)return fallback;
+      if(!("placements" in data)||!Array.isArray(data.placements)||data.placements.length>MAX_VISITOR_ITEMS)return fallback;
       const moved=new Set<string>();
       for(const value of data.placements){
         if(!value||typeof value!=="object")return fallback;
         const placement=value as Record<string,unknown>;
         if(typeof placement.id!=="string"||typeof placement.parentId!=="string"||moved.has(placement.id)||placement.id===ROOT_ID)return fallback;
+        moved.add(placement.id);
+        // A file or folder that the site no longer has: nothing to move.
         const node=all.find(node=>node.id===placement.id&&node.protected);
-        if(!node)return fallback;
-        moved.add(node.id);node.parentId=placement.parentId;
+        if(node&&!RETIRED_FOLDERS.has(placement.parentId))node.parentId=placement.parentId;
       }
+    }
+    for (const node of visitors) if (RETIRED_FOLDERS.has(node.parentId!)) {
+      const own = node.name, taken = new Set(all.filter(other => other.parentId === "notes-folder").map(other => other.name.toLowerCase()));
+      for (let n = 2; taken.has(node.name.toLowerCase()); n++) node.name = `${n} ${own}`.slice(0, 64).trim();
+      node.parentId = "notes-folder";
     }
     const byId = new Map(all.map(node => [node.id, node]));
     const names = new Set<string>();

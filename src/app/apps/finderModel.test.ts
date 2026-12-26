@@ -1,25 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { descendants, FINDER_APP_IDS, INITIAL_FILES, removeVisitorNode, restoreFiles, ROOT_ID, serializeFiles, uniqueName, type FinderNode } from "./finderModel";
+import { descendants, INITIAL_FILES, removeVisitorNode, restoreFiles, ROOT_ID, serializeFiles, uniqueName, type FinderNode } from "./finderModel";
 
 const folder: FinderNode = { id: "visitor-folder", parentId: "notes-folder", name: "Ideas", kind: "folder" };
 const note: FinderNode = { id: "visitor-note", parentId: folder.id, name: "Thought.txt", kind: "text", content: "A thought\nWith another line." };
 const restore = (nodes: unknown[]) => restoreFiles(JSON.stringify({ version: 1, nodes }));
 
 describe("Finder visitor filesystem", () => {
-  it("seeds the five Games shortcuts with allowed app identifiers", () => {
-    const games = INITIAL_FILES.find(node => node.id === "games-folder");
-    expect(games).toMatchObject({ parentId: ROOT_ID, name: "Games", kind: "folder", protected: true });
-    const shortcuts = INITIAL_FILES.filter(node => node.parentId === games?.id);
-    expect(shortcuts.map(node => node.appId)).toEqual(["star-patrol", "balloon-bastion", "mossblade", "snake", "falling-sand"]);
-    expect(shortcuts.every(node => node.kind === "app" && node.protected && FINDER_APP_IDS.includes(node.appId!))).toBe(true);
-  });
-
-  it("keeps an existing visitor Games folder and its descendants on version 1", () => {
-    const restored = restore([{ ...folder, parentId: ROOT_ID, name: "Games" }, note, { ...folder, id: "visitor-other", parentId: ROOT_ID, name: "Games (visitor)" }]);
+  it("keeps the notes of an older visit and lets the folders that are gone go", () => {
+    const old = { version: 2, nodes: [{ ...folder, parentId: "games-folder" }, note, { ...note, id: "visitor-two", parentId: "playground-folder", name: "Start here.txt" }, { ...folder, id: "visitor-games", parentId: ROOT_ID, name: "Games" }],
+      placements: [{ id: "mossblade-app", parentId: "playground-folder" }, { id: "skills-file", parentId: "games-folder" }, { id: "about-file", parentId: folder.id }] };
+    const restored = restoreFiles(JSON.stringify(old)), at = (id: string) => restored.nodes.find(node => node.id === id);
     expect(restored.recovered).toBe(false);
-    expect(restored.nodes.find(node => node.id === folder.id)?.name).toBe("Games (visitor 2)");
-    expect(restored.nodes.find(node => node.id === note.id)).toEqual(note);
-    expect(restored.nodes.find(node => node.id === "games-folder")?.name).toBe("Games");
+    expect(at(folder.id)?.parentId).toBe("notes-folder"); expect(at(note.id)).toEqual(note);
+    expect(at("visitor-two")).toMatchObject({ parentId: "notes-folder", name: "2 Start here.txt", content: note.content });
+    expect(at("visitor-games")?.name).toBe("Games"); expect(at("skills-file")?.parentId).toBe(ROOT_ID); expect(at("about-file")?.parentId).toBe(folder.id);
+    // The next visit reads the same thing.
+    expect(restoreFiles(serializeFiles(restored.nodes))).toEqual(restored);
   });
 
   it("round-trips nested visitor notes without persisting or replacing portfolio content", () => {
@@ -99,13 +95,6 @@ describe("Finder drag moves",()=>{
     expect(finderMoveError(second.nodes,"about-file","notes-folder")).toBeNull();
     expect(moveFinderNode(second.nodes,buried.id,ROOT_ID).find(node=>node.id===buried.id)?.parentId).toBe(ROOT_ID);
     expect(finderMoveError(second.nodes,"projects-folder","visitor-deep3")).toMatch(/5 levels/);
-  });
-  it("leaves a visitor Games folder alone once the original has been moved away",async()=>{
-    const {moveFinderNode}=await import("./finderModel");
-    const moved=moveFinderNode(INITIAL_FILES,"games-folder","notes-folder");
-    const own:FinderNode={...folder,id:"visitor-own",parentId:ROOT_ID,name:"Games"};
-    const restored=restoreFiles(serializeFiles([...moved,own]));
-    expect(restored.recovered).toBe(false);expect(restored.nodes.find(node=>node.id===own.id)?.name).toBe("Games");
   });
   it("rejects cycles made from original folder placements and keeps stored data out of originals",()=>{
     const cycle=JSON.stringify({version:2,nodes:[],placements:[{id:"projects-folder",parentId:"noteception-folder"}]});
