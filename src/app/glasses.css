@@ -1,0 +1,10 @@
+/* Worn, the page's name, links and button sit in one row above the panel, inside the frame. */
+@media(min-width:901px){
+  html[data-worn]:root:root{
+    & .hud.hud-id{top:40px;left:48px;height:44px;display:flex;align-items:center;gap:22px}
+    & .hud.hud-id strong{font-size:24px;font-weight:400;letter-spacing:-.01em}
+    & .hud.hud-id>span{display:none}
+    & .hud.hud-id nav{margin:0}
+    & .hud.hud-enter{top:40px;right:48px}
+  }
+}

@@ -1,0 +1,16 @@
+/* What is seen through the glasses. The scene writes --worn, 0 to 1, while they go on or come off. */
+.view{--worn:0;position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:var(--font-albert),system-ui,sans-serif;color:#fff}
+.lens{position:absolute;inset:0;opacity:var(--worn);transform:scale(calc(1.16 - .16*var(--worn)))}
+.rim{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* The one button: on the desk it stands beside the glasses, worn it is under the panel. */
+.chip{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:9px;height:44px;padding:0 20px 0 16px;border:0;border-radius:99px;background:#151b3deb;color:#fff;font:600 14px/1 var(--font-albert),system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff3d,0 12px 28px -10px #030a1fa6;transition:background-color .15s}
+.chip:hover{background:#2a3266}
+.chip:active{background:#fff;color:#0f1a30}
+.chip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.chip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chip kbd{font:inherit;font-size:12px;padding:5px 8px;border-radius:7px;background:#ffffff2b}
+.status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(pointer:coarse){.chip kbd{display:none}}
+/* Nothing flies: the frame simply fades up. */
+@media(prefers-reduced-motion:reduce){.lens{transform:none;transition:opacity .4s}}
+:global(html[data-reduce-effects=true]) .lens{transform:none;transition:opacity .4s}

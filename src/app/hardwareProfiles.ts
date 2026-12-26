@@ -1,15 +1,16 @@
 import manifest from "../../public/models/hardware-manifest.json";
-import type { DeskBody } from "./deskPhysics";
+import { rotatedFootprint, type DeskBody } from "./deskPhysics";
 import { modelUrl } from "./modelUrl";
 
 export type Vec3 = [number, number, number];
-export type HardwareId = "classic" | "laptop" | "rgb";
+export type HardwareId = "classic" | "laptop" | "rgb" | "spatial";
 export type HardwareProfile = {
   id: HardwareId;
   label: string;
-  subtitle: string;
   asset: string;
-  screen: { position: Vec3; rotation: Vec3; width: number; height: number; cssWidth: number; cssHeight: number; radius: number };
+  screen: { position: Vec3; rotation: Vec3; width: number; height: number; cssWidth: number; cssHeight: number; radius: number;
+    /** A curved panel: `width` is then the straight line between its side edges, and `cssWidth` follows the arc. */
+    curve?: { radius: number } };
   framing: { target: Vec3; width: number; height: number; distance: number };
   keyboard: boolean;
   mouse: Vec3;
@@ -25,21 +26,55 @@ export const HARDWARE_STORAGE_KEY = "storm-hardware-profile-v1";
 export function hardwareProfile(value: unknown): HardwareProfile {
   return HARDWARE_PROFILES.find(profile => profile.id === value) ?? HARDWARE_PROFILES[0];
 }
-// The case is a separate root in the workstation GLB. Keep its feet on
-// the desk and scale the whole assembly, including cards and fan rotors.
-export const TOWER = { x: 3.98, z: -1.87, yaw: -.74, scale: 1.32, footOffset: 1.34 };
+/**
+ * One separately draggable piece of a computer. Part 0 carries the live screen and every GLB root
+ * that no other part claims. `match` tests a root node's name (glTF loading turns spaces into
+ * underscores). `place` moves that root on the desk, in rig units, standing on its feet.
+ */
+export type RigPart = {
+  match?: RegExp;
+  body: DeskBody;
+  place?: { x: number; z: number; yaw: number; scale: number; footOffset: number };
+};
+/**
+ * The workstation's devices are modelled in decimetres, standing on y = 0, so one scale puts them
+ * all on the desk at their real sizes next to each other (1 world unit is 25 cm).
+ */
+const DECIMETRE = 1 / 2.1;
+const device = (match: RegExp, x: number, z: number, yaw: number, width: number, depth: number): RigPart & { place: NonNullable<RigPart["place"]> } => ({
+  match,
+  body: { x, z, ...rotatedFootprint(width * DECIMETRE, depth * DECIMETRE, yaw) },
+  place: { x, z, yaw, scale: DECIMETRE, footOffset: 0 },
+});
+/** 26 x 53 cm on the desk, 52 cm tall, turned to show the loop through both sheets of glass. */
+export const TOWER = { ...device(/Custom[ _]RTX[ _]workstation/i, 4.05, -1.13, -1.12, 2.6, 5.3), width: 2.6, depth: 5.3, height: 5.2 };
+const RIG_PARTS: Record<HardwareId, RigPart[]> = {
+  classic: [{ body: { x: 0, z: -.65, halfX: 1.16, halfZ: .85 } }],
+  laptop: [{ body: { x: 0, z: .35, halfX: 1.97, halfZ: 1.30 } }],
+  rgb: [
+    // The curved ultrawide: 94.6 cm across, as deep as its stand and its own curve.
+    { body: { x: 0, z: -.155, halfX: 2.253, halfZ: .535 } },
+    TOWER,
+    device(/MacBook[ _]Pro/i, -4.17, -.62, .24, 3.56, 1.02),
+    device(/Mini[ _]PC/i, 3.0, .86, -.2, 1.3, 1.3),
+    device(/Mac[ _]Studio/i, -4.0, 1.2, .22, 1.97, 1.97),
+  ],
+  spatial: [{ body: { x: 0, z: .30, halfX: .33, halfZ: .27 } }],
+};
+export const rigParts = (id: HardwareId) => RIG_PARTS[id];
+/** Which part of a rig a GLB root belongs to. */
+export function rigPartIndex(id: HardwareId, rootName: string) {
+  return Math.max(0, RIG_PARTS[id].findIndex(part => part.match?.test(rootName)));
+}
 /** Initial collision footprints for each computer, in desk X/Z space. */
 export function deskObstacles(id: HardwareId): DeskBody[] {
-  if (id === "classic") return [{ x: 0, z: -.65, halfX: 1.16, halfZ: .85 }];
-  if (id === "laptop") return [{ x: 0, z: .35, halfX: 1.97, halfZ: 1.30 }];
-  return [{ x: -.75, z: -.3, halfX: 1.8, halfZ: .48 }, { x: TOWER.x, z: TOWER.z, halfX: .91*TOWER.scale, halfZ: .92*TOWER.scale }];
+  return RIG_PARTS[id].map(part => part.body);
 }
 export function keyboardStart(id: HardwareId): Vec3 {
-  return [id === "rgb" ? -.75 : -.1, -1.54, 1.4];
+  return id === "rgb" ? [0, -1.54, 1.9] : [-.1, -1.54, 1.4];
 }
-export function screenScale(profile: HardwareProfile) {
-  return profile.screen.width * 40 / profile.screen.cssWidth;
-}
+/** The desk peripherals were drawn oversized beside the Mac; real-size laptops need them near life size. */
+export const peripheralSize = (id: HardwareId) => id === "rgb" ? .74 : 1;
 export function framingDistance(profile: HardwareProfile, aspect: number, fov: number) {
   const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
   const tan = Math.tan(fov * Math.PI / 360);

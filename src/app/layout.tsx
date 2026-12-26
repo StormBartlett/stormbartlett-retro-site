@@ -1,12 +1,20 @@
-import { Courier_Prime, Silkscreen, VT323 } from "next/font/google";
+import { Albert_Sans, Martian_Mono, Jersey_20, Silkscreen, VT323 } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { modelUrl } from "./modelUrl";
-import { MODEL_BOOT_TEST } from "./bootView";
+import "./eras/shell.css";
+import "./eras/hud.css";
+import "./eras/classic.css";
+import "./eras/laptop.css";
+import "./eras/workstation.css";
+import "./eras/spatial.css";
+import "./eras/morph.css";
+import EraSprite from "./eras/EraSprite";
+import { THEME_BOOT_SCRIPT } from "./eras/themeBoot";
+import { ERA_BOOT_SCRIPT, MODEL_BOOT_TEST, PRELOAD_BOOT_SCRIPT } from "./bootView";
 
 export const metadata: Metadata = {
   title: "Storm Bartlett",
-  description: "Storm Bartlett's Portfolio",
+  description: "Storm Bartlett, software engineer focused on AI and agentic systems.",
   icons: {
     icon: "/lightning-logo-black.svg",
     shortcut: "/lightning-logo-black.svg",
@@ -20,19 +28,20 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-// Self-hosted and preloaded by Next: no render-blocking Google stylesheet, no late font swaps.
-const silkscreen = Silkscreen({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-silkscreen", display: "swap" });
-const vt323 = VT323({ weight: "400", subsets: ["latin"], variable: "--font-vt323", display: "swap" });
-const courierPrime = Courier_Prime({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-courier-prime", display: "swap" });
+// Self-hosted. None is preloaded: a visitor only downloads the faces of the eras they open.
+const silkscreen = Silkscreen({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-silkscreen", display: "swap", preload: false });
+const vt323 = VT323({ weight: "400", subsets: ["latin"], variable: "--font-vt323", display: "swap", preload: false });
+const chicago = Jersey_20({ weight: "400", subsets: ["latin"], variable: "--font-chicago", display: "swap", preload: false });
+const martianMono = Martian_Mono({ subsets: ["latin"], axes: ["wdth"], variable: "--font-martian", display: "swap", preload: false });
+const albertSans = Albert_Sans({ subsets: ["latin"], variable: "--font-albert", display: "swap", preload: false });
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${silkscreen.variable} ${vt323.variable} ${courierPrime.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${silkscreen.variable} ${vt323.variable} ${chicago.variable} ${martianMono.variable} ${albertSans.variable}`}>
       <head>
         {/* Visitors who open in the 3D view (desktop by default, phones that chose it): skip painting the flat desktop first, and start
-            the default model download alongside the page instead of after the 3D code arrives. */}
-        <script dangerouslySetInnerHTML={{ __html: `try{if(${MODEL_BOOT_TEST})document.documentElement.dataset.boot="model"}catch(e){}` }} />
-        <link rel="preload" href={modelUrl("/models/studio-mac.glb")} as="fetch" crossOrigin="anonymous" media="(min-width: 901px) and (pointer: fine)" />
+            their computer, the desk and the renderer downloading alongside the page instead of after the 3D code arrives. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(${MODEL_BOOT_TEST})document.documentElement.dataset.boot="model"}catch(e){}${ERA_BOOT_SCRIPT}${THEME_BOOT_SCRIPT}${PRELOAD_BOOT_SCRIPT}` }} />
         <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
         <link rel="icon" href="/favicon-32x32.png?v=2" type="image/png" sizes="32x32" />
         <link rel="icon" href="/lightning-logo-black.svg?v=2" type="image/svg+xml" />
@@ -183,6 +192,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </symbol>
               </defs>
             </svg>
+            <EraSprite />
             {children}
           </div>
         </div>

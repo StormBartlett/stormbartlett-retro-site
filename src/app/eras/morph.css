@@ -1,0 +1,37 @@
+/*
+ * The change of generation. eraMorph.ts lays a frozen copy of the old interface over the new one and
+ * slides it away with two opposite transforms, so the wipe never leaves the compositor.
+ */
+.era-ghost{position:absolute;inset:0;z-index:59500;overflow:hidden;pointer-events:none;border-radius:inherit}
+.era-rehearsal{position:absolute;inset:0;z-index:59400;overflow:hidden;pointer-events:none}
+.era-rehearsal *,.era-rehearsal *::before,.era-rehearsal *::after{animation:none!important;transition:none!important}
+.era-ghost-hud{position:fixed;inset:auto;z-index:10010;overflow:visible}
+.era-ghost-clip,.era-ghost-hold,.era-ghost-line{position:absolute;inset:0;will-change:transform}
+.era-ghost-clip{overflow:hidden}
+.era-ghost-hold *,.era-ghost-hold *::before,.era-ghost-hold *::after{animation:none!important;transition:none!important}
+/* The scanner's own light: the same amber the 3D dissolve burns along its edge. */
+.era-ghost-line::after{content:"";position:absolute;inset:auto 0 0;height:54px;background:linear-gradient(to top,#fff4dc 0 1px,#ffc878d9 2px,#ffb35c66 9px,transparent)}
+.era-ghost-hud .era-ghost-line::after{height:26px;left:8px;right:8px;-webkit-mask:linear-gradient(90deg,transparent,#000 14% 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14% 86%,transparent)}
+
+/* Rooms behind the desk */
+.backdrop,.backdrop-room{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.backdrop-room{position:absolute;z-index:0}
+.backdrop-room.is-waiting{z-index:2;opacity:.004}
+.backdrop-room.is-leaving{z-index:1;animation:backdrop-leave linear forwards}
+@keyframes backdrop-leave{0%{opacity:1}100%{opacity:0}}
+.backdrop-room>*{position:absolute;inset:0}
+.backdrop-dither{width:100%;height:100%;image-rendering:pixelated}
+.backdrop-room[data-room=rgb]{background:#050608}
+.backdrop-room[data-room=rgb]::after{content:"";position:absolute;inset:0;background:radial-gradient(46% 46% at 24% 62%,#1fe4ff1f,transparent),radial-gradient(44% 52% at 82% 50%,#c22dff24,transparent),radial-gradient(ellipse at 50% 60%,#05060800 40%,#050608d9 100%)}
+/* Aqua: the ribbon wallpaper outgrows the screen; it breathes by transform only. */
+.backdrop-aqua i:nth-child(1){position:absolute;inset:-3%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.5' cy='.6' r='.75'%3E%3Cstop stop-color='%2379bbf3'/%3E%3Cstop offset='.45' stop-color='%233c84d4'/%3E%3Cstop offset='1' stop-color='%2312397c'/%3E%3C/radialGradient%3E%3ClinearGradient id='r' x2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%23e8f6ff' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='q' x1='1' x2='0'%3E%3Cstop stop-color='%23bfe5ff' stop-opacity='0'/%3E%3Cstop offset='.45' stop-color='%23bfe5ff' stop-opacity='.42'/%3E%3Cstop offset='1' stop-color='%23bfe5ff' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23s)' d='M0 0h1600v1000H0z'/%3E%3Cg%3E%3Cpath fill='url(%23q)' d='M-60 520C260 180 620 120 980 300s520 120 700-60v150c-220 170-460 170-760 40S300 330-60 700z'/%3E%3Cpath fill='url(%23r)' d='M-60 640C240 420 560 330 900 470s560 130 780-90v70c-240 210-520 220-820 100S260 540-60 780z'/%3E%3Cpath fill='none' stroke='%23f2faff' stroke-opacity='.6' stroke-width='1.6' d='M-60 520C260 180 620 120 980 300s520 120 700-60M-60 640C240 420 560 330 900 470s560 130 780-90'/%3E%3C/g%3E%3C/svg%3E") center/cover;animation:aqua-drift 24s ease-in-out infinite alternate}
+.backdrop-aqua i:nth-child(2){position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff0b 0 1px,transparent 1px 4px),linear-gradient(#0a285640,transparent 30% 55%,#0a2349a6)}
+:root.dark-mode .backdrop-aqua i:nth-child(3){position:absolute;inset:0;background:#070f24a6}
+@keyframes aqua-drift{to{transform:translate(1.6%,-1.4%) scale(1.02)}}
+/* The glasses look out over a lake. Two soft lights hang in the sky. They stay still: every move would make all the glass in front blur the lake again. */
+/* Taller than the page, so the shore meets the back edge of the desk and the panel hangs in open sky. */
+.backdrop-room>.backdrop-space{bottom:-32%;background:var(--room-night) center/cover}
+:root:not(.dark-mode) .backdrop-room>.backdrop-space{background-image:var(--room-day)}
+.backdrop-space i,:root[data-era=spatial] .storm-desktop:not(.model-screen-content)::before{position:absolute;pointer-events:none;left:-10%;top:-20%;width:70%;height:80%;background:radial-gradient(closest-side,#7cc7ff1c,transparent)}
+.backdrop-space i:nth-child(2){left:44%;top:-6%;background:radial-gradient(closest-side,#ff9ecb2b,transparent)}
+:root[data-era=spatial] .storm-desktop:not(.model-screen-content)::before{content:"";z-index:-1}

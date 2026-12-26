@@ -99,7 +99,7 @@ export default function PixelStudio() {
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
   const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState(true);
-  const [message, setMessage] = useState("A tiny canvas. A little possibility.");
+  const [message, setMessage] = useState("Draw with the pencil.");
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef(art);
   const past = useRef<Artwork[]>([]);
@@ -136,7 +136,7 @@ export default function PixelStudio() {
     future.current.push(current.current);
     display(previous);
     syncHistory();
-    setMessage("Undone. Every pixel gets a second chance.");
+    setMessage("Undone.");
   }
 
   function redo() {
@@ -156,7 +156,7 @@ export default function PixelStudio() {
         if (isArtwork(restored)) {
           current.current = restored;
           setArt(restored);
-          setMessage("Welcome back, little masterpiece.");
+          setMessage("Saved drawing opened.");
         }
       }
     } catch {
@@ -254,9 +254,9 @@ export default function PixelStudio() {
       if (picked) {
         setColor(picked);
         setTool("pencil");
-        setMessage("Color picked. Pencil ready.");
+        setMessage("Color picked.");
       } else {
-        setMessage("That pixel is transparent. Pick a painted one.");
+        setMessage("That pixel is transparent.");
       }
       return;
     }
@@ -323,7 +323,7 @@ export default function PixelStudio() {
     stroke.current = null;
     if (active.changed) {
       remember(active.before);
-      setMessage("Looking lovely. Keep going.");
+      setMessage("");
     }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
@@ -359,12 +359,12 @@ export default function PixelStudio() {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `tiny-masterpiece-${artwork.size}x${artwork.size}.png`;
+        link.download = `pixel-art-${artwork.size}x${artwork.size}.png`;
         document.body.appendChild(link);
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        setMessage("PNG exported. Tiny art, ready for the world.");
+        setMessage("PNG exported.");
       }, "image/png");
     } catch {
       setMessage("Could not export. Please try again.");
@@ -431,7 +431,7 @@ export default function PixelStudio() {
         <div className={styles.history} role="group" aria-label="Edit artwork">
           <button className={styles.button} type="button" disabled={!history.undo} aria-label="Undo last edit" title="Undo (⌘/Ctrl Z)" onClick={undo}>↶</button>
           <button className={styles.button} type="button" disabled={!history.redo} aria-label="Redo last edit" title="Redo (⌘/Ctrl Shift Z)" onClick={redo}>↷</button>
-          <button className={styles.button} type="button" onClick={() => commit({ size: art.size, pixels: Array<string>(art.size * art.size).fill("") }, "A fresh canvas. Clear can be undone.")}>Clear</button>
+          <button className={styles.button} type="button" onClick={() => commit({ size: art.size, pixels: Array<string>(art.size * art.size).fill("") }, "Cleared.")}>Clear</button>
         </div>
         <button className={`${styles.button} ${grid ? styles.active : ""}`} type="button" aria-pressed={grid} aria-label="Show pixel grid" onClick={() => setGrid(!grid)}>Grid</button>
         <select className={styles.size} aria-label="Canvas dimensions" value={art.size} onChange={(event) => resize(Number(event.target.value) as Size)}>
@@ -442,7 +442,7 @@ export default function PixelStudio() {
       <div className={styles.starters} role="group" aria-label="Starter artwork">
         <span className={styles.starterLabel}>Try:</span>
         {(Object.keys(STAMPS) as Stamp[]).map((stamp) => (
-          <button className={styles.starterButton} key={stamp} type="button" aria-label={`Load ${STAMPS[stamp].label.toLowerCase()} starter artwork (undoable)`} onClick={() => commit(starter(art.size, stamp), `${STAMPS[stamp].label} starter loaded. Make it yours.`)}>{STAMPS[stamp].label}</button>
+          <button className={styles.starterButton} key={stamp} type="button" aria-label={`Load ${STAMPS[stamp].label.toLowerCase()} starter artwork (undoable)`} onClick={() => commit(starter(art.size, stamp), `${STAMPS[stamp].label} loaded.`)}>{STAMPS[stamp].label}</button>
         ))}
         <button className={`${styles.button} ${styles.export}`} type="button" title="Download a crisp PNG with a transparent background" onClick={exportPng}>PNG ↓</button>
       </div>

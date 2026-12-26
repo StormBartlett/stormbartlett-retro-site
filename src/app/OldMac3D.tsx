@@ -2,10 +2,10 @@
 
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rustRenderer } from "./rustRenderer";
-import { RendererTrial, type Result } from "./RendererTrial";
+import type { WebGLDeskRenderer } from "./webglRenderer";
+import type { Result } from "./RendererTrial";
+import { AdaptiveResolution } from "./AdaptiveResolution";
 import { workbenchFinish } from "./workbench";
-import { Cappuccino } from "./Cappuccino";
-import { DeskControls } from "./DeskControls";
 import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -14,27 +14,46 @@ import * as THREE from "three";
 import { reportInteraction, RetroKeyboard, RetroMouse, useDeskDrag, type DeskBounds } from "./RetroHardware";
 import { useSurfaceGesture } from "./useSurfaceGesture";
 import { moveCursor, type DeskWorld, type DeskBody } from "./deskPhysics";
-import { readStoredSetting, useIsMobileViewport, useMediaQuery, writeStoredSetting } from "./FullscreenContext";
-import { CAMERA_FOV, DESK_SLAB, framingAspect, frontCamera } from "./deskView";
-import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, TOWER, hardwareProfile, keyboardStart, ROUNDED_MAC_ASSET, type HardwareProfile } from "./hardwareProfiles";
-import { addPixelDissolve, alignedDeskObstacles, disposeMergedGeometry, mergeStaticMeshes, seamlessCrtBezel, seatSideVents, addMouldedPlastic, DESK_COLORS, DESK_Y, HARDWARE_FX, prepareFanRotors, quadMatrix3d, rigAlignment, rigReveal, roundedRect, screenFor, switchObstacle, transitionAmount, TRANSITION_MS, WARP_MS, type TransitionMode } from "./hardwareScene";
+import { readStoredSetting, useMediaQuery, writeStoredSetting } from "./FullscreenContext";
+import { CAMERA_FOV, CUP_PLACE, DESK_SLAB, framingAspect, frontCamera, localDeskY } from "./deskView";
+import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, keyboardStart, peripheralSize, rigPartIndex, rigParts, ROUNDED_MAC_ASSET, type HardwareProfile } from "./hardwareProfiles";
+import { bendDesktop, bentRect, glassOutline, type Panel, type View } from "./curvedScreen";
+import { addPixelDissolve, alignedDeskObstacles, disposeMergedGeometry, glassDepth, mergeStaticMeshes, seamlessCrtBezel, seatSideVents, addMouldedPlastic, DESK_COLORS, DESK_Y, HARDWARE_FX, prepareFanRotors, quadMatrix3d, rigAlignment, rigReveal, roundedRect, screenFor, switchObstacle, transitionAmount, TRANSITION_MS, WARP_MS, type TransitionMode } from "./hardwareScene";
 import { PULL_RISE_MS, SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from "./SwordPedestal";
+import { flatPin, isWorn, usePanelPixels, wornCamera } from "./glasses";
+import { ERA_REQUEST_EVENT } from "./eras/eraSwitch";
+import { dressWorkstation, pressWorkstationControl, WorkstationScene } from "./WorkstationScene";
+import { OAK_URL } from "./modelUrl";
+import { setEra } from "./eras";
+import { findEgg } from "./eggs";
 import styles from "./HardwareGallery.module.css";
 
+// Parts that most visits never see, or not yet, come in their own files.
+const loadGlasses=()=>Promise.all([import("./SpatialScene"),import("./GlassesView")]);
+const SpatialScene=React.lazy(()=>import("./SpatialScene").then(module=>({default:module.SpatialScene})));
+const GlassesView=React.lazy(()=>import("./GlassesView").then(module=>({default:module.GlassesView})));
+const RendererTrial=React.lazy(()=>import("./RendererTrial").then(module=>({default:module.RendererTrial})));
+let Cappuccino:typeof import("./Cappuccino").Cappuccino|undefined;
+const loadCup=()=>import("./Cappuccino").then(module=>{Cappuccino=module.Cappuccino;});
+
 const INITIAL_CAMERA: [number,number,number] = [1.2,1.3,9];
-const INTRO_MS = 1050;
-const PLAQUE_LABELS:Record<HardwareProfile["id"],string>={classic:"Mac",laptop:"Laptop",rgb:"RTX"};
+const INTRO_MS = 850;
 type ControlsRef = React.RefObject<OrbitControlsImpl|null>;
 type Transition = SwitchTransition;
 type ScreenFx = {mode:TransitionMode;start:number;duration:number}|null;
 /** User Timing marks for profiling cold load and switches; they cost nothing without an observer. */
 const mark=(name:string)=>{try{performance.mark(`storm:${name}`);}catch{}};
 mark("hardware-chunk");
+const savesData=()=>!!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;
+const isRust=(gl:object)=>"isRustRenderer" in gl;
+const cueNow=(kind:SwordCue["kind"]):SwordCue=>({kind,start:performance.now()});
 
 function initialHardware() {
   const rig=new URLSearchParams(location.search).get("rig");
   return HARDWARE_PROFILES.find(profile=>profile.id===rig) ?? hardwareProfile(readStoredSetting(HARDWARE_STORAGE_KEY));
 }
+
+const wantsRust=()=>new URLSearchParams(location.search).get("renderer")!=="webgl"&&"gpu" in navigator&&!!navigator.gpu;
 
 export function preloadHardware() {
   const chosen=initialHardware();
@@ -42,6 +61,14 @@ export function preloadHardware() {
   // Only the computer the visitor will see first; the others queue once it is ready,
   // so they never compete with it for bandwidth or parse time.
   useGLTF.preload(chosen.id==="classic"&&soft?ROUNDED_MAC_ASSET:chosen.asset);
+  // If the desk still had to wait for its oak on the first render, React would hold the whole scene
+  // back for 300 ms (its Suspense throttle), long after the picture had arrived.
+  useLoader.preload(THREE.ImageLoader,OAK_URL);
+  // Whichever renderer it will be, its code comes along now.
+  if(wantsRust())void import("./gpuBridge").then(module=>module.loadDesk()).catch(()=>{});
+  else void import("./webglRenderer").catch(()=>{});
+  if(chosen.id==="spatial")void loadGlasses().catch(()=>{});
+  if(new URLSearchParams(location.search).has("coffee"))void loadCup().catch(()=>{});
 }
 
 // Start parsing the first model as soon as this code arrives, in parallel with Canvas setup.
@@ -61,67 +88,83 @@ function useSceneMotion(active:boolean) {
   return {moving:active&&visible&&!osReduced&&!reduced,reduced:osReduced||reduced};
 }
 
-/** Local Blender assets, including clickable laptop keycaps. No network textures or fonts. */
-function HardwareModel({ tower, profile, onInteractionChange, enabled, reveal, spin }: { tower:boolean; profile: HardwareProfile; onInteractionChange: (active:boolean) => void; enabled:boolean; reveal:{value:number;outgoing?:{value:number}}; spin:boolean }) {
-  const {scene:cached} = useGLTF(profile.asset);
-  const {gl,invalidate} = useThree();
-  const prepared=React.useMemo(()=>{
-    const scene=cached.clone(true),materials=new Map<THREE.Material,THREE.Material>();
-    // Keep the tower separate from the monitor when batching static meshes.
-    if(profile.id==="rgb") for(const child of [...scene.children]){
-      if(/Custom[ _]RTX[ _]workstation/i.test(child.name)!==tower)scene.remove(child);
-      else if(tower){
-        child.position.set(TOWER.x,DESK_Y+TOWER.footOffset*TOWER.scale,TOWER.z);
-        child.rotation.y=TOWER.yaw;
-        child.scale.setScalar(TOWER.scale);
-      }
+type Reveal={value:number;outgoing?:{value:number}};
+/**
+ * One draggable part of a computer, ready to draw: its own batched meshes and dissolving materials.
+ * Built once per rig and kept, so neither a switch nor a tidy desk builds or uploads anything again.
+ */
+function prepareModel(cached:THREE.Group,profile:HardwareProfile,part:number,reveal:Reveal,gl:THREE.WebGLRenderer){
+  const scene=cached.clone(false),materials=new Map<THREE.Material,THREE.Material>(),pictures=new Map<THREE.Texture["source"],THREE.Texture>();
+  // Each part batches its own static meshes, so it can move on its own.
+  const place=rigParts(profile.id)[part].place;
+  for(const source of cached.children){
+    if(rigPartIndex(profile.id,source.name)!==part)continue;
+    const child=source.clone(true);scene.add(child);
+    if(place){
+      child.position.set(place.x,localDeskY(profile.id)+place.footOffset*place.scale,place.z);
+      child.rotation.set(0,place.yaw,0);
+      child.scale.setScalar(place.scale);
     }
-    scene.traverse(object=>{if(object instanceof THREE.Mesh){
-      const copy=(source:THREE.Material)=>{
-        if(!materials.has(source)){const owned=source.clone();addPixelDissolve(owned,reveal);materials.set(source,owned);}
-        return materials.get(source)!;
-      };
-      object.material=Array.isArray(object.material)?object.material.map(copy):copy(object.material);
-    }});
-    // Ivory case and bezel get a moulded-plastic stipple; one tiny shared normal map.
-    if(profile.id==="classic"){seamlessCrtBezel(scene);seatSideVents(scene);addMouldedPlastic(scene,/^ivory$/i);}
-    const rotors=prepareFanRotors(scene);mergeStaticMeshes(scene);
-    const lights=profile.id==="rgb" ? [...materials.values()].filter((m):m is THREE.MeshStandardMaterial=>
-      m instanceof THREE.MeshStandardMaterial && /^(teal|violet|pink)/i.test(m.name)) : [];
-    lights.forEach((m,i)=>{
-      m.color.setScalar(.012);
-      m.emissive.setHSL(.48+i*.17,1,.49);
-      m.emissiveIntensity=2.4;
-    });
-    return {scene,materials,rotors,lights};
-  },[cached,reveal,profile.id,tower]);
+  }
+  // The exporter writes one texture per material even when they show the same picture: upload it once.
+  const shared=(map:THREE.Texture|null)=>{if(map&&!pictures.has(map.source))pictures.set(map.source,map);return map&&pictures.get(map.source)!;};
+  scene.traverse(object=>{if(object instanceof THREE.Mesh){
+    const copy=(source:THREE.Material)=>{
+      // Photographed parts (bake_card.py) carry their own light: show the picture as it is.
+      // A "glow" is the picture of their light alone, laid over them in the build's current colour.
+      const glow=source.name.startsWith("glow"),picture=(glow||source.name.startsWith("photo"))&&source instanceof THREE.MeshStandardMaterial;
+      if(!materials.has(source)){const owned=picture?new THREE.MeshBasicMaterial({name:source.name,map:shared(source.map),toneMapped:false,...glow&&{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}}):source.clone();
+        if(picture&&source.map)source.map.anisotropy=8;addPixelDissolve(owned,reveal);materials.set(source,owned);}
+      return materials.get(source)!;
+    };
+    object.material=Array.isArray(object.material)?object.material.map(copy):copy(object.material);
+  }});
+  // Ivory case and bezel get a moulded-plastic stipple; one tiny shared normal map.
+  if(profile.id==="classic"){seamlessCrtBezel(scene);seatSideVents(scene);addMouldedPlastic(scene,/^ivory$/i);}
+  const rotors=prepareFanRotors(scene);mergeStaticMeshes(scene);
+  const dressing=profile.id==="rgb"?dressWorkstation(scene):null;
+  dressing?.materials.forEach(material=>{addPixelDissolve(material,reveal);materials.set(material,material);});
+  const lights=profile.id==="rgb" ? [...materials.values()].filter((m):m is THREE.MeshStandardMaterial=>
+    m instanceof THREE.MeshStandardMaterial && /^(teal|violet|pink)/i.test(m.name)) : [];
+  const glows=(["teal","violet","pink"] as const).flatMap((tone,i)=>[...materials.values()].flatMap(m=>m instanceof THREE.MeshBasicMaterial&&m.name==="glow "+tone?[{m,i}]:[]));
+  lights.forEach((m,i)=>{
+    m.color.setScalar(.012);
+    m.emissive.setHSL(.48+i*.17,1,.49);
+    // The Rust shader compresses each glow itself; WebGL's film curve would bleach it.
+    m.emissiveIntensity=isRust(gl)?2.4:1.05;
+  });
+  // Metal and glass catch the studio strips; matte plastics stay soft.
+  scene.traverse(object=>{
+    if(!(object instanceof THREE.Mesh))return;
+    const used=Array.isArray(object.material)?object.material:[object.material];
+    // Unlit parts are lights and glowing coolant. As casters, their moving vertices would redraw the shadow every frame.
+    object.castShadow=!/[ _]blade[ _]\d+$/.test(object.name)&&!used.some(material=>material.transparent||material instanceof THREE.MeshBasicMaterial);
+    object.receiveShadow=true;
+    for(const material of used)if(material instanceof THREE.MeshStandardMaterial)material.envMapIntensity=material.metalness>.4||material.transparent||material.roughness<.25?1.45:.75;
+  });
+  return {scene,materials,rotors,lights,glows,dressing,lit:false};
+}
+type Model=ReturnType<typeof prepareModel>;
+
+/** Local Blender assets, including clickable laptop keycaps. No network textures or fonts. */
+function HardwareModel({model:prepared,onInteractionChange,enabled,spin,shown}:{model:Model;shown:React.RefObject<boolean>;onInteractionChange:(active:boolean)=>void;enabled:boolean;spin:boolean}) {
+  const {gl,invalidate} = useThree();
   const {scene,rotors}=prepared;
-  React.useEffect(()=>()=>{prepared.materials.forEach(material=>material.dispose());disposeMergedGeometry(prepared.scene);},[prepared]);
   useFrame((_,delta)=>{
-    if(spin)prepared.lights.forEach((m,i)=>m.emissive.setHSL(.48+i*.17+Math.sin(performance.now()*.00063)*.105,1,.49));
-    if(spin)rotors.forEach((rotor,i)=>{rotor.rotation.z+=Math.min(delta,.08)*(i%2?-7:9);});
+    if(!shown.current)return;
+    const now=performance.now(),rush=prepared.dressing?.rush(now)??0;
+    prepared.dressing?.update(now,spin);
+    const hue=(i:number)=>THREE.MathUtils.lerp(.48+i*.17+(spin?Math.sin(now*.00063)*.105:0),1.02+i*.03,rush);
+    // Driven past 1, the brightest part of each LED clips towards white and its falloff keeps the colour.
+    if(spin||!prepared.lit){prepared.glows.forEach(({m,i})=>m.color.setHSL(hue(i),1,.53).multiplyScalar(1.9+rush*.5));prepared.lit=true;}
+    if(!spin)return;
+    // Pushed, every light drifts up through magenta into a hot orange.
+    prepared.lights.forEach((m,i)=>m.emissive.setHSL(hue(i),1,.49+rush*.08*Math.sin(now*.021)));
+    rotors.forEach((rotor,i)=>{rotor.rotation.z+=Math.min(delta,.08)*(i%2?-7:9)*(1+rush*2.2);});
   });
   const press = React.useRef<{ object: THREE.Object3D; y: number; key: string; pointer: number; x: number; cy: number; capture: {releasePointerCapture(id:number):void} | null } | null>(null);
   const latestInteraction = React.useRef(onInteractionChange);
   React.useEffect(() => {latestInteraction.current=onInteractionChange;},[onInteractionChange]);
-  React.useLayoutEffect(() => {
-    scene.traverse(object => {
-      if(object instanceof THREE.Mesh) {
-        const materials=Array.isArray(object.material)?object.material:[object.material];
-        object.castShadow=!/[ _]blade[ _]\d+$/.test(object.name)&&!materials.some(material=>material.transparent);
-        object.receiveShadow=true;
-        // Metal and glass catch the studio strips; matte plastics stay soft.
-        for(const material of materials) if(material instanceof THREE.MeshStandardMaterial) material.envMapIntensity=material.metalness>.4||material.transparent||material.roughness<.25?1.45:.75;
-      }
-    });
-    gl.shadowMap.needsUpdate=true;invalidate();
-  },[scene,gl,invalidate]);
-  // Runs before ComputerRig's compile (child effects first), so textures are uploaded by then.
-  React.useEffect(()=>{
-    for(const material of prepared.materials.values())for(const value of Object.values(material)){
-      if(value instanceof THREE.Texture)gl.initTexture(value);
-    }
-  },[gl,prepared]);
   React.useEffect(() => {
     const end = (event?: PointerEvent) => {
       const active=press.current;
@@ -143,7 +186,7 @@ function HardwareModel({ tower, profile, onInteractionChange, enabled, reveal, s
   const publish=()=>window.dispatchEvent(new CustomEvent("storm-hardware-pointer",{detail:{...cursor.current}}));
   const down=(event:ThreeEvent<PointerEvent>)=>{
     let hit:THREE.Object3D|null=event.object;
-    while(hit && !hit.userData.key && !hit.userData.control) hit=hit.parent;
+    while(hit && !hit.userData.key && hit.userData.control!=="trackpad") hit=hit.parent;
     if(!enabled || !hit || (event.pointerType==="mouse" && event.button!==0)) return;
     event.stopPropagation();
     if(press.current) return;
@@ -201,15 +244,25 @@ function ScreenSlot({onSlot,onResized,tapRef,screen,reduced,fx,glass}: {onSlot:(
  * it (the tower when orbiting, the pedestal, a bezel lip) hides it like real geometry. The
  * hole starts opaque black and fades out once the intro has finished, like a screen powering on.
  * The pointer layer above the canvas has the same quad cut out, so clicks there reach the desktop.
+ *
+ * On a curved monitor nothing is pinned as a whole: curvedScreen.ts lays every piece of the desktop
+ * on the glass by itself, and the layer is clipped to the outline of the glass.
  */
-function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,invalidateRef,onSettled}: {screen:ScreenRect;from:ScreenRect;transition:React.RefObject<Transition|null>;pinRef:React.RefObject<HTMLDivElement>;hitRef:React.RefObject<HTMLDivElement>;reduced:boolean;introDone:boolean;invalidateRef:React.RefObject<()=>void>;onSettled:()=>void}) {
-  const {camera,size,invalidate}=useThree();
+/** The bounding box of curved glass, in canvas pixels. */
+type Outline={l:number;r:number;t:number;b:number};
+function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,invalidateRef,onSettled,outlined}: {outlined:React.RefObject<Outline|null>;screen:ScreenRect;from:ScreenRect;transition:React.RefObject<Transition|null>;pinRef:React.RefObject<HTMLDivElement>;hitRef:React.RefObject<HTMLDivElement>;reduced:boolean;introDone:boolean;invalidateRef:React.RefObject<()=>void>;onSettled:()=>void}) {
+  const {camera,gl,size,invalidate}=useThree();
   React.useLayoutEffect(()=>{invalidateRef.current=invalidate;invalidate();},[invalidate,invalidateRef]);
   React.useEffect(()=>{invalidate();},[size,screen,invalidate]);
   const hole=React.useRef<THREE.Mesh>(null!);
   const material=React.useMemo(()=>new THREE.MeshBasicMaterial({color:0x000000,blending:THREE.NoBlending,toneMapped:false,opacity:1}),[]);
   // Rounded like the desktop frame, built at the target panel's size and scaled while easing.
   const geometry=React.useMemo(()=>{
+    if(screen.curve){
+      const plane=new THREE.PlaneGeometry(screen.width,screen.height,56,1),position=plane.getAttribute("position");
+      for(let i=0;i<position.count;i++)position.setZ(i,glassDepth(screen.curve.radius,screen.width/2,position.getX(i)));
+      return plane;
+    }
     const r=screen.radius*screen.width/screen.cssWidth;
     return new THREE.ShapeGeometry(roundedRect(new THREE.Shape(),screen.width/2,screen.height/2,r) as THREE.Shape,8);
   },[screen]);
@@ -217,22 +270,28 @@ function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,inval
   React.useEffect(()=>()=>material.dispose(),[material]);
   const on=React.useRef({since:introDone?-Infinity:Infinity});
   React.useEffect(()=>{on.current.since=introDone?performance.now():Infinity;invalidate();},[introDone,invalidate]);
-  const scratch=React.useMemo(()=>({center:new THREE.Vector3(),target:new THREE.Vector3(),corner:new THREE.Vector3(),normal:new THREE.Vector3(),euler:new THREE.Euler(),last:"",clip:"",settled:0,facing:true}),[]);
+  const scratch=React.useMemo(()=>({center:new THREE.Vector3(),target:new THREE.Vector3(),corner:new THREE.Vector3(),normal:new THREE.Vector3(),euler:new THREE.Euler(),projection:new THREE.Matrix4(),inverse:new THREE.Matrix4(),last:"",clip:"",outline:"",settled:0,tall:0,covered:false,facing:true}),[]);
+  const bend=React.useRef<ReturnType<typeof bendDesktop>|null>(null);
+  React.useEffect(()=>()=>{bend.current?.release();bend.current=null;document.documentElement.removeAttribute("data-screen-close");},[]);
   useFrame(()=>{
     const pin=pinRef.current,frame=pin?.firstElementChild as HTMLElement|null;if(!pin||!frame||!hole.current)return;
     const change=transition.current,t=change?transitionAmount(performance.now(),change.start,reduced,change.duration):1,lerp=THREE.MathUtils.lerp;
     const {center,target,corner,normal,euler}=scratch;
     center.set(...from.position).add(from.offset).lerp(target.set(...screen.position).add(screen.offset),t);euler.set(...screen.rotation);
-    const w=lerp(from.width,screen.width,t)/2,h=lerp(from.height,screen.height,t)/2;
-    const cssWidth=Math.round(lerp(from.cssWidth,screen.cssWidth,t)*10)/10,cssHeight=Math.round(lerp(from.cssHeight,screen.cssHeight,t)*10)/10;
+    const curve=screen.curve;
+    // The picture bends only once the old screen has gone: before that, its flat glass would cover the hollow middle.
+    const bent=curve?THREE.MathUtils.smoothstep(t,.6,1):0,curvature=curve?bent/curve.radius:0,arc=lerp(from.width,screen.arc,t),w=curvature?Math.sin(arc*curvature/2)/curvature:arc/2;
+    const h=lerp(from.height,screen.height,t)/2;
+    camera.updateMatrixWorld();
+    // The desktop is laid out once, at its final size, in the first frame of a switch; from there only the matrix moves.
+    const {cssWidth,cssHeight}=screen;
     // The hole sits a hair in front of the panel's own dark glass mesh.
     normal.set(0,0,1).applyEuler(euler);
     hole.current.position.copy(center).addScaledVector(normal,.004);hole.current.rotation.copy(euler);
-    hole.current.scale.set(w*2/screen.width,h*2/screen.height,1);
+    hole.current.scale.set(w*2/screen.width,h*2/screen.height,curve?bent:1);
     // Screen power-on: opaque black until the intro has finished, then fade to the desktop.
     const lit=reduced?1:THREE.MathUtils.clamp((performance.now()-on.current.since)/450,0,1);
     if(material.opacity!==1-lit){material.opacity=1-lit;if(lit<1)invalidate();}
-    camera.updateMatrixWorld();
     // The camera can orbit all the way round. From behind or edge-on, or with a corner behind
     // the lens, there is no glass to look through: no hole, no desktop underneath, no click-through.
     let facing=corner.copy(camera.position).sub(center).normalize().dot(normal)>FACING_MIN;
@@ -245,15 +304,36 @@ function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,inval
     hole.current.visible=facing&&on.current.since!==Infinity;
     if(facing!==scratch.facing){scratch.facing=facing;pin.style.visibility=facing?"":"hidden";pin.dataset.facing=facing?"1":"0";scratch.last="";}
     if(!facing){if(scratch.clip!=="none"&&hitRef.current){scratch.clip="none";hitRef.current.style.clipPath="none";}return;}
-    const transform=quadMatrix3d(cssWidth,cssHeight,quad),key=`${cssWidth}x${cssHeight}${transform}`;
+    let outline="",box:Outline|null=null;
+    const layer=pin.parentElement!;
+    if(curve){
+      const eye=camera.position;
+      const panel:Panel={center:[center.x,center.y,center.z],arc,height:h*2,curvature,cssWidth,cssHeight};
+      const view:View={matrix:scratch.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,inverse:scratch.inverse.copy(scratch.projection).invert().elements,eye:[eye.x,eye.y,eye.z],width:size.width,height:size.height};
+      if(!bend.current){bend.current=bendDesktop(frame);layer.dataset.bent="";pin.style.transform="";}
+      frame.style.width=`${cssWidth}px`;frame.style.height=`${cssHeight}px`;
+      bend.current.draw(panel,view,gl.domElement);
+      const edge=glassOutline(panel,view),px=edge.map(p=>p[0]),py=edge.map(p=>p[1]);
+      box={l:Math.min(...px),r:Math.max(...px),t:Math.min(...py),b:Math.max(...py)};
+      quad.splice(0,4,...edge);
+      outline=`polygon(${edge.map(([x,y])=>`${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")})`;
+    }else if(bend.current){bend.current.release();bend.current=null;delete layer.dataset.bent;scratch.last="";}
+    outlined.current=box;
+    // Zoomed in this far, the page's own name would lie over the desktop's menu bar.
+    const covered=Math.min(...quad.map(p=>p[0]))<300&&Math.min(...quad.map(p=>p[1]))<96&&!isWorn();
+    if(covered!==scratch.covered){scratch.covered=covered;document.documentElement.toggleAttribute("data-screen-close",covered);}
+    if(outline!==scratch.outline){scratch.outline=outline;layer.style.clipPath=outline;}
+    const transform=curve?"":flatPin(cssWidth,cssHeight,quad)??quadMatrix3d(cssWidth,cssHeight,quad),key=`${cssWidth}x${cssHeight}${curve?outline:transform}`;
     const clip=hole.current.visible?`polygon(evenodd,0 0,${size.width}px 0,${size.width}px ${size.height}px,0 ${size.height}px,0 0,${quad.map(([x,y])=>`${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")},${quad[0][0].toFixed(1)}px ${quad[0][1].toFixed(1)}px,0 0)`:"none";
     if(clip!==scratch.clip&&hitRef.current){scratch.clip=clip;hitRef.current.style.clipPath=clip;}
     if(key===scratch.last)return;
     // A WebKit viewport correction is valid only for the quad it was measured on.
     if(pin.parentElement?.style.transform)pin.parentElement.style.transform="";
     scratch.last=key;frame.style.width=`${cssWidth}px`;frame.style.height=`${cssHeight}px`;pin.style.transform=transform;
-    // The desktop re-clamps its windows once, at the final size.
-    if(t>=1&&cssWidth!==scratch.settled){scratch.settled=cssWidth;queueMicrotask(onSettled);}
+    if(cssWidth!==scratch.settled){
+      if(scratch.settled){frame.style.setProperty("--ghost-x",String(cssWidth/scratch.settled));frame.style.setProperty("--ghost-y",String(cssHeight/scratch.tall));}
+      scratch.settled=cssWidth;scratch.tall=cssHeight;queueMicrotask(onSettled);
+    }
   });
   return <mesh ref={hole} geometry={geometry} material={material} renderOrder={-1} visible={false}/>;
 }
@@ -275,7 +355,7 @@ function StudioEnvironment(){
     card("#ffffff",1.8,[4,1,-3],[0,-Math.PI/2,0],[1.2,6]);
     card("#ffe6c4",1.1,[0,1.5,6],[0,Math.PI,0],[8,1.2]);
     card("#0b0c0e",1,[0,-3,0],[-Math.PI/2,0,0],[20,20]);
-    const pmrem=new THREE.PMREMGenerator(gl),target=pmrem.fromScene(studio,0,.1,100,{size:128});
+    const pmrem=(gl as WebGLDeskRenderer).reflections(),target=pmrem.fromScene(studio,0,.1,100,{size:128});
     const previous=scene.environment;scene.environment=target.texture;invalidate();
     return()=>{scene.environment=previous;target.dispose();pmrem.dispose();geometry.dispose();materials.forEach(material=>material.dispose());};
   },[gl,scene,invalidate]);
@@ -341,6 +421,8 @@ function SceneFraming({controlsRef,active,home,reduced,rig,coffee,screen,from,tr
 }) {
   const {camera,size,invalidate}=useThree();
   const aspect=framingAspect(size.width/Math.max(1,size.height));
+  // Read, not followed: `screen` changes with the page whenever the worn view depends on it.
+  const page=React.useRef(size);React.useLayoutEffect(()=>{page.current=size;},[size]);
   const flight=React.useRef<{from:THREE.Vector3;to:THREE.Vector3;start:number}|null>(null);
   const mounted=React.useRef(false);
   const pivot=React.useMemo(()=>new THREE.Vector3(),[]);
@@ -348,7 +430,8 @@ function SceneFraming({controlsRef,active,home,reduced,rig,coffee,screen,from,tr
   React.useEffect(()=>{
     const controls=controlsRef.current;
     if(!controls||!active)return;
-    const view=frontCamera(aspect,rig,coffee);
+    // Through the glasses the panel is closer, and stays so after a resize or a tidy desk.
+    const view=rig==="spatial"&&isWorn()?wornCamera(page.current.width,page.current.height):frontCamera(aspect,rig,coffee);
     const to=new THREE.Vector3(...view.position).sub(new THREE.Vector3(...view.target));
     controls.maxDistance=Math.max(24,to.length()*1.5);
     if(!mounted.current||reduced){
@@ -584,7 +667,7 @@ function FxDriver({transition,reduced,intro,introDone,onFirstFrame}:{transition:
  * canvas after toolbar or visual-viewport changes. This compares the projected glass with
  * the live screen's DOM rect after each resize and corrects size or offset when they differ.
  */
-function ScreenAlignmentGuard({overlayRef,screen,transition}:{overlayRef:React.RefObject<HTMLDivElement>;screen:ScreenRect;transition:React.RefObject<Transition|null>}) {
+function ScreenAlignmentGuard({overlayRef,screen,transition,outlined}:{outlined:React.RefObject<Outline|null>;overlayRef:React.RefObject<HTMLDivElement>;screen:ScreenRect;transition:React.RefObject<Transition|null>}) {
   const {camera,gl,size,setSize,invalidate}=useThree();
   const retry=React.useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const checkRef=React.useRef<()=>void>(()=>{});
@@ -600,20 +683,21 @@ function ScreenAlignmentGuard({overlayRef,screen,transition}:{overlayRef:React.R
     if(canvas.width<2||canvas.height<2)return;
     if(Math.abs(canvas.width-size.width)>1||Math.abs(canvas.height-size.height)>1){setSize(canvas.width,canvas.height,canvas.top,canvas.left);invalidate();return;}
     camera.updateMatrixWorld();
-    const [x,y,z]=screen.position,w=screen.width/2,h=screen.height/2,box={l:Infinity,r:-Infinity,t:Infinity,b:-Infinity};
+    const [x,y,z]=screen.position,w=screen.width/2,h=screen.height/2,glass=outlined.current,box={l:Infinity,r:-Infinity,t:Infinity,b:-Infinity};
     for(const [dx,dy] of [[-w,-h],[w,-h],[w,h],[-w,h]]){
       const p=new THREE.Vector3(x+dx,y+dy,z).add(screen.offset).project(camera);
       const px=canvas.left+(p.x+1)/2*canvas.width,py=canvas.top+(1-p.y)/2*canvas.height;
       box.l=Math.min(box.l,px);box.r=Math.max(box.r,px);box.t=Math.min(box.t,py);box.b=Math.max(box.b,py);
     }
+    if(glass){box.l=canvas.left+glass.l;box.r=canvas.left+glass.r;box.t=canvas.top+glass.t;box.b=canvas.top+glass.b;}
     overlay.style.transform="";
-    const actual=frame.getBoundingClientRect();
+    const actual=(glass&&bentRect(frame))||frame.getBoundingClientRect();
     if(actual.width<2)return;
     const k=(box.r-box.l)/actual.width,dx=box.l-actual.left*k+overlay.getBoundingClientRect().left*(k-1),dy=box.t-actual.top*k+overlay.getBoundingClientRect().top*(k-1);
     const drift=Math.max(Math.abs(box.l-actual.left),Math.abs(box.t-actual.top),Math.abs(box.r-actual.right),Math.abs(box.b-actual.bottom));
     overlay.dataset.alignDrift=drift.toFixed(2);
     if(drift>1.5)overlay.style.transform=`translate(${dx}px,${dy}px) scale(${k})`;
-  },[overlayRef,gl,size,setSize,camera,screen,transition,invalidate]);
+  },[overlayRef,gl,size,setSize,camera,screen,transition,invalidate,outlined]);
   React.useLayoutEffect(()=>{checkRef.current=check;},[check]);
   React.useEffect(()=>{
     let timer:ReturnType<typeof setTimeout>|undefined;
@@ -631,7 +715,7 @@ function ScreenAlignmentGuard({overlayRef,screen,transition}:{overlayRef:React.R
 /** One level desk for every computer; only its finish blends during a switch. */
 function SharedDesk({current,previous,transition,reduced,reveal}:{current:HardwareProfile;previous:HardwareProfile|null;transition:React.RefObject<Transition|null>;reduced:boolean;reveal:{value:number;outgoing:{value:number}}}) {
   const material=React.useRef<THREE.MeshStandardMaterial>(null!);
-  const oak=useLoader(THREE.ImageLoader,"/aged-oak.jpg");
+  const oak=useLoader(THREE.ImageLoader,OAK_URL);
   const surface=React.useMemo(()=>workbenchFinish(oak),[oak]);
   const slab=React.useMemo(()=>{
     const geometry=new RoundedBoxGeometry(...DESK_SLAB.size,3,.032);
@@ -649,7 +733,12 @@ function SharedDesk({current,previous,transition,reduced,reveal}:{current:Hardwa
   },[]);
   React.useEffect(()=>()=>{surface.dispose();slab.dispose();},[surface,slab]);
   // The desk materialises with the first computer, then stays.
-  React.useLayoutEffect(()=>{addPixelDissolve(material.current,reveal);material.current.needsUpdate=true;},[reveal]);
+  const studio=useThree(state=>state.scene);
+  React.useLayoutEffect(()=>{
+    // WebGL only: at this low angle the studio's full reflection lays a grey haze over the oak and the mat.
+    material.current.envMap=studio.environment;material.current.envMapIntensity=.3;
+    addPixelDissolve(material.current,reveal);material.current.needsUpdate=true;
+  },[reveal,studio]);
   const colors=React.useMemo(()=>({from:new THREE.Color(DESK_COLORS[(previous??current).id]),to:new THREE.Color(DESK_COLORS[current.id])}),[current,previous]);
   useFrame(()=>{
     const change=transition.current,t=change?transitionAmount(performance.now(),change.start,reduced,change.duration):1;
@@ -658,7 +747,8 @@ function SharedDesk({current,previous,transition,reduced,reveal}:{current:Hardwa
   return <mesh receiveShadow position={DESK_SLAB.center} geometry={slab}><meshStandardMaterial map={surface} ref={material} color={DESK_COLORS[current.id]} roughness={.7}/></mesh>;
 }
 
-type Placement = { display: THREE.Vector3; tower: THREE.Vector3 };
+/** How far each part has been dragged, in world units. Part 0 carries the live screen. */
+type Placement = THREE.Vector3[];
 /** The glass and its hit region follow the same translation as the case. Heavy
  * hardware pushes peripherals, but the mouse cannot knock a monitor over. */
 function CaseBody({body,desk,physics,interaction,offset,scale,enabled,reset,children}:{
@@ -668,7 +758,10 @@ function CaseBody({body,desk,physics,interaction,offset,scale,enabled,reset,chil
   const drag=useDeskDrag(desk,{width:body.halfX*2,depth:body.halfZ*2,angle:0},physics,interaction,true,true);
   const down=(event:ThreeEvent<PointerEvent>)=>{
     if(!enabled)return;
+    // A tap can land on a control inside the case: look through the glass, but not through metal.
+    const solid=event.intersections.find(({object})=>object instanceof THREE.Mesh&&!(object.material as THREE.Material).transparent)?.object;
     drag.begin(event,{
+      onTap:()=>pressWorkstationControl(solid),
       onTravel:()=>{
         const p=drag.groupRef.current!.position;
         offset.set((p.x-body.x)*scale,0,(p.z-body.z)*scale);
@@ -684,43 +777,65 @@ function CaseBody({body,desk,physics,interaction,offset,scale,enabled,reset,chil
   </group>;
 }
 
-/** Retains loaded cases, but only active/transition peripherals need scene resources. */
-function ComputerRig({coffee,placement,reset,loading,profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {coffee:boolean;placement:Placement;reset:()=>void;loading:boolean;home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
+const webgl=async(options:unknown)=>(await import("./webglRenderer")).webglRenderer(options as THREE.WebGLRendererParameters);
+
+/** Runs `work` once the page has nothing better to do, and soon enough in any case. */
+function whenIdle(work:()=>void,after=700){
+  let id=0;
+  const timer=setTimeout(()=>{if(typeof requestIdleCallback==="function")id=requestIdleCallback(work,{timeout:1500});else work();},after);
+  return()=>{clearTimeout(timer);if(id)cancelIdleCallback(id);};
+}
+const MUTE=()=>false;
+type Warmable={prepare?:(root:THREE.Object3D)=>Promise<void>};
+
+/**
+ * One computer with its keyboard, mouse and cup. Once loaded it stays mounted and uploaded, hidden,
+ * so a switch only has to change which one is visible.
+ */
+function ComputerRig({coffee,brewing,placement,reset,loading,profile,current,previous,transition,onReady,interaction,moving,reduced,home}: {coffee:boolean;/** The next switch may show its cup: build it now. */brewing:boolean;placement:Placement;reset:()=>void;loading:boolean;home:number;profile:HardwareProfile;current:string;previous:string|null;transition:React.RefObject<Transition|null>;onReady:(asset:string)=>void;interaction:(active:boolean)=>void;moving:boolean;reduced:boolean}) {
   const root=React.useRef<THREE.Group>(null!);
   const {gl,camera,scene:world,invalidate}=useThree();
+  const {scene:cached}=useGLTF(profile.asset);
   const reveal=React.useMemo(()=>({value:0,outgoing:{value:0}}),[]);
+  const models=React.useMemo(()=>rigParts(profile.id).map((_,part)=>prepareModel(cached,profile,part,reveal,gl)),[cached,profile,reveal,gl]);
+  React.useEffect(()=>()=>models.forEach(model=>{model.materials.forEach(material=>material.dispose());disposeMergedGeometry(model.scene);model.dressing?.dispose();}),[models]);
   const warmPhase=React.useRef<"compile"|"upload"|"ready">("compile");
   const warmTimer=React.useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
-  // Stable identity: a new one would re-run the rig's shader warm-up and hide it again.
-  const compiled=React.useCallback(()=>{
-    if(warmPhase.current!=="compile")return;
-    mark(`compiled:${profile.id}`);warmPhase.current="upload";invalidate();
-  },[invalidate,profile.id]);
   React.useEffect(()=>()=>clearTimeout(warmTimer.current),[]);
   const alignment=React.useMemo(()=>rigAlignment(profile),[profile]);
   const bodies=React.useMemo(()=>alignedDeskObstacles(profile),[profile]);
   const physics=React.useMemo<DeskWorld>(()=>new Map([["pedestal",switchObstacle(profile)]]),[profile]);
+  /** A cup that has not been earned yet must not stop the mouse. */
+  const elsewhere=React.useMemo<DeskWorld>(()=>new Map(),[]);
   const desk=React.useMemo(()=>{
     const {offset,scale}=alignment,[cx,,cz]=DESK_SLAB.center,hx=DESK_SLAB.size[0]/2-.05,hz=DESK_SLAB.size[2]/2-.05;
     return {minX:(cx-hx-offset.x)/scale,maxX:(cx+hx-offset.x)/scale,minZ:(cz-hz-offset.z)/scale,maxZ:(cz+hz-offset.z)/scale};
   },[alignment]);
   const pad=React.useMemo(()=>({minX:profile.bounds[0],maxX:profile.bounds[1],minZ:profile.bounds[2],maxZ:profile.bounds[3]}),[profile]);
   const shown=profile.asset===current||profile.asset===previous;
-  React.useLayoutEffect(()=>{
-    // Peripherals remount at their original positions on a hardware swap.
-    if(!shown){placement.display.set(0,0,0);placement.tower.set(0,0,0);}
-  },[placement,shown]);
-  // Compile the whole rig (case, keyboard, mouse, contact shadow) against the studio's lights and
-  // environment, not just the GLB: compile walks hidden objects, so the root can stay invisible.
-  // It runs after the layout effects that attach each material's dissolve, so the keys match.
+  const visible=React.useRef(shown);
+  React.useLayoutEffect(()=>{visible.current=shown;},[shown]);
+  /** `tidy` puts hardware the visitor moved back in its place, `visit` pours a new cup; both happen after the rig has left. */
+  const touched=React.useRef(false),[tidy,setTidy]=React.useState(0),[visit,setVisit]=React.useState(0),[cup,setCup]=React.useState(coffee&&shown&&!!Cappuccino);
+  const interacting=React.useCallback((busy:boolean)=>{if(busy)touched.current=true;interaction(busy);},[interaction]);
   React.useEffect(()=>{
-    let cancelled=false;
-    void compileScene(gl,root.current,camera,world).then(()=>{if(!cancelled)compiled();});
-    return()=>{cancelled=true;};
-  },[gl,camera,world,compiled,shown]);
+    if(shown)return;
+    // The glasses hang their panel in front of the visitor by moving it: that ends with the visit.
+    if(!touched.current)placement.forEach(offset=>offset.set(0,0,0));
+    return whenIdle(()=>{
+      if(touched.current){touched.current=false;placement.forEach(offset=>offset.set(0,0,0));setTidy(value=>value+1);}
+      if(cup)setVisit(value=>value+1);
+    });
+  },[shown,placement]);// eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(()=>{
+    let left=false;
+    const pour=()=>void loadCup().then(()=>{if(!left)setCup(true);},()=>{});
+    const cancel=coffee&&shown?pour():brewing?whenIdle(pour):undefined;
+    return()=>{left=true;cancel?.();};
+  },[coffee,shown,brewing]);
+  const parts=`${tidy}|${visit}|${cup}|${home}`;
+  // Every part dissolves with the case, using its own materials.
   React.useLayoutEffect(()=>{
-    if(!shown)return;
-    // Peripherals and the desk dissolve with the case, using their owned materials.
     root.current.traverse(object=>{if(object instanceof THREE.Mesh){
       const materials=Array.isArray(object.material)?object.material:[object.material];
       for(const material of materials)if(material.customProgramCacheKey()!=="storm-pixel-dissolve-v3"){
@@ -728,12 +843,37 @@ function ComputerRig({coffee,placement,reset,loading,profile,current,previous,tr
       }
     }});
     gl.shadowMap.needsUpdate=true;
-  },[shown,gl,reveal,home]);
+  },[parts,gl,reveal]);
+  // A hidden computer must not catch the pointer, nor cost a ray test per triangle on every move.
+  React.useLayoutEffect(()=>{
+    if(shown)return;
+    const muted:[THREE.Object3D,THREE.Object3D["raycast"]|undefined][]=[];
+    root.current.traverse(object=>{muted.push([object,Object.hasOwn(object,"raycast")?object.raycast:undefined]);object.raycast=MUTE as never;});
+    return()=>{for(const [object,own] of muted)if(own)object.raycast=own;else delete (object as Partial<THREE.Object3D>).raycast;};
+  },[shown,parts]);
+  /*
+   * Compile the whole rig against the studio's lights and environment, then upload it. compile walks hidden
+   * objects, so the root can stay invisible; it runs after the layout effect above, so the keys match.
+   */
+  React.useEffect(()=>{
+    let cancelled=false;
+    const upload=(gl as unknown as Warmable).prepare;
+    if(!upload)root.current.traverse(object=>{if(object instanceof THREE.Mesh)for(const material of [object.material].flat())for(const value of Object.values(material))if(value instanceof THREE.Texture)gl.initTexture(value);});
+    void compileScene(gl,root.current,camera,world).then(async()=>{
+      if(cancelled)return;
+      mark(`compiled:${profile.id}`);
+      if(upload)await upload(root.current);
+      if(cancelled||warmPhase.current!=="compile")return;
+      if(upload){warmPhase.current="ready";gl.shadowMap.needsUpdate=true;onReady(profile.asset);}
+      else warmPhase.current="upload";
+      invalidate();
+    });
+    return()=>{cancelled=true;};
+  },[gl,camera,world,invalidate,onReady,profile,parts]);
   useFrame(()=>{
     if(warmPhase.current!=="ready"){
-      // Only WebGL uploads through a zero-opacity draw. WebGPU ignores those
-      // draws, so keep its scene graph hidden until the actual reveal.
-      root.current.visible=warmPhase.current==="upload" && gl instanceof THREE.WebGLRenderer;
+      // WebGL uploads through one draw that discards every fragment.
+      root.current.visible=warmPhase.current==="upload";
       reveal.value=0;reveal.outgoing.value=0;
       if(warmPhase.current==="upload"&&warmTimer.current===undefined){
         const casters:THREE.Mesh[]=[];
@@ -759,23 +899,23 @@ function ComputerRig({coffee,placement,reset,loading,profile,current,previous,tr
   const mouse:[number,number,number]=[profile.mouse[0],alignment.deskY,profile.mouse[2]];
   const screen=profile.screen.position;
   return <group ref={root} position={alignment.offset} scale={alignment.scale} visible={false}>
-    {bodies.map((body,i)=><CaseBody key={home+"-"+i+"-"+shown} body={body} desk={desk} physics={physics} interaction={interaction}
-      scale={alignment.scale} offset={i===0?placement.display:placement.tower} reset={reset}
+    {bodies.map((body,i)=><CaseBody key={home+"-"+i+"-"+tidy} body={body} desk={desk} physics={physics} interaction={interacting}
+      scale={alignment.scale} offset={placement[i]} reset={reset}
       enabled={shown&&!loading&&profile.asset===current&&!transition.current}>
       {/* Shadows have no pointer surface of their own. */}
-      {shown&&<ContactShadow body={body} deskY={alignment.deskY} reveal={reveal}/>}
+      <ContactShadow body={body} deskY={alignment.deskY} reveal={reveal}/>
       <group position={screen} quaternion={alignment.rotation}>
         <group position={[-screen[0],-screen[1],-screen[2]]}>
-          <HardwareModel tower={i===1} profile={profile} onInteractionChange={interaction} reveal={reveal} enabled={warmPhase.current==="ready"&&profile.asset===current&&!transition.current} spin={moving&&profile.id==="rgb"&&shown}/>
+          <HardwareModel model={models[i]} shown={visible} onInteractionChange={interacting} enabled={warmPhase.current==="ready"&&profile.asset===current&&!transition.current} spin={moving&&profile.id==="rgb"&&shown}/>
         </group>
       </group>
     </CaseBody>)}
-    {shown&&<React.Fragment key={home}>
-      {coffee&&<Cappuccino desk={desk} physics={physics} interaction={interaction} scale={alignment.scale}
-        origin={[(3.71-alignment.offset.x)/alignment.scale,alignment.deskY,(1.94-alignment.offset.z)/alignment.scale]}/>}
-      {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} bounds={desk} physics={physics} onInteractionChange={interaction}/>}
-      {profile.id!=="laptop"&&<RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} shape={profile.id==="rgb"?"ergo":"box"} physics={physics} onInteractionChange={interaction}/>}
-    </React.Fragment>}
+    <React.Fragment key={home+"-"+tidy}>
+      {cup&&Cappuccino&&<group visible={coffee}><Cappuccino key={visit} waiting={!coffee||!shown} desk={desk} physics={coffee?physics:elsewhere} interaction={interacting} scale={alignment.scale} rig={profile.id} moving={moving&&shown} reduced={reduced}
+        origin={[(CUP_PLACE[profile.id].x-alignment.offset.x)/alignment.scale,alignment.deskY,(CUP_PLACE[profile.id].z-alignment.offset.z)/alignment.scale]}/></group>}
+      {profile.keyboard&&<RetroKeyboard position={keyboard} tone={profile.id==="rgb"?"modern":"classic"} size={peripheralSize(profile.id)} cableEnd={profile.id==="rgb"?[1.02,-.62]:undefined} bounds={desk} physics={physics} onInteractionChange={interacting}/>}
+      {(profile.id==="classic"||profile.id==="rgb")&&<RetroMouse position={mouse} bounds={desk} pad={pad} tone={profile.id==="classic"?"classic":"modern"} size={peripheralSize(profile.id)} shape={profile.id==="rgb"?"ergo":"box"} physics={physics} onInteractionChange={interacting}/>}
+    </React.Fragment>
   </group>;
 }
 
@@ -810,7 +950,6 @@ class RigBoundary extends React.Component<{asset:string;onFailure:(asset:string)
 export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=true}: {onScreenSlot:(slot:HTMLElement,mounted?:boolean)=>void;onScreenTap?:()=>void;
   /** The scene has drawn its first frame, so the page's 2D placeholder can go. */
   onFirstFrame?:()=>void;active?:boolean}) {
-  const isMobile=useIsMobileViewport();
   const [profiles]=React.useState(()=>HARDWARE_PROFILES.map(profile=>profile.id==="classic"&&readStoredSetting("storm-mac-soft-case-v1")==="1"?{...profile,asset:ROUNDED_MAC_ASSET}:profile));
   const [selected,setSelected]=React.useState(()=>initialHardware().id);
   const [current,setCurrent]=React.useState(()=>profiles.find(profile=>profile.id===selected)!);
@@ -820,7 +959,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   const [failed,setFailed]=React.useState<string[]>([]);
   const [requested]=React.useState(()=>new URLSearchParams(location.search).get("renderer"));
   const compare=new URLSearchParams(location.search).has("perf") && (requested==="webgpu" || requested==="webgl");
-  const [rust,setRust]=React.useState(()=>requested!=="webgl" && "gpu" in navigator && !!navigator.gpu);
+  const [rust,setRust]=React.useState(wantsRust);
   const [fallback,setFallback]=React.useState(false);
   const [trial,setTrial]=React.useState(false);
   const [samples,setSamples]=React.useState<Record<string,Result>>({});
@@ -831,12 +970,14 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   /** No WebGL frame is drawn until FirstFrameGate has the first frames' programs linked. */
   const [shadersWarm,setShadersWarm]=React.useState(false);
   const warmed=React.useCallback(()=>setShadersWarm(true),[]);
+  const [sceneCompiled,setSceneCompiled]=React.useState(false);
   const [lightingVersion,setLightingVersion]=React.useState(0);
   const [contextFailed,setContextFailed]=React.useState(false);
   const recoveryAttempts=React.useRef(0);
   const controlsRef=React.useRef<OrbitControlsImpl|null>(null);
   const screenPinRef=React.useRef<HTMLDivElement>(null!),screenLayerRef=React.useRef<HTMLDivElement>(null!),invalidateRef=React.useRef<()=>void>(()=>{});
   const screenResized=React.useCallback(()=>{invalidateRef.current();window.dispatchEvent(new Event("resize"));},[]);
+  const curvedOutline=React.useRef<Outline|null>(null);
   const eventSourceRef=React.useRef<HTMLDivElement>(null!);
   const stageRef=React.useRef<HTMLDivElement>(null!);
   const screenOverlayRef=React.useRef<HTMLDivElement>(null!);
@@ -876,23 +1017,47 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       history.replaceState(history.state,"",url);
     }else writeStoredSetting(HARDWARE_STORAGE_KEY,id);
   },[]);
+  // Requests from outside the canvas: the desktop's menus, the terminal, the timeline by the glasses.
+  React.useEffect(()=>{
+    const order=(id:typeof selected)=>profiles.findIndex(profile=>profile.id===id);
+    const request=(event:Event)=>{
+      const {id}=(event as CustomEvent<{id:typeof selected}>).detail;
+      if(order(id)<0||id===selected)return;
+      pendingMode.current=order(id)<order(selected)?"warp":"scan";setNotice("");select(id);
+    };
+    const brew=()=>setUnlocked(true);
+    window.addEventListener(ERA_REQUEST_EVENT,request);window.addEventListener("storm-coffee",brew);
+    return()=>{window.removeEventListener(ERA_REQUEST_EVENT,request);window.removeEventListener("storm-coffee",brew);};
+  },[profiles,selected,select]);
   const index=profiles.findIndex(profile=>profile.id===selected);
   const available=profiles.filter(profile=>!failed.includes(profile.asset));
   const position=available.findIndex(profile=>profile.id===selected);
   const isLast=position===available.length-1;
-  const following=available[position+1],earlier=available[position-1];
+  const following=available[position+1];
+  // The sword always goes home to the first Mac, however far the visitor has come.
+  const oldest=available[0]?.id==="classic"&&selected!=="classic"?available[0]:undefined;
   const busy=trial||selected!==current.id||!!previous||pulling||intro!=="done";
-  const warm=()=>{if(!following)return;useGLTF.preload(following.asset);setLibrary(value=>value.includes(following.id)?value:[...value,following.id]);};
+  // Two quick taps on empty desk or background tidy up: camera, computer, keyboard, mouse and cup go home.
+  const lastTap=React.useRef({at:-Infinity,x:0,y:0});
+  const tidy=(event:MouseEvent)=>{
+    if(event.type!=="click"||event.button!==0)return;
+    const {at,x,y}=lastTap.current,again=event.timeStamp-at<360&&Math.hypot(event.clientX-x,event.clientY-y)<24;
+    lastTap.current=again?{at:-Infinity,x:0,y:0}:{at:event.timeStamp,x:event.clientX,y:event.clientY};
+    if(again&&!busy)reset();
+  };
+  const load=(id:typeof selected)=>setLibrary(value=>value.includes(id)?value:[...value,id]);
+  const warm=()=>{if(following)load(following.id);};
   const forward=()=>{
     if(busy)return;
-    if(isLast){swordCue.current={kind:"hum",start:performance.now()};setNotice("The sword hums.");return;}
-    mark(`switch-click:${following.id}`);pendingMode.current="scan";setNotice("");select(following.id);
+    if(isLast){swordCue.current=cueNow("hum");setNotice("The sword hums.");return;}
+    mark(`switch-click:${following.id}`);pendingMode.current="scan";setNotice("");select(following.id);findEgg("button");
   };
   const pull=()=>{
-    if(busy||!earlier)return;
-    mark(`switch-click:${earlier.id}`);swordCue.current={kind:"pull",start:performance.now()};setPulling(true);setNotice("");
-    setLibrary(value=>value.includes(earlier.id)?value:[...value,earlier.id]);
-    setTimeout(()=>{pendingMode.current="warp";select(earlier.id);},reduced?0:PULL_RISE_MS);
+    if(busy)return;
+    if(!oldest){swordCue.current=cueNow("rattle");setNotice("The sword will not move.");return;}
+    mark(`switch-click:${oldest.id}`);swordCue.current=cueNow("pull");setPulling(true);setNotice("");
+    load(oldest.id);
+    setTimeout(()=>{pendingMode.current="warp";select(oldest.id);},reduced?0:PULL_RISE_MS);
   };
   const rigFailure=React.useCallback((asset:string)=>{
     setFailed(value=>value.includes(asset)?value:[...value,asset]);
@@ -901,11 +1066,10 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   },[current]);
   const complete=React.useCallback(()=>{
     mark("switch-end");transition.current=null;
-    if(swordCue.current?.kind==="pull"){swordCue.current=null;setUnlocked(true);}
+    if(swordCue.current?.kind==="pull"){swordCue.current=null;setUnlocked(true);findEgg("sword");}
     setPulling(false);setPrevious(null);setScreenFx(null);
     setIntro(value=>value==="revealing"?"done":value);
   },[]);
-  const [sceneCompiled,setSceneCompiled]=React.useState(false);
   React.useEffect(()=>{
     if(intro!=="loading"||!prepared.includes(current.asset)||!sceneCompiled||transition.current)return;
     // Warp in from nothing: no outgoing rig, same blue effect as pulling the sword.
@@ -918,24 +1082,38 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     window.dispatchEvent(new Event("storm-hardware-cancel"));
     const mode=pendingMode.current,duration=mode==="warp"?WARP_MS:TRANSITION_MS,start=performance.now();
     pendingMode.current="scan";HARDWARE_FX.mode.value=mode==="warp"?1:0;
+    setEra(nextProfile.id,mode,reduced?0:duration);
     mark("switch-start");transition.current={from:current.asset,to:nextProfile.asset,start,mode,duration};
     setPrevious(current);setCurrent(nextProfile);setScreenFx({mode,start,duration});
-  },[nextProfile,current,prepared,previous]);
+  },[nextProfile,current,prepared,previous,reduced]);
+  /*
+   * Whatever a press can lead to is loaded, built and uploaded while nothing else happens: first the next
+   * computer, then the one the sword returns to, then the rest. Data Saver waits for the visitor to reach for the button.
+   */
+  const glasses=current.id==="spatial"||previous?.id==="spatial"||selected==="spatial";
+  // Their code comes with their model.
+  React.useEffect(()=>{if(library.includes("spatial"))void loadGlasses().catch(()=>{});},[library]);
+  const ahead=following?.asset;
   React.useEffect(()=>{
-    if(!active||!prepared.includes(current.asset)||library.some(id=>{const asset=profiles.find(profile=>profile.id===id)!.asset;return !prepared.includes(asset)&&!failed.includes(asset);}))return;
-    const next=profiles.find(profile=>!library.includes(profile.id)&&!failed.includes(profile.asset));if(!next)return;
-    const timer=setTimeout(()=>setLibrary(value=>value.includes(next.id)?value:[...value,next.id]),400);
-    return()=>clearTimeout(timer);
-  },[active,prepared,current,library,profiles,failed]);
+    // The network has nothing to do during the intro: the next model can already cross it. Parsing waits.
+    if(sceneCompiled&&ahead&&!savesData())void fetch(ahead,{priority:"low"} as RequestInit).then(response=>response.arrayBuffer()).catch(()=>{});
+  },[sceneCompiled,ahead]);
+  const upcoming=active&&!busy?[following,oldest,...available].find(profile=>profile&&!prepared.includes(profile.asset))?.id:undefined;
+  React.useEffect(()=>{
+    // One at a time: the next one starts when this one is on the GPU.
+    if(!upcoming||savesData())return;
+    return whenIdle(()=>setLibrary(value=>value.includes(upcoming)?value:[...value,upcoming]),150);
+  },[upcoming]);
   const restoreLighting=React.useCallback(()=>setLightingVersion(value=>value+1),[]);
   const recoverContext=React.useCallback(()=>{
     transition.current=null;swordCue.current=null;setPulling(false);setPrevious(null);setPrepared([]);setScreenFx(null);setIntro("loading");
     if(recoveryAttempts.current++===0){setShadersWarm(false);setCanvasVersion(value=>value+1);}else setContextFailed(true);
   },[]);
+  const currentId=current.id;
   const switchRenderer=React.useCallback((next:boolean,failed=false)=>{
     window.dispatchEvent(new Event("storm-hardware-cancel"));
     transition.current=null;swordCue.current=null;setPulling(false);setPrevious(null);
-    setSelected(current.id);setPrepared([]);setScreenFx(null);setIntro("loading");
+    setSelected(currentId);setPrepared([]);setScreenFx(null);setIntro("loading");
     setSceneCompiled(false);setShadersWarm(false);setTrial(false);
     setRust(next);setFallback(failed);setCanvasVersion(v=>v+1);
     if(!failed){
@@ -943,7 +1121,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       url.searchParams.set("renderer",next?"webgpu":"webgl");
       history.replaceState(history.state,"",url);
     }
-  },[current.id]);
+  },[currentId]);
   const factory=React.useCallback(({canvas}:{canvas:unknown})=>rustRenderer(canvas as HTMLCanvasElement,reason=>{
     console.warn("Rust renderer unavailable. Switching to WebGL.",reason);
     switchRenderer(false,true);
@@ -953,15 +1131,15 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
     setTrial(false);
   },[current.id,backend]);
   React.useEffect(()=>{if(!active)setTrial(false);},[active]);
-  const placements=React.useMemo(()=>new Map(profiles.map(p=>[p.id,{
-    display:new THREE.Vector3(),tower:new THREE.Vector3()
-  }])),[profiles]);
+  const placements=React.useMemo(()=>new Map(profiles.map(p=>[p.id,rigParts(p.id).map(()=>new THREE.Vector3())])),[profiles]);
   React.useLayoutEffect(()=>{
-    placements.forEach(({display,tower})=>{display.set(0,0,0);tower.set(0,0,0);});
+    placements.forEach(parts=>parts.forEach(offset=>offset.set(0,0,0)));
   },[placements,home,canvasVersion]);
-  const screen=React.useMemo(()=>({...screenFor(current),offset:placements.get(current.id)!.display}),[current,placements]);
-  const fromScreen=React.useMemo(()=>previous?{...screenFor(previous),offset:placements.get(previous.id)!.display}:screen,[previous,screen,placements]);
-  if(contextFailed)throw new Error("The graphics context could not be restored.");
+  const glassPixels=usePanelPixels();
+  const screenOf=React.useCallback((profile:HardwareProfile)=>({...screenFor(profile),...(profile.id==="spatial"?glassPixels:null),offset:placements.get(profile.id)![0]}),[placements,glassPixels]);
+  const screen=React.useMemo(()=>screenOf(current),[current,screenOf]);
+  const fromScreen=React.useMemo(()=>previous?screenOf(previous):screen,[previous,screen,screenOf]);
+  if(contextFailed)throw new Error("The 3D desk could not be drawn.");
   return <div ref={stageRef} className={`r3f-wrap ${styles.stage}`} data-intro={intro} data-hardware={current.id} data-renderer={rust?"webgpu":"webgl"} data-prepared-models={prepared.length} data-transition={previous?transition.current?.mode??"dissolve":"idle"}>
     <div ref={screenLayerRef} className={styles.screenLayer}>
       {/* Never keyed by hardware: the desktop's DOM host and all app state survive every change. */}
@@ -970,26 +1148,28 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       </div>
     </div>
     <div className={styles.canvas}>
-      <Canvas gl={rust?factory:undefined} key={canvasVersion} frameloop={active&&shadersWarm?"demand":"never"} shadows dpr={isMobile?[1,1.5]:[1,2]} eventSource={eventSourceRef} camera={{position:INITIAL_CAMERA,fov:CAMERA_FOV}} onCreated={state=>{mark("canvas-created");if(location.search.includes("perf"))Object.assign(window,{__stormThree:state});state.gl.shadowMap.autoUpdate=false;state.gl.shadowMap.needsUpdate=true;}}>
+      <Canvas gl={rust?factory:webgl} key={canvasVersion} frameloop={active&&shadersWarm?"demand":"never"} shadows dpr={[1,2]} eventSource={eventSourceRef} camera={{position:INITIAL_CAMERA,fov:CAMERA_FOV}} onPointerMissed={tidy} onCreated={state=>{mark("canvas-created");if(location.search.includes("perf"))Object.assign(window,{__stormThree:state});state.gl.shadowMap.autoUpdate=false;state.gl.shadowMap.needsUpdate=true;}}>
         <StudioLighting key={lightingVersion} rust={rust}/>
         {!rust&&<ContextRecovery onRestore={restoreLighting} onRecover={recoverContext} active={active}/>}
         {profiles.filter(profile=>library.includes(profile.id)).map(profile=><RigBoundary key={profile.asset} asset={profile.asset} onFailure={rigFailure}><React.Suspense fallback={null}>
-          <ComputerRig coffee={coffee||(revealingCoffee&&profile.id===current.id)} reset={reset} placement={placements.get(profile.id)!} loading={intro==="loading"} home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
+          <ComputerRig coffee={coffee||(revealingCoffee&&profile.id===current.id)} brewing={!busy&&(coffee?profile===following||profile===oldest:profile===oldest)} reset={reset} placement={placements.get(profile.id)!} loading={intro==="loading"} home={home} profile={profile} current={current.asset} previous={previous?.asset??null} transition={transition} onReady={ready} interaction={interaction} moving={moving} reduced={reduced}/>
         </React.Suspense></RigBoundary>)}
         <FirstFrameGate onWarm={warmed}/>
         <SceneCompileGate ready={prepared.includes(current.asset)} onCompiled={()=>setSceneCompiled(true)}/>
         <FxDriver transition={transition} reduced={reduced} intro={introReveal} introDone={intro==="done"} onFirstFrame={onFirstFrame}/>
-        <SwordPedestal portalRef={screenOverlayRef} index={index} label={PLAQUE_LABELS[profiles[index].id]} isLast={isLast} rewindTo={earlier?.label} busy={busy} onForward={forward} onPull={pull} onWarm={warm}
+        <SwordPedestal portalRef={screenOverlayRef} index={index} canPull={!!oldest} busy={busy} onForward={forward} onPull={pull} onWarm={warm}
           deskY={DESK_Y} oldDeskY={DESK_Y} scale={1} oldScale={1} transition={transition} cue={swordCue} reduced={reduced} reveal={introReveal}/>
         <TimeWarpFX transition={transition} cue={swordCue} reduced={reduced} deskY={DESK_Y} oldDeskY={DESK_Y} forming={intro==="loading"}/>
         <SharedDesk current={current} previous={previous} transition={transition} reduced={reduced} reveal={introReveal}/>
-        <pointLight position={[4,.5,-.55]} color="#77f7dd" intensity={current.id==="rgb"?1.3:0} distance={2.4}/><pointLight position={[3.5,-.45,-.6]} color="#be91ff" intensity={current.id==="rgb"?.8:0} distance={2}/>
-        <ScreenPin screen={screen} from={fromScreen} transition={transition} pinRef={screenPinRef} hitRef={eventSourceRef} reduced={reduced} introDone={intro==="done"} invalidateRef={invalidateRef} onSettled={screenResized}/>
+        <WorkstationScene active={current.id==="rgb"} leaving={previous?.id==="rgb"} transition={transition} reduced={reduced} moving={moving}/>
+        {glasses&&<React.Suspense fallback={null}><SpatialScene active={current.id==="spatial"} leaving={previous?.id==="spatial"} transition={transition} reduced={reduced} home={home} screen={current.id==="spatial"?screen:fromScreen}/></React.Suspense>}
+        <ScreenPin screen={screen} from={fromScreen} transition={transition} pinRef={screenPinRef} hitRef={eventSourceRef} reduced={reduced} introDone={intro==="done"} invalidateRef={invalidateRef} onSettled={screenResized} outlined={curvedOutline}/>
         <OrbitControls makeDefault ref={controlsRef} enabled={active&&!trial} enableDamping dampingFactor={.1} rotateSpeed={.65} enablePan={false} enableZoom={false} minDistance={3} maxDistance={24} minPolarAngle={Math.PI/4} maxPolarAngle={Math.PI/2.02}/>
         <ZoomGestures controlsRef={controlsRef} stageRef={stageRef} screenRef={screenLayerRef} active={active&&!trial}/>
-        {trial&&<RendererTrial rig={current.id} offset={screen.offset} coffee={coffee} finish={finishTrial}/>}
+        {!busy&&!compare&&<AdaptiveResolution/>}
+        {trial&&<React.Suspense fallback={null}><RendererTrial rig={current.id} offset={screen.offset} coffee={coffee} finish={finishTrial}/></React.Suspense>}
         <SceneFraming rig={current.id} coffee={coffee||revealingCoffee} screen={screen} from={fromScreen} transition={transition} controlsRef={controlsRef} active={active} home={home} reduced={reduced}/>
-        <ScreenAlignmentGuard overlayRef={screenLayerRef} screen={screen} transition={transition}/>
+        <ScreenAlignmentGuard outlined={curvedOutline} overlayRef={screenLayerRef} screen={screen} transition={transition}/>
         <ShadowRefresh settled={`${current.asset}|${previous?.asset??""}|${intro}`}/>
         <SceneTicker version={current.asset+intro} moving={moving} spinning={current.id==="rgb"||previous?.id==="rgb"} transition={transition} reduced={reduced} onComplete={complete}/>
       </Canvas>
@@ -1013,8 +1193,7 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
       {sample && <small>{sample.width} × {sample.height} · {sample.frames} frames</small>}
       {sample && baseline && (sample.width!==baseline.width || sample.height!==baseline.height) && <span>Different resolutions. Rerun both tests.</span>}
     </aside>}
-    <DeskControls current={current.id} busy={busy} unavailable={profiles.filter(p=>failed.includes(p.asset)).map(p=>p.id)}
-      select={select} reset={reset}/>
-    <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}. ${earlier?"Pull the sword to go back. ":""}${following?"Press the stone button to move forward.":""}`}</span>
+    {glasses&&<React.Suspense fallback={null}><GlassesView active={active} shown={current.id==="spatial"&&!previous&&intro==="done"}/></React.Suspense>}
+    <span className={styles.status} role="status">{intro==="loading"?"Loading the 3D desk…":selected!==current.id?"Preparing computer…":notice||`${current.label}.`}</span>
   </div>;
 }

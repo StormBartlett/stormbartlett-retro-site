@@ -42,6 +42,12 @@ pub fn shadow_changed(cache: &mut Vec<f32>, instances: &[f32]) -> bool {
     dirty
 }
 
+/// Whether the cached shadow was drawn with this mesh. Steam, liquid and
+/// labels change shape on most frames without ever casting one.
+pub fn shadow_uses(cache: &[f32], mesh: u32) -> bool {
+    cache.chunks_exact(17).any(|row| row[16] == mesh as f32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +71,21 @@ mod tests {
         assert!(!shadow_changed(&mut cache, &rows[0]));
         rows[0][28] = 0.15;
         assert!(shadow_changed(&mut cache, &rows[0]));
+    }
+
+    #[test]
+    fn only_a_casting_mesh_redraws_the_shadow_when_it_deforms() {
+        let mut cache = vec![];
+        let mut rows = [[0.; STRIDE]; 2];
+        for (i, row) in rows.iter_mut().enumerate() {
+            row[25] = 7. + i as f32;
+            row[28] = 1.;
+        }
+        rows[1][27] = NO_SHADOW as f32;
+        shadow_changed(&mut cache, rows.as_flattened());
+        assert!(shadow_uses(&cache, 7));
+        assert!(!shadow_uses(&cache, 8));
+        assert!(!shadow_uses(&[], 7));
     }
 
     #[test]

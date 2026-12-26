@@ -2,12 +2,13 @@ export const DESKTOP_PREFERENCES_KEY = "storm-desktop-preferences-v1";
 export const DESKTOP_PREFERENCES_EVENT = "storm-preferences-change";
 
 export const WALLPAPERS = {
+  // No values: each generation then shows its own wallpaper (eras/*.css). Kept as "crt" for saved settings.
   crt: {
-    label: "CRT",
-    color: "var(--bg-desktop)",
-    image: "none",
-    size: "auto",
-    ink: "var(--text)",
+    label: "Default",
+    color: "",
+    image: "",
+    size: "",
+    ink: "",
   },
   "classic-dots": {
     label: "Classic",
@@ -47,6 +48,7 @@ export const WALLPAPERS = {
 } as const;
 
 export const ACCENTS = {
+  era: { label: "Default", color: "" },
   graphite: { label: "Graphite", color: "#363631" },
   amber: { label: "Amber", color: "#986022" },
   plum: { label: "Plum", color: "#76558f" },
@@ -63,7 +65,7 @@ export type DesktopPreferences = {
 
 export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
   wallpaper: "crt",
-  accent: "graphite",
+  accent: "era",
   scanlines: true,
   reduceEffects: false,
   sound: false,
@@ -128,12 +130,12 @@ function applyDesktopPreferences(): DesktopPreferences {
   root.dataset.desktopScanlines = settings.scanlines && !settings.reduceEffects ? "on" : "off";
   root.dataset.reduceEffects = String(settings.reduceEffects);
   root.dataset.desktopSound = settings.sound ? "on" : "off";
+  // An empty value removes the property, which hands the choice back to the generation's own skin.
   root.style.setProperty("--desktop-wallpaper-color", wallpaper.color);
   root.style.setProperty("--desktop-wallpaper-image", wallpaper.image);
   root.style.setProperty("--desktop-wallpaper-size", wallpaper.size);
   root.style.setProperty("--desktop-wallpaper-ink", wallpaper.ink);
   root.style.setProperty("--desktop-accent", accent);
-  root.style.setProperty("--accent", accent);
   window.dispatchEvent(new CustomEvent<DesktopPreferences>(DESKTOP_PREFERENCES_EVENT, { detail: settings }));
   return settings;
 }

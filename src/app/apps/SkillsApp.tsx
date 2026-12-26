@@ -52,7 +52,7 @@ export default function SkillsApp() {
   const body = (text: string) => {
     const blocks: ReactNode[] = [];
     let list: { ordered: boolean; items: ReactNode[] } | null = null;
-    const flush = () => { if (list) { const List = list.ordered ? "ol" : "ul"; blocks.push(<List key={blocks.length}>{list.items}</List>); list = null; } };
+    const flush = () => { if (list) { const List = list.ordered ? "ol" : "ul"; blocks.push(<List key={`list-${blocks.length}`}>{list.items}</List>); list = null; } };
     text.split("\n").forEach((line, i) => {
       const bullet = /^- (.*)/.exec(line), step = /^\d+\. (.*)/.exec(line);
       if (bullet || step) {

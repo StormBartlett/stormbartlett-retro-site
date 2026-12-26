@@ -96,7 +96,7 @@ export default function SoundLab() {
   const [step, setStep] = useState(-1);
   const [ready, setReady] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [message, setMessage] = useState("Make a tiny tune. No musical talent required.");
+  const [message, setMessage] = useState("Click the grid to add notes.");
   const contextRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -145,7 +145,7 @@ export default function SoundLab() {
         if (Number.isFinite(saved.tempo)) setTempo(Math.max(60, Math.min(180, Math.round(saved.tempo))));
         if (Number.isFinite(saved.volume)) setVolume(Math.max(0, Math.min(100, Math.round(saved.volume))));
         if (typeof saved.muted === "boolean") setMuted(saved.muted);
-        setMessage("Your last mixtape is ready to play.");
+        setMessage("Saved pattern opened.");
       }
     } catch { /* Storage can be unavailable or contain an older composition. */ }
     setReady(true);
@@ -191,7 +191,7 @@ export default function SoundLab() {
       if (generation !== playbackGeneration.current || !mounted.current) return;
       if (!playingRef.current || document.hidden) { stop(document.hidden); return; }
       setPlaying(true);
-      setMessage("On a loop. Edit notes while it plays.");
+      setMessage("Playing.");
       let nextStep = 0;
       let nextTime = context.currentTime + 0.04;
       const audio = context;
@@ -250,12 +250,12 @@ export default function SoundLab() {
       const url = URL.createObjectURL(wavFile(buffer));
       const link = document.createElement("a");
       link.href = url;
-      link.download = "sound-lab-mixtape.wav";
+      link.download = "sound-lab.wav";
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage("One tiny mixtape, exported as a WAV file.");
+      setMessage("WAV exported.");
     } catch {
       if (mounted.current) setMessage("Export is unavailable in this browser.");
     } finally {
@@ -267,17 +267,16 @@ export default function SoundLab() {
     <section className={styles.lab} aria-label="Sound Lab chiptune sequencer">
       <div className={styles.heading}>
         <strong>Sound Lab</strong>
-        <span className={styles.badge}>POCKET SYNTH / 01</span>
       </div>
 
       <div className={`${styles.cassette} ${playing ? styles.spinning : ""}`} aria-hidden="true">
         <div className={styles.tapeLabel}>
           <span className={styles.side}>A</span>
-          <div><span className={styles.labelSmall}>HOMEMADE & HIGH FIDELITY-ISH</span><strong>{preset || "Your mixtape"}</strong></div>
+          <div><span className={styles.labelSmall}>PATTERN</span><strong>{preset || "Custom"}</strong></div>
           <span className={styles.time}>C–60</span>
         </div>
         <div className={styles.tapeWindow}>
-          <span className={styles.reel} /><span className={styles.tapeBridge}>8 BIT<br />GOOD TIMES</span><span className={styles.reel} />
+          <span className={styles.reel} /><span className={styles.tapeBridge}>8 BIT</span><span className={styles.reel} />
         </div>
         <div className={styles.tapeBase}><span /> <i /> <i /> <span /></div>
       </div>
@@ -285,12 +284,12 @@ export default function SoundLab() {
       <div className={styles.presets} aria-label="Choose a pattern">
         {(Object.keys(PRESETS) as PresetName[]).map((name) => (
           <button key={name} type="button" aria-pressed={preset === name} onClick={() => {
-            setPattern(presetPattern(name)); setPreset(name); setMessage(`${name} loaded. Make it your own.`);
+            setPattern(presetPattern(name)); setPreset(name); setMessage(`${name} loaded.`);
           }}>{name}</button>
         ))}
       </div>
 
-      <div className={styles.gridCaption}><span>TAP IN A MELODY</span><span>C MAJOR · 8 STEPS</span></div>
+      <div className={styles.gridCaption}><span>NOTES</span><span>C MAJOR · 8 STEPS</span></div>
       <div className={styles.sequence} aria-label="Note pattern">
         <div className={styles.steps} aria-hidden="true">
           <span />{Array.from({ length: STEPS }, (_, column) => <span key={column} className={step === column ? styles.currentStep : ""}>{column + 1}</span>)}
@@ -314,7 +313,7 @@ export default function SoundLab() {
 
       <div className={styles.transport}>
         <button className={styles.playButton} type="button" aria-pressed={playing} onClick={() => void play()}>
-          <span aria-hidden="true">{playing ? "■" : "▶"}</span> {playing ? "Stop tape" : "Play tape"}
+          <span aria-hidden="true">{playing ? "■" : "▶"}</span> {playing ? "Stop" : "Play"}
         </button>
         <label className={styles.tempo}>
           <span>TEMPO <output>{tempo}</output></span>
@@ -330,7 +329,7 @@ export default function SoundLab() {
 
       <div className={styles.footer}>
         <button type="button" disabled={exporting} onClick={() => void exportLoop()}>{exporting ? "Recording…" : "Export .wav ↗"}</button>
-        <button type="button" onClick={() => { setPattern(NOTES.map(() => Array(STEPS).fill(false))); setPreset(null); setMessage("Pattern cleared."); }}>Clear tape</button>
+        <button type="button" onClick={() => { setPattern(NOTES.map(() => Array(STEPS).fill(false))); setPreset(null); setMessage("Pattern cleared."); }}>Clear</button>
       </div>
       <div className={styles.status} role="status">{message}</div>
       <div className={styles.saveNote}>Saved on this device</div>

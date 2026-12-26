@@ -1,6 +1,6 @@
 //! WebGPU backend. Geometry stays resident across frames. We upload one small
 //! camera uniform and an interleaved instance stream for each requested draw.
-use crate::batches::{ADDITIVE, STRIDE, casts, shadow_changed, transparent};
+use crate::batches::{ADDITIVE, STRIDE, casts, shadow_changed, shadow_uses, transparent};
 use bytemuck::cast_slice;
 use glam::{Mat4, Vec3};
 use std::collections::BTreeMap;
@@ -13,10 +13,18 @@ use wgpu::{
 const SHADOW_SIZE: u32 = 2048;
 const DEPTH: TextureFormat = TextureFormat::Depth24Plus;
 const SAMPLES: u32 = 4;
+const MAP: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 struct Mesh {
     vertices: Buffer,
     indices: Buffer,
     count: u32,
+}
+
+/// A colour map, a view and binding of each of its mip levels, and the binding of them all.
+struct Map {
+    texture: Texture,
+    levels: Vec<(TextureView, BindGroup)>,
+    bind: BindGroup,
 }
 
 struct Targets {
@@ -84,7 +92,8 @@ pub struct Renderer {
     meshes: BTreeMap<u32, Mesh>,
     texture_layout: BindGroupLayout,
     sampler: Sampler,
-    textures: BTreeMap<u32, BindGroup>,
+    textures: BTreeMap<u32, Map>,
+    shrink: RenderPipeline,
 }
 
 fn layout(device: &Device, types: &[(BindingType, ShaderStages)]) -> BindGroupLayout {
@@ -145,7 +154,13 @@ fn pipeline(
                 dst_factor: BlendFactor::One,
                 operation: BlendOperation::Add,
             },
-            alpha: BlendComponent::OVER,
+            // Light adds to the page behind the canvas too. Raising the canvas's
+            // own alpha would cover a bright backdrop, and glow as a dark stain.
+            alpha: BlendComponent {
+                src_factor: BlendFactor::Zero,
+                dst_factor: BlendFactor::One,
+                operation: BlendOperation::Add,
+            },
         }),
         _ => None,
     };
@@ -211,7 +226,7 @@ pub async fn create_renderer(canvas: web_sys::HtmlCanvasElement) -> Result<Rende
         mipmap_filter: MipmapFilterMode::Linear,
         address_mode_u: AddressMode::Repeat,
         address_mode_v: AddressMode::Repeat,
-        anisotropy_clamp: 4,
+        anisotropy_clamp: 8,
         ..Default::default()
     });
     let compare = device.create_sampler(&SamplerDescriptor {
@@ -298,6 +313,38 @@ pub async fn create_renderer(canvas: web_sys::HtmlCanvasElement) -> Result<Rende
             idx,
         )
     });
+    let shrink = {
+        let module = device.create_shader_module(ShaderModuleDescriptor {
+            label: Some("Smaller map"),
+            source: ShaderSource::Wgsl(include_str!("shrink.wgsl").into()),
+        });
+        let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&texture_layout)],
+            immediate_size: 0,
+        });
+        device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("Smaller map"),
+            layout: Some(&layout),
+            vertex: VertexState {
+                module: &module,
+                entry_point: Some("vertex"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(FragmentState {
+                module: &module,
+                entry_point: Some("fragment"),
+                compilation_options: Default::default(),
+                targets: &[Some(MAP.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
     let mut renderer = Renderer {
         device,
         queue,
@@ -316,6 +363,7 @@ pub async fn create_renderer(canvas: web_sys::HtmlCanvasElement) -> Result<Rende
         texture_layout,
         sampler,
         textures: BTreeMap::new(),
+        shrink,
     };
     renderer.texture(0, 1, 1, &[255; 4]);
     if let Some(error) = errors.pop().await {
@@ -337,21 +385,30 @@ impl Renderer {
         self.targets = Targets::new(&self.device, &self.config);
     }
 
-    pub fn mesh(&mut self, id: u32, vertices: &[f32], indices: &[u32]) {
-        if vertices.is_empty() || !vertices.len().is_multiple_of(11) || indices.is_empty() {
+    /// Empty indices keep the triangles already here. A recoloured mesh still
+    /// casts the same shadow, so only `moved` ones can invalidate it.
+    pub fn mesh(&mut self, id: u32, vertices: &[f32], indices: &[u32], moved: bool) {
+        if vertices.is_empty()
+            || !vertices.len().is_multiple_of(11)
+            || (indices.is_empty() && !self.meshes.contains_key(&id))
+        {
             return;
         }
-        self.caster_cache.clear();
+        if moved && shadow_uses(&self.caster_cache, id) {
+            self.caster_cache.clear();
+        }
         // The mouse cable and key labels can deform while dragging. Reuse
         // their buffers rather than allocating two GPUBuffer objects per frame.
         if let Some(mesh) = self.meshes.get_mut(&id)
             && mesh.vertices.size() == std::mem::size_of_val(vertices) as u64
-            && mesh.indices.size() == std::mem::size_of_val(indices) as u64
+            && (indices.is_empty() || mesh.indices.size() == std::mem::size_of_val(indices) as u64)
         {
             self.queue
                 .write_buffer(&mesh.vertices, 0, cast_slice(vertices));
-            self.queue
-                .write_buffer(&mesh.indices, 0, cast_slice(indices));
+            if !indices.is_empty() {
+                self.queue
+                    .write_buffer(&mesh.indices, 0, cast_slice(indices));
+            }
             return;
         }
         let buffer = |contents, usage| {
@@ -380,86 +437,32 @@ impl Renderer {
         }
     }
 
+    /// Raw RGBA pixels, first row first.
     pub fn texture(&mut self, id: u32, width: u32, height: u32, pixels: &[u8]) {
         if width == 0 || height == 0 || pixels.len() != width as usize * height as usize * 4 {
             return;
         }
-        let mip_level_count = 1 + width.max(height).ilog2();
-        let texture = self.device.create_texture(&TextureDescriptor {
-            label: Some("Desk map"),
-            size: Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
+        let texture = self.map(id, width, height);
+        self.queue.write_texture(
+            texture.as_image_copy(),
+            pixels,
+            TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * width),
+                rows_per_image: Some(height),
             },
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba8UnormSrgb,
-            mip_level_count,
-            sample_count: 1,
-            usage: TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
-        let (mut w, mut h) = (width, height);
-        let mut data = std::borrow::Cow::Borrowed(pixels);
-        for level in 0..mip_level_count {
-            self.queue.write_texture(
-                TexelCopyTextureInfo {
-                    texture: &texture,
-                    mip_level: level,
-                    origin: Origin3d::ZERO,
-                    aspect: TextureAspect::All,
-                },
-                &data,
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(4 * w),
-                    rows_per_image: Some(h),
-                },
-                Extent3d {
-                    width: w,
-                    height: h,
-                    depth_or_array_layers: 1,
-                },
-            );
-            if level + 1 == mip_level_count {
-                break;
-            }
-            let nw = (w / 2).max(1);
-            let nh = (h / 2).max(1);
-            let mut next = vec![0; (nw * nh * 4) as usize];
-            for y in 0..nh {
-                for x in 0..nw {
-                    let i = (y * 2 * w + x * 2) as usize * 4;
-                    let right = if w > 1 { 4 } else { 0 };
-                    let down = if h > 1 { 4 * w as usize } else { 0 };
-                    for k in 0..4 {
-                        let p = i + k;
-                        next[((y * nw + x) * 4) as usize + k] = ((data[p] as u16
-                            + data[p + right] as u16
-                            + data[p + down] as u16
-                            + data[p + down + right] as u16
-                            + 2)
-                            / 4)
-                            as u8;
-                    }
-                }
-            }
-            data = std::borrow::Cow::Owned(next);
-            w = nw;
-            h = nh;
-        }
-        let view = texture.create_view(&Default::default());
-        self.textures.insert(
-            id,
-            bind(
-                &self.device,
-                &self.texture_layout,
-                &[
-                    BindingResource::TextureView(&view),
-                    BindingResource::Sampler(&self.sampler),
-                ],
-            ),
+            texture.size(),
         );
+        self.shrink(id);
+    }
+
+    /// The same for a canvas or a decoded picture, copied on the GPU. Reading the
+    /// pixels back instead makes the page wait for everything the GPU still has to do.
+    pub fn canvas(&mut self, id: u32, source: web_sys::HtmlCanvasElement, flip: bool) {
+        self.picture(id, ExternalImageSource::HTMLCanvasElement(source), flip);
+    }
+    pub fn bitmap(&mut self, id: u32, source: web_sys::ImageBitmap, flip: bool) {
+        self.picture(id, ExternalImageSource::ImageBitmap(source), flip);
     }
 
     pub fn draw(&mut self, camera: &[f32], instances: &[f32]) -> Result<(), JsValue> {
@@ -536,6 +539,114 @@ fn depth_target(view: &TextureView, store: StoreOp) -> RenderPassDepthStencilAtt
 }
 
 impl Renderer {
+    /// The texture kept for `id`. Coffee and screens repaint the same map many
+    /// times a second, so one of the right size is used again.
+    fn map(&mut self, id: u32, width: u32, height: u32) -> Texture {
+        let fits = |map: &Map| map.texture.width() == width && map.texture.height() == height;
+        if !self.textures.get(&id).is_some_and(fits) {
+            let texture = self.device.create_texture(&TextureDescriptor {
+                label: Some("Desk map"),
+                size: Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                dimension: TextureDimension::D2,
+                format: MAP,
+                mip_level_count: 1 + width.max(height).ilog2(),
+                sample_count: 1,
+                usage: TextureUsages::COPY_DST
+                    | TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+            let bound = |view: &TextureView| {
+                bind(
+                    &self.device,
+                    &self.texture_layout,
+                    &[
+                        BindingResource::TextureView(view),
+                        BindingResource::Sampler(&self.sampler),
+                    ],
+                )
+            };
+            let levels: Vec<_> = (0..texture.mip_level_count())
+                .map(|base_mip_level| {
+                    let view = texture.create_view(&TextureViewDescriptor {
+                        base_mip_level,
+                        mip_level_count: Some(1),
+                        ..Default::default()
+                    });
+                    let bind = bound(&view);
+                    (view, bind)
+                })
+                .collect();
+            let all = bound(&texture.create_view(&Default::default()));
+            self.textures.insert(
+                id,
+                Map {
+                    texture,
+                    levels,
+                    bind: all,
+                },
+            );
+        }
+        self.textures[&id].texture.clone()
+    }
+
+    fn picture(&mut self, id: u32, source: ExternalImageSource, flip_y: bool) {
+        let (width, height) = (source.width(), source.height());
+        if width == 0 || height == 0 {
+            return;
+        }
+        let texture = self.map(id, width, height);
+        self.queue.copy_external_image_to_texture(
+            &CopyExternalImageSourceInfo {
+                source,
+                origin: Origin2d::ZERO,
+                flip_y,
+            },
+            CopyExternalImageDestInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: Origin3d::ZERO,
+                aspect: TextureAspect::All,
+                color_space: PredefinedColorSpace::Srgb,
+                premultiplied_alpha: false,
+            },
+            texture.size(),
+        );
+        self.shrink(id);
+    }
+
+    /// Draws each smaller mip level from the one above it.
+    fn shrink(&self, id: u32) {
+        let levels = &self.textures[&id].levels;
+        if levels.len() < 2 {
+            return;
+        }
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        for pair in levels.windows(2) {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Smaller map"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &pair[1].0,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: Operations {
+                        load: LoadOp::Clear(Color::TRANSPARENT),
+                        store: StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.shrink);
+            pass.set_bind_group(0, &pair[0].1, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit([encoder.finish()]);
+    }
+
     // Instance ranges are offsets in the shared per-frame stream. Keeping the
     // bridge's order preserves transparent compositing and batches repeated keys.
     fn draw_batches(&self, pass: &mut RenderPass, data: &[f32], stage: usize) {
@@ -584,7 +695,11 @@ impl Renderer {
             if stage != 0 && active_texture != texture {
                 pass.set_bind_group(
                     2,
-                    self.textures.get(&texture).unwrap_or(&self.textures[&0]),
+                    &self
+                        .textures
+                        .get(&texture)
+                        .unwrap_or(&self.textures[&0])
+                        .bind,
                     &[],
                 );
                 active_texture = texture;

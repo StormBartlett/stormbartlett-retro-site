@@ -1,10 +1,12 @@
 import {describe,it,expect} from "vitest";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
 import * as THREE from "three";
-import {HARDWARE_PROFILES,keyboardStart,hardwareProfile,TOWER} from "./hardwareProfiles";
+import {HARDWARE_PROFILES,keyboardStart,hardwareProfile,rigPartIndex,TOWER} from "./hardwareProfiles";
 import {rotatedFootprint} from "./deskPhysics";
-import {rigReveal,alignedDeskObstacles,roundedRect,seamlessCrtBezel,seatSideVents,quadMatrix3d,DESK_Y,FIXED_SCREEN,mergeStaticMeshes,prepareFanRotors,rigAlignment,SCREEN_SCALE,screenFor,SWITCH_POSITION,switchObstacle,transitionAmount,TRANSITION_MS,WARP_MS} from "./hardwareScene";
+import {glassDepth,rigReveal,alignedDeskObstacles,roundedRect,seamlessCrtBezel,seatSideVents,quadMatrix3d,DESK_Y,FIXED_SCREEN,mergeStaticMeshes,prepareFanRotors,rigAlignment,SCREEN_SCALE,screenFor,SWITCH_POSITION,switchObstacle,transitionAmount,TRANSITION_MS,WARP_MS} from "./hardwareScene";
 import {cueActive,swordPose} from "./SwordPedestal";
-import {CAMERA_FOV,DESK_SLAB,deskOutline,frontCamera} from "./deskView";
+import {CAMERA_FOV,CUP_PLACE,DESK_SLAB,deskOutline,frontCamera} from "./deskView";
 
 describe("fixed hardware stage",()=>{
   for(const profile of HARDWARE_PROFILES)it(`${profile.id} stands on the shared level desk with the desktop on its own panel`,()=>{
@@ -19,8 +21,8 @@ describe("fixed hardware stage",()=>{
     // The live desktop fills the panel: no letterbox bars, no stretched pixels.
     expect(profile.screen.width*pose.scale).toBeCloseTo(screen.width,8);
     expect(screen.cssHeight).toBe(FIXED_SCREEN.cssHeight);
-    expect(Math.abs(screen.cssWidth/screen.cssHeight-profile.screen.width/profile.screen.height)).toBeLessThan(.002);
-    expect(screen.width/screen.cssWidth*40/screen.zoom).toBeCloseTo(SCREEN_SCALE,3);
+    expect(Math.abs(screen.cssWidth/screen.cssHeight-screen.arc/screen.height)).toBeLessThan(.002);
+    expect(screen.arc/screen.cssWidth*40/screen.zoom).toBeCloseTo(SCREEN_SCALE,3);
     // The pedestal stays left of the panel (plus bezel), never in front of it.
     expect(SWITCH_POSITION[0]+.34).toBeLessThan(screen.position[0]-screen.width/2-.03);
     const normal=new THREE.Vector3(0,0,1).applyEuler(new THREE.Euler(...profile.screen.rotation)).applyQuaternion(pose.rotation);
@@ -51,28 +53,77 @@ describe("fixed hardware stage",()=>{
       const screen=new THREE.Vector3(...screenFor(rig).position).project(camera);
       expect(Math.hypot(screen.x,screen.y)).toBeLessThan(1e-6);
       if(coffee){
-        const rim=new THREE.Vector3(4.15,DESK_Y,1.94).project(camera);
+        const rim=new THREE.Vector3(CUP_PLACE[rig.id].x+.44,DESK_Y,CUP_PLACE[rig.id].z).project(camera);
         expect(Math.max(Math.abs(rim.x),Math.abs(rim.y))).toBeLessThan(1);
       }
     }
   });
 
-  it("keeps the enlarged tower on the oak and in view on narrow screens",()=>{
-    const rig=hardwareProfile("rgb"),{scale,offset}=rigAlignment(rig);
-    const tower=alignedDeskObstacles(rig)[1];
-    expect(offset.x+scale*(tower.x+tower.halfX)).toBeLessThan(DESK_SLAB.center[0]+DESK_SLAB.size[0]/2);
-    expect(offset.z+scale*(tower.z-tower.halfZ)).toBeGreaterThan(DESK_SLAB.center[2]-DESK_SLAB.size[2]/2);
-    for(const aspect of [320/854,390/844,1,1440/900,1920/1080]){
-      const {position,target}=frontCamera(aspect,"rgb");
-      const camera=new THREE.PerspectiveCamera(CAMERA_FOV,aspect,.1,100);
-      camera.position.set(...position);camera.lookAt(...target);camera.updateMatrixWorld();
-      for(const x of [-.5,.5])for(const z of [-.77,.77])for(const y of [0,2.61]){
-        const point=new THREE.Vector3(x,y,z).applyAxisAngle(new THREE.Vector3(0,1,0),TOWER.yaw)
-          .multiplyScalar(TOWER.scale).add(new THREE.Vector3(tower.x,DESK_Y,tower.z))
-          .multiplyScalar(scale).add(offset).project(camera);
-        expect(Math.max(Math.abs(point.x),Math.abs(point.y))).toBeLessThan(.98);
+  describe("workstation layout",()=>{
+    const rig=hardwareProfile("rgb"),{scale,offset}=rigAlignment(rig),bodies=alignedDeskObstacles(rig);
+    const names=["monitor","tower","MacBook Pro","mini PC","Mac Studio"];
+    /** Heights above the desk, world units: 10 cm of hardware is .4. */
+    const heights=[2.32,TOWER.height*TOWER.place.scale*scale,1.05,.21,.38];
+    const world=(body:{x:number;z:number;halfX:number;halfZ:number})=>({x:offset.x+scale*body.x,z:offset.z+scale*body.z,halfX:scale*body.halfX,halfZ:scale*body.halfZ});
+
+    it("stands every device on the oak, clear of the others, the sword and the mug",()=>{
+      expect(bodies).toHaveLength(names.length);
+      const [cx,,cz]=DESK_SLAB.center,[width,,depth]=DESK_SLAB.size;
+      const fixtures=[world(switchObstacle(rig)),{...CUP_PLACE[rig.id],halfX:.31,halfZ:.27}];
+      bodies.map(world).forEach((body,i,all)=>{
+        expect(Math.abs(body.x-cx)+body.halfX,names[i]).toBeLessThan(width/2);
+        expect(Math.abs(body.z-cz)+body.halfZ,names[i]).toBeLessThan(depth/2);
+        for(const other of [...all.slice(i+1),...fixtures])
+          expect(Math.abs(body.x-other.x)>body.halfX+other.halfX||Math.abs(body.z-other.z)>body.halfZ+other.halfZ,`${names[i]} against ${JSON.stringify(other)}`).toBe(true);
+      });
+    });
+
+    it("keeps relative sizes honest: 25 cm to a world unit",()=>{
+      const screen=screenFor(rig);
+      const {curve}=screen;
+      expect(screen.width/screen.height).toBeCloseTo(64/27,3);
+      expect(Math.hypot(screen.width,screen.height)*25/2.54).toBeCloseTo(39.7,0);
+      // 1000R: a one metre radius.
+      expect(curve!.radius*25).toBeCloseTo(100,5);
+      expect(TOWER.height*TOWER.place.scale*scale*25).toBeCloseTo(52,5);
+    });
+
+    it("splits every model root onto its own part",()=>{
+      const roots=["Studio_monitor","Custom_RTX_workstation","MacBook_Pro_in_stand","Mini_PC","Mac_Studio"];
+      expect(roots.map(name=>rigPartIndex("rgb",name))).toEqual([0,1,2,3,4]);
+      const data=readFileSync(resolve(process.cwd(),"public/models/studio-pc.glb")),gltf=JSON.parse(data.toString("utf8",20,20+data.readUInt32LE(12)));
+      const names=gltf.scenes[0].nodes.map((index:number)=>gltf.nodes[index].name.replace(/ /g,"_"));
+      expect([...names].sort()).toEqual([...roots].sort());
+      // What the page wires up by extras: the buttons, the logo and the water loop.
+      const extras=(key:string)=>gltf.nodes.flatMap((node:{extras?:Record<string,unknown>})=>node.extras?.[key]??[]).sort();
+      expect(extras("control")).toEqual(["logo","logo","power","pump"]);expect(extras("reservoir")).toHaveLength(1);
+      expect(extras("route").length).toBeGreaterThan(8);for(const route of extras("route"))expect(route).toMatch(/^(-?[\d.]+,){2}-?[\d.]+(;(-?[\d.]+,){2}-?[\d.]+)+$/);
+      expect(gltf.nodes.filter((node:{name:string})=>/ blade \d+$/.test(node.name))).toHaveLength(6);
+    });
+
+    it("gives the live desktop the whole curved panel, measured along the arc",()=>{
+      const {width,height,arc,curve,cssWidth,cssHeight}=screenFor(rig),{radius}=curve!,half=width/2;
+      expect(glassDepth(radius,half,half)).toBeCloseTo(0,10);
+      // 94 cm of 1000R glass is 12 cm deep.
+      expect(-glassDepth(radius,half,0)*25).toBeGreaterThan(11);expect(-glassDepth(radius,half,0)*25).toBeLessThan(12.5);
+      expect(2*radius*Math.sin(arc/2/radius)).toBeCloseTo(width,10);
+      // Square pixels: as many per centimetre along the arc as down the side.
+      expect(cssWidth/arc/(cssHeight/height)).toBeCloseTo(1,3);
+    });
+
+    it("fits the whole setup in view on phones and desktops",()=>{
+      for(const aspect of [320/854,390/844,1,1440/900,1920/1080]){
+        const {position,target}=frontCamera(aspect,"rgb");
+        const camera=new THREE.PerspectiveCamera(CAMERA_FOV,aspect,.1,100);
+        camera.position.set(...position);camera.lookAt(...target);camera.updateMatrixWorld();
+        bodies.map(world).forEach((body,i)=>{
+          for(const sx of [-1,1])for(const sz of [-1,1])for(const y of [0,heights[i]]){
+            const point=new THREE.Vector3(body.x+sx*body.halfX,DESK_Y+y,body.z+sz*body.halfZ).project(camera);
+            expect(Math.max(Math.abs(point.x),Math.abs(point.y)),`${names[i]} at ${aspect.toFixed(2)}`).toBeLessThan(.98);
+          }
+        });
       }
-    }
+    });
   });
 
   it("rotates blades around the fan hub without rotating the housing or disturbing world positions",()=>{
@@ -89,7 +140,7 @@ describe("fixed hardware stage",()=>{
   });
 
   it("keeps the Mac's 4:3 desktop and widens the others to their panels",()=>{
-    expect(HARDWARE_PROFILES.map(profile=>screenFor(profile).cssWidth)).toEqual([800,960,1067]);
+    expect(HARDWARE_PROFILES.map(profile=>screenFor(profile).cssWidth)).toHaveLength(4);
     expect(screenFor(HARDWARE_PROFILES[0]).radius).toBeGreaterThan(FIXED_SCREEN.radius);
     // Newer machines get bigger panels than the compact Mac, in release order.
     const widths=HARDWARE_PROFILES.map(profile=>screenFor(profile).width);

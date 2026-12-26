@@ -1,60 +1,25 @@
-.stage{isolation:isolate;background:radial-gradient(ellipse at 50% 55%,#22272b44,transparent 65%)}
-.canvas,.screenOverlay,.screenLayer,.hitLayer{position:absolute;inset:0}.canvas,.screenOverlay,.screenLayer{pointer-events:none}.screenLayer{transform-origin:0 0}
+.stage{isolation:isolate}
+.canvas,.screenOverlay,.screenLayer,.hitLayer{position:absolute;inset:0}.screenOverlay{overflow:clip}.canvas,.screenOverlay,.screenLayer{pointer-events:none}.screenLayer{transform-origin:0 0}
 /* Layers, bottom to top: live screen, WebGL canvas (transparent where the glass is), pointer layer, sword hit areas. */
 .hitLayer{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .hitLayer:active{cursor:grabbing}
 /* Corner-pinned live screen: ScreenPin writes a projective matrix3d each rendered frame. */
 .screenPin{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none;background:#000}
+[data-bent] .screenPin{background:none;will-change:auto}
+/* The glasses have no panel: whatever is behind the glass is the room itself. */
+:global(:root[data-era=spatial]) .screenPin{background:transparent}
+/* The glasses have no case behind the panel, so black would show at its rounded corners. */
+[data-hardware=spatial] .screenPin{background:none}
 /* Transparent hit areas over the pedestal's real button and the sword's grip. */
-.switchHit,.swordHit{display:block;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.switchHit{width:34px;height:30px}
-.swordHit{width:38px;height:62px;cursor:grab}
+.switchHit,.swordHit{display:block;pointer-events:auto;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.switchHit{width:48px;height:48px;border-radius:50%}
+.swordHit{width:40px;height:62px;cursor:grab}
 .swordHit:active{cursor:grabbing}
 .switchHit:focus-visible,.swordHit:focus-visible{outline:2px dashed #fff4c6;outline-offset:2px}
-.switchHit:active{background:#0002}
 .status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
-
-/* CSS3D focus must not scroll its perspective wrapper. */
-.htmlPortal{overflow:clip!important}
 
 /* First load: the live screen waits for the warp-in, then fades up as the glass forms. */
 .stage:not([data-intro=done]) .screenLayer{visibility:hidden}
-
-/* The machines sit against a dim pool of light. The hardware controls share the desktop typography. */
-.stage {
-  background: radial-gradient(ellipse at 50% 58%, #4f858999, #17343e73 45%, transparent 77%),
-    linear-gradient(180deg, #03080f88, transparent 40%, #071319a6);
-}
-.deskShelf {
-  position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + clamp(14px, 3vh, 32px));
-  display:flex; justify-content:center; pointer-events:none;
-}
-.selector {
-  pointer-events:auto;display:flex;align-items:center;padding:5px;gap:4px;
-  font:12px/1 var(--retro-ui-font);color:#e2f2ec;
-  background:#132126;border:2px solid #050a0c;border-radius:4px;
-  box-shadow:inset 2px 2px #738c8b,inset -2px -2px #273536,4px 4px #020708;
-}
-.selector button {
-  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;
-  border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:1px;padding:0 13px;
-  transition:background .18s,color .18s;
-}
-.selector svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
-.selector button:hover {background:#ffffff15}
-.selector button:disabled {cursor:wait;opacity:.68}
-.selector button[aria-pressed=true] {background:#b2f5cf;color:#081817;box-shadow:inset 2px 2px #559581,inset -2px -2px #daffea}
-.selector button:focus-visible {outline:2px solid white;outline-offset:2px}
-@media(max-width:680px){
- .selector {font-size:clamp(8px,2.45vw,11px);gap:1px;max-width:calc(100vw - 12px)}
- .selector button {padding:4px clamp(3px,1.9vw,14px);flex-direction:column;gap:4px;min-width:36px;min-height:46px}
- .selector svg {width:18px;height:18px}
-}
-@media(max-height:520px){
- .deskShelf {bottom:6px}
- .selector {padding:3px;font-size:10px}
- .selector button {min-height:35px;padding:4px 8px}
-}
 
 .compare {
   position:absolute;z-index:4;top:calc(env(safe-area-inset-top) + 96px);left:3vw;

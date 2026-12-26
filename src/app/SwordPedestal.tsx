@@ -6,22 +6,27 @@ import * as React from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { stoneGeometry, STONE_TOP, swordBladeGeometry } from "./peripheralGeometry";
-import { addPixelDissolve, HARDWARE_FX, SWITCH_POSITION, transitionAmount, type TransitionMode } from "./hardwareScene";
+import { addPixelDissolve, boxProjectUVs, HARDWARE_FX, SWITCH_POSITION, transitionAmount, type TransitionMode } from "./hardwareScene";
+import { crackGeometry, dialAngle, dialTexture, DIAL_RADIUS, DIAL_TOP, numeralGeometry, numeralGlow, pointerGeometry, seeded, stoneTexture } from "./pedestalDial";
+import { allEggsFound, findEgg, useFoundEggs } from "./eggs";
 import styles from "./HardwareGallery.module.css";
 
 export type SwitchTransition = { from: string; to: string; start: number; mode: TransitionMode; duration: number };
-/** Short sword reactions: a refusal rattle, a hint hum on the last machine, and the pull itself. */
+/** Short sword reactions: a refusal rattle on the first machine, a hint hum on the last, and the pull itself. */
 export type SwordCue = { kind: "rattle" | "hum" | "pull"; start: number };
 
 /** Guard height above the desk; .55 of blade shows above the stone, .35 stays buried. */
 const GUARD_Y = .93;
 const PULL_LIFT = .94;
-export const PULL_RISE_MS = 430;
+export const PULL_RISE_MS = 300;
 const CUE_MS = { rattle: 420, hum: 1300 };
-/** Deterministic motes: same layout every visit, and pure for React. */
-function seeded(seed: number) {
-  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+/** How long the stone button has to be held for the whole dial to light up. */
+const HOLD_MS = 1500;
+/** A tap is quicker than the eye: the button stays down at least this long. */
+const PRESS_MS = 120;
+/** Hit areas follow the stone on screen, but never shrink below a fingertip. World units, then minimum CSS pixels. */
+const BUTTON_HIT = { width: .3, height: .28, min: [48, 48] }, SWORD_HIT = { width: .34, height: .56, min: [40, 58] };
+const CHIPS = 16, NUMERALS = [0, 1, 2, 3];
 const smooth = (t: number) => { const x = THREE.MathUtils.clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 
 /** One sword lift/rattle model, shared by the pedestal, its light and the warp effects. */
@@ -59,7 +64,7 @@ function plaqueTexture(index: number) {
   ctx.fillStyle = "#14181d"; ctx.fillRect(7, 7, 178, 82);
   ctx.strokeStyle = "#6f5526"; ctx.lineWidth = 2; ctx.strokeRect(8, 8, 176, 80);
   ctx.fillStyle = "#f0cf86"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.font = "bold 58px Georgia, 'Times New Roman', serif"; ctx.fillText(["I", "II", "III"][index] ?? String(index + 1), 96, 51);
+  ctx.font = "bold 58px Georgia, 'Times New Roman', serif"; ctx.fillText(["I", "II", "III", "IV"][index] ?? String(index + 1), 96, 51);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
   return texture;
 }
@@ -93,7 +98,7 @@ function useSwordParts() {
     const runes = mergeGeometries(Array.from({ length: 7 }, (_, face) => RUNES[face % RUNES.length].map(([x, y, length, angle]) =>
       new THREE.BoxGeometry(.008, length, .004).rotateZ(angle).translate(x, y, 0).rotateX(FACE.tilt).translate(0, FACE.y, FACE.apothem + .001).rotateY((face + 1) * Math.PI / 4))).flat())!;
     // Flat faces, not corners, point at the camera.
-    const stone = stoneGeometry().rotateY(Math.PI / 8);
+    const stone = boxProjectUVs(stoneGeometry().rotateY(Math.PI / 8), 2.3);
     const spiral = mergeGeometries([0,Math.PI].map(phase=>{
       const path=Array.from({length:65},(_,i)=>{
         const t=i/64,angle=t*9.5+phase,r=.105+.18*Math.sin(t*Math.PI);
@@ -101,21 +106,29 @@ function useSwordParts() {
       });
       return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),72,.009,5,false);
     }))!;
-    return { spiral, bladeGeometry: swordBladeGeometry(), guardGeometry, brass, grip, wraps, gems, runes, stone };
+    return { spiral, cracks: crackGeometry(), pointer: pointerGeometry(), numeral1: numeralGeometry(0), numeral2: numeralGeometry(1), numeral3: numeralGeometry(2), numeral4: numeralGeometry(3), bladeGeometry: swordBladeGeometry(), guardGeometry, brass, grip, wraps, gems, runes, stone };
   }, []);
   React.useEffect(() => () => Object.values(parts).forEach(geometry => geometry.dispose()), [parts]);
   return parts;
 }
 
-export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward, onPull, onWarm, deskY, oldDeskY, scale, oldScale, transition, cue, reduced, portalRef, reveal }: {
-  index: number; label: string; isLast: boolean; rewindTo?: string; busy: boolean; onForward: () => void; onPull: () => void; onWarm: () => void;
+export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm, deskY, oldDeskY, scale, oldScale, transition, cue, reduced, portalRef, reveal }: {
+  index: number; canPull: boolean; busy: boolean; onForward: () => void; onPull: () => void; onWarm: () => void;
   deskY: number; oldDeskY: number; scale: number; oldScale: number; transition: React.RefObject<SwitchTransition | null>;
   cue: React.RefObject<SwordCue | null>; reduced: boolean; portalRef: React.RefObject<HTMLDivElement>;
   /** Shared intro reveal: the pedestal materialises with the first computer. */
   reveal?: { value: number; outgoing?: { value: number } };
 }) {
-  const invalidate = useThree(state => state.invalidate);
-  const { spiral, bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
+  const invalidate = useThree(state => state.invalidate), camera = useThree(state => state.camera), size = useThree(state => state.size);
+  const { spiral, cracks, pointer, numeral1, numeral2, numeral3, numeral4, bladeGeometry, guardGeometry, brass, grip, wraps, gems, runes, stone } = useSwordParts();
+  const hours = [numeral1, numeral2, numeral3, numeral4];
+  // Every relic found: the blade turns to gold and stays that way.
+  const golden = allEggsFound(useFoundEggs());
+  const skins = React.useMemo(() => ({ stone: stoneTexture(), dial: dialTexture() }), []);
+  React.useEffect(() => () => { skins.stone.dispose(); skins.dial.dispose(); }, [skins]);
+  const lit = React.useRef<(THREE.MeshStandardMaterial | null)[]>([]), hand = React.useRef<THREE.Mesh>(null!), crack = React.useRef<THREE.MeshBasicMaterial>(null!);
+  const chips = React.useRef<THREE.InstancedMesh>(null!);
+  const hold = React.useRef({ since: 0, charge: 0, done: 0, long: false });
   const plaque = React.useMemo(() => plaqueTexture(index), [index]);
   React.useEffect(() => () => plaque.dispose(), [plaque]);
   const root = React.useRef<THREE.Group>(null!), sword = React.useRef<THREE.Group>(null!);
@@ -132,7 +145,8 @@ export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward,
   React.useEffect(()=>()=>halo.dispose(),[halo]);
   const sparks=React.useRef<THREE.InstancedMesh>(null!);
   const sparkPose=React.useMemo(()=>new THREE.Object3D(),[]);
-  const pressed = React.useRef(0);
+  const cap = React.useRef<THREE.Mesh>(null!), press = React.useRef({ held: false, until: 0, depth: 0, hover: false });
+  const buttonHit = React.useRef<HTMLButtonElement>(null), swordHit = React.useRef<HTMLButtonElement>(null);
   React.useLayoutEffect(() => {
     if (!reveal) return;
     root.current.traverse(object => {
@@ -140,7 +154,7 @@ export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward,
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) { addPixelDissolve(material, reveal); material.needsUpdate = true; }
     });
   }, [reveal]);
-  useFrame(() => {
+  useFrame((_, delta) => {
     const now = performance.now(), change = transition.current;
     const t = change ? transitionAmount(now, change.start, reduced, change.duration) : 1;
     root.current.position.y = THREE.MathUtils.lerp(oldDeskY, deskY, t);
@@ -169,17 +183,53 @@ export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward,
       sparkPose.updateMatrix();sparks.current.setMatrixAt(i,sparkPose.matrix);
     }
     sparks.current.instanceMatrix.needsUpdate=true;
-    // Only the machines with an earlier era get a glowing hint.
-    const idleHint = rewindTo && !busy ? .55 + .25 * Math.sin(now / 700) : .15;
+    // The first machine has nowhere to go back to, so its stone stays dark.
+    const idleHint = canPull && !busy ? .55 + .25 * Math.sin(now / 700) : .15;
     const power = Math.max(idleHint, pose.hum * 2.4, pose.lift * 4, HARDWARE_FX.glow.value * 4);
     gem.current.emissiveIntensity = power;
-    rune.current.emissiveIntensity = Math.max(rewindTo ? .35 : .05, pose.hum * 1.8, HARDWARE_FX.glow.value * 3, pose.lift * 2);
-    const press = Math.max(0, pressed.current - now) / 140;
-    button.current.emissiveIntensity = busy ? .9 : .45 + press;
+    rune.current.emissiveIntensity = Math.max(canPull ? .35 : .05, pose.hum * 1.8, HARDWARE_FX.glow.value * 3, pose.lift * 2);
+    // Down at once, back up on a short spring of its own.
+    const p = press.current, down = p.held || now < p.until ? 1 : 0;
+    p.depth = reduced ? down : THREE.MathUtils.damp(p.depth, down, down ? 60 : 16, Math.min(delta, .05));
+    if (Math.abs(p.depth - down) < .01) p.depth = down;
+    cap.current.position.z = .008 - .013 * p.depth;
+    const unit = size.height / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)) * camera.position.distanceTo(root.current.position));
+    for (const [ref, { width, height, min }] of [[buttonHit, BUTTON_HIT], [swordHit, SWORD_HIT]] as const) if (ref.current) {
+      const w = `${Math.round(Math.max(min[0], width * unit))}px`, tall = `${Math.round(Math.max(min[1], height * unit))}px`;
+      if (ref.current.style.width !== w) { ref.current.style.width = w; ref.current.style.height = tall; }
+    }
+    // Holding the button walks light round the dial; letting go early lets it run back.
+    const h = hold.current;
+    if (h.since) {
+      h.charge = Math.min(1, (now - h.since) / HOLD_MS); h.long = now - h.since > 380;
+      if (h.charge === 1 && !h.done) { h.done = now; cue.current ??= { kind: "hum", start: now }; findEgg("runes"); }
+    } else if (h.done && now - h.done < 900) h.charge = 1;
+    else h.charge = Math.max(0, h.charge - Math.min(delta, .1) * 2.2);
+    if (!h.since && !h.charge) h.done = 0;
+    lit.current.forEach((material, i) => { if (material) material.emissiveIntensity = Math.max(numeralGlow(i, index, h.charge), HARDWARE_FX.glow.value * 2.4 * (i === index ? 1 : .4)); });
+    rune.current.emissiveIntensity = Math.max(rune.current.emissiveIntensity, h.charge * 1.6);
+    const aim = dialAngle(index) - hand.current.rotation.y, settle = reduced ? 1 : 1 - Math.exp(-7 * Math.min(delta, .1));
+    hand.current.rotation.y += aim * settle;
+    crack.current.opacity = Math.min(1, Math.max(flare * 1.15, (h.charge - .55) * 1.6));
+    // The stone lets go: a few chips jump, bounce once and are gone.
+    const burst = cue.current?.kind === "pull" && !reduced ? (now - cue.current.start) / 1000 - .07 : -1;
+    chips.current.visible = burst > 0 && burst < 1.5;
+    if (chips.current.visible) for (let i = 0; i < CHIPS; i++) {
+      const a = i * 2.4, speed = .34 + (i * .618 % 1) * .5, rise = 1.5 + (i * .381 % 1) * 1.3, land = (rise + Math.sqrt(rise * rise + 2 * 5.2 * STONE_TOP)) / 5.2;
+      const fall = Math.min(burst, land), after = Math.max(0, burst - land), r = .05 + speed * (fall + after * .3);
+      sparkPose.position.set(Math.sin(a) * r, Math.max(DIAL_TOP, STONE_TOP + rise * fall - 2.6 * fall * fall) + Math.max(0, .9 * after - 2.6 * after * after), Math.cos(a) * r);
+      sparkPose.rotation.set(burst * (6 + i), burst * 5, i); sparkPose.scale.setScalar((.009 + (i % 5) * .004) * (1 - smooth((burst - 1) / .5)));
+      sparkPose.updateMatrix(); chips.current.setMatrixAt(i, sparkPose.matrix);
+    }
+    if (chips.current.visible) { chips.current.instanceMatrix.needsUpdate = true; sparkPose.rotation.set(0, 0, 0); }
+    button.current.emissiveIntensity = (busy ? .9 : .45) + p.depth * .9 + h.charge + (p.hover ? .3 : 0);
     // The hint pulse rides on frames that render anyway (the RTX fans); it never requests its own.
-    if (cueActive(now, cue.current) || press > 0) invalidate();
+    if (cueActive(now, cue.current) || p.depth > 0 || down || h.since || h.charge || Math.abs(aim) > .002) invalidate();
   });
-  const forward = () => { pressed.current = performance.now() + 140; onForward(); invalidate(); };
+  const holdOn = () => { press.current.held = true; press.current.until = performance.now() + PRESS_MS; hold.current.since ||= performance.now(); hold.current.long = false; invalidate(); };
+  const holdOff = () => { press.current.held = false; hold.current.since = 0; invalidate(); };
+  const forward = () => { press.current.until = Math.max(press.current.until, performance.now() + PRESS_MS); try { navigator.vibrate?.(12); } catch {} onForward(); invalidate(); };
+  const hover = (on: boolean) => { press.current.hover = on; invalidate(); };
   const stop = (event: React.PointerEvent | React.MouseEvent) => event.stopPropagation();
   const drag = React.useRef<{ id: number; y: number; done: boolean } | null>(null);
   const pull = () => { onPull(); invalidate(); };
@@ -193,10 +243,16 @@ export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward,
         <planeGeometry args={[1.15,2.58]}/><meshBasicMaterial map={halo} side={THREE.DoubleSide} transparent opacity={.69} depthWrite={false} blending={THREE.AdditiveBlending}/>
       </mesh>)}
     </group>
-    <mesh position={[0,.014,0]} rotation={[-Math.PI/2,0,0]}>
+    <mesh position={[0,.026,0]} rotation={[-Math.PI/2,0,0]}>
       <planeGeometry args={[2.8,2.8]}/><meshBasicMaterial ref={aura} map={halo} transparent depthWrite={false} blending={THREE.AdditiveBlending}/>
     </mesh>
-    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.96} /></mesh>
+    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial map={skins.stone} vertexColors roughness={.94} /></mesh>
+    {/* The sundial: generations I to IV cut into the ring, with a pointer at the current one. */}
+    <mesh position={[0, DIAL_TOP / 2, 0]} receiveShadow><cylinderGeometry args={[DIAL_RADIUS - .008, DIAL_RADIUS + .004, DIAL_TOP, 64]} /><meshStandardMaterial map={skins.dial} roughness={.9} /></mesh>
+    {NUMERALS.map(i => <mesh key={i} geometry={hours[i]}><meshStandardMaterial ref={material => { lit.current[i] = material; }} color="#8d7440" emissive={i === index ? "#7ee3ff" : "#4cb8ef"} emissiveIntensity={.03} metalness={.6} roughness={.4} /></mesh>)}
+    <mesh ref={hand} geometry={pointer}>{gold}</mesh>
+    <mesh geometry={cracks} raycast={() => {}}><meshBasicMaterial ref={crack} color="#a6f1ff" transparent opacity={0} toneMapped={false} /></mesh>
+    <instancedMesh ref={chips} args={[undefined, undefined, CHIPS]} visible={false} frustumCulled={false} raycast={() => {}}><tetrahedronGeometry args={[1]} /><meshStandardMaterial color="#8b8e88" roughness={.95} flatShading /></instancedMesh>
     <mesh geometry={runes}><meshStandardMaterial ref={rune} color="#1d3a4a" emissive="#57d6ff" emissiveIntensity={.05} roughness={.6} /></mesh>
     <instancedMesh ref={sparks} args={[undefined,undefined,36]} frustumCulled={false} raycast={()=>{}}>
       <octahedronGeometry args={[1]}/><meshStandardMaterial color="#fff4dc" emissive="#45cfff" emissiveIntensity={1.2}/>
@@ -207,27 +263,30 @@ export function SwordPedestal({ index, label, isLast, rewindTo, busy, onForward,
     <mesh position={[0, FACE.y, FACE.apothem + .002]} rotation={[FACE.tilt, 0, 0]}><planeGeometry args={[.15, .075]} /><meshBasicMaterial map={plaque} toneMapped={false} /></mesh>
     <group position={[0, .058, .312]} rotation={[-.14, 0, 0]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[.066, .074, .024, 24]} />{gold}</mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, .008]} scale={[1, .55, 1]}><sphereGeometry args={[.052, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial ref={button} color="#b23a26" emissive={busy ? "#ffb347" : "#ff6a3d"} emissiveIntensity={.45} roughness={.35} /></mesh>
+      <mesh ref={cap} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, .008]} scale={[1, .55, 1]}><sphereGeometry args={[.052, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial ref={button} color="#b23a26" emissive={busy ? "#ffb347" : "#ff6a3d"} emissiveIntensity={.45} roughness={.35} /></mesh>
     </group>
     <group ref={sword} position={[0, GUARD_Y, 0]}>
-      <mesh geometry={bladeGeometry} castShadow><meshStandardMaterial vertexColors metalness={.82} roughness={.2} envMapIntensity={1.6} /></mesh>
+      <mesh geometry={bladeGeometry} castShadow><meshStandardMaterial vertexColors color={golden ? "#ffc646" : "#ffffff"} emissive={golden ? "#ff9d1c" : "#000000"} emissiveIntensity={golden ? .22 : 0} metalness={golden ? .7 : .82} roughness={.2} envMapIntensity={1.6} /></mesh>
       <mesh geometry={guardGeometry} castShadow><meshStandardMaterial color="#27488a" metalness={.6} roughness={.28} envMapIntensity={1.2} /></mesh>
       <mesh geometry={gems}><meshStandardMaterial ref={gem} color="#2b8fb0" emissive="#6ee6ff" emissiveIntensity={.2} roughness={.12} flatShading /></mesh>
       <mesh geometry={grip} castShadow><meshStandardMaterial color="#1a2542" roughness={.88} /></mesh>
       <mesh geometry={wraps}><meshStandardMaterial color="#3d5ea6" roughness={.7} /></mesh>
       <mesh geometry={brass} castShadow>{gold}</mesh>
       {/* Hidden handle target: drag up (or click/Enter) to pull the sword. */}
-      <Html transform center wrapperClass={styles.htmlPortal} portal={portalRef} position={[0, .15, .05]} scale={.36} zIndexRange={[150, 101]}>
-        {rewindTo && <button type="button" className={styles.swordHit} disabled={busy} aria-label={`Pull the sword to return to ${rewindTo}`} title={`Go back to ${rewindTo}`}
+      <Html center portal={portalRef} position={[0, .15, .05]} zIndexRange={[150, 101]}>
+        <button ref={swordHit} type="button" className={styles.swordHit} aria-disabled={busy} aria-label="Sword in the stone"
           onPointerDown={event => { stop(event); drag.current = { id: event.pointerId, y: event.clientY, done: false }; try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} }}
           onPointerMove={event => { const d = drag.current; if (d && d.id === event.pointerId && !d.done && d.y - event.clientY > 14) { d.done = true; pull(); } }}
           onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }} onPointerCancel={() => { drag.current = null; }}
-          onClick={event => { stop(event); if (!drag.current?.done) pull(); }} />}
+          onClick={event => { stop(event); if (!drag.current?.done) pull(); }} />
       </Html>
     </group>
-    <Html transform center wrapperClass={styles.htmlPortal} portal={portalRef} position={[0, .14, .34]} scale={.36} zIndexRange={[150, 101]}>
-      <button type="button" className={styles.switchHit} disabled={busy} aria-label={isLast ? "Hint for going back in time" : `Next computer. Current: ${label}`} title={isLast ? "Pull the sword to go back" : "Next computer"}
-        onFocus={onWarm} onPointerEnter={onWarm} onPointerDown={stop} onClick={event => { stop(event); forward(); }} />
+    <Html center portal={portalRef} position={[0, .06, .32]} zIndexRange={[150, 101]}>
+      {/* Its click is left to bubble: that is what gives it a sound when sounds are on. */}
+      <button ref={buttonHit} type="button" className={styles.switchHit} aria-disabled={busy} aria-label="Red button on the stone"
+        onFocus={onWarm} onPointerEnter={() => { onWarm(); hover(true); }} onPointerDown={event => { stop(event); holdOn(); }} onPointerUp={holdOff} onPointerLeave={() => { hover(false); holdOff(); }} onPointerCancel={holdOff} onContextMenu={event => event.preventDefault()}
+        onKeyDown={event => { if (event.key === " " && !event.repeat) holdOn(); }} onKeyUp={holdOff} onBlur={holdOff}
+        onClick={() => { if (hold.current.long) { hold.current.long = false; return; } forward(); }} />
     </Html>
   </group>;
 }

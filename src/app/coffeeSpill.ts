@@ -15,9 +15,10 @@ function noise(x:number,z:number){
 }
 
 /** Deposit volume into a smooth thickness field. A shared contour makes
- * nearby splashes join, with a thin caramel edge and an espresso core. */
+ * nearby splashes join, with a thin caramel edge and a milky brown core.
+ * As it dries the film sinks into the grain and leaves its rim behind. */
 export function makeSpill(){
-  const N=256,field=new Float32Array(N*N),rgba=new Uint8Array(N*N*4);
+  const N=256,field=new Float32Array(N*N),damp=new Float32Array(N*N),rgba=new Uint8Array(N*N*4);
   const blur=new Float32Array(N*N),height=new Float32Array(N*N),waves=new Float32Array(N*N);
   const pigment=new Uint8Array(rgba.length);
   const eye=new THREE.Vector3(),lastEye=new THREE.Vector3();
@@ -38,7 +39,7 @@ export function makeSpill(){
     const w=x1-x0,h=z1-z0,dx=w/N,dz=h/N;
     plane.position.set((x0+x1)/2,.0015,(z0+z1)/2);
     plane.scale.set(w,h,1);
-    field.fill(0);pigment.fill(0);waves.fill(0);
+    field.fill(0);damp.fill(0);pigment.fill(0);waves.fill(0);
     let rippleCount=0;
     for(let index=drops.length-1;index>=0;index--){
       const d=drops[index];
@@ -51,7 +52,7 @@ export function makeSpill(){
       const cos=speed?tx/speed:1,sin=speed?tz/speed:0;
       const stretch=1+Math.min(1.35,speed/r)*(.24+.76*Math.exp(-5*d.age));
       const length=r*stretch,width=r/Math.sqrt(stretch);
-      const volume=720*d.r**3/(length*width);
+      const volume=720*d.r**3/(length*width),wet=d.wet??1;
       const a=(d.x-x0)/dx,b=(z1-d.z)/dz;
       // Impact ripples travel across the neighbouring film and die away.
       if(d.age<.52&&d.r>.023&&rippleCount<6){
@@ -71,7 +72,7 @@ export function makeSpill(){
           const x=(i+.5-a)*dx,z=(b-j-.5)*dz;
           const u=(x*cos+z*sin)/length,v=(z*cos-x*sin)/width;
           const q=1-u*u-v*v*(1-.48*u);
-          if(q>0)field[j*N+i]+=volume*q*q;
+          if(q>0){const at=j*N+i,poured=volume*q*q;field[at]+=poured;damp[at]+=poured*wet;}
         }
       }
     }
@@ -84,23 +85,29 @@ export function makeSpill(){
     for(let k=0;k<field.length;k++){
       const depth=(blur[k]*2+(blur[k-N]??0)+(blur[k+N]??0))*.25;
       if(depth<.018){height[k]=0;field[k]=0;continue;}
+      // How much of what landed here has yet to dry.
+      damp[k]=field[k]>.0001?damp[k]/field[k]:damp[k-1]>0&&damp[k-1]<=1?damp[k-1]:damp[k-N]??0;
       const x=x0+(k%N)*dx,z=z1-Math.floor(k/N)*dz;
       // The contact line pins unevenly in the grain, especially in shallow areas.
       const wet=depth*(1+.55*noise(x*12,z*12)+.19*noise(x*35,z*35));
       field[k]=wet;
-      height[k]=(.009+Math.max(-.004,Math.min(.004,waves[k])))*(1-Math.exp(-Math.max(0,wet-.024)*4));
+      height[k]=(.009+Math.max(-.004,Math.min(.004,waves[k])))*(1-Math.exp(-Math.max(0,wet-.024)*7))*Math.min(1,damp[k]*1.6);
     }
     for(let k=0;k<field.length;k++){
       const wet=field[k];if(wet<=.024)continue;
       const x=x0+(k%N)*dx,z=z1-Math.floor(k/N)*dz;
       const swirl=noise(6*x,6*z)+.46*noise(21*x,21*z)+.16*noise(85*x,85*z);
       const edge=Math.exp(-wet*2.5),cream=Math.max(0,swirl-.5)*Math.exp(-wet*.28);
+      const w=Math.min(1,damp[k]),dry=1-w;
+      // Coffee carries its solids outwards as it evaporates: a hard dark line just inside the
+      // contact line, a second faint tidemark, and little in between.
+      const rim=Math.exp(-(((wet-.062)/.04)**2)),tide=.3*Math.exp(-(((wet-.34)/.11)**2)),stain=Math.min(1,rim*1.15+tide+.36+.12*swirl);
       // Absorption increases with depth. Leave the grain visible through thin coffee.
-      const at=k*4;
-      pigment[at]=49+43*edge+9*swirl+41*cream;
-      pigment[at+1]=24+24*edge+6*swirl+32*cream;
-      pigment[at+2]=12+11*edge+3*swirl+20*cream;
-      pigment[at+3]=Math.min(248,(1-Math.exp(-wet*7))*188+53*(1-edge));
+      const at=k*4,fresh=(1-Math.exp(-(wet-.024)*21))*(150+92*(1-edge));
+      pigment[at]=w*(88+48*edge+9*swirl+40*cream)+dry*(58-26*rim);
+      pigment[at+1]=w*(56+35*edge+7*swirl+34*cream)+dry*(29-15*rim);
+      pigment[at+2]=w*(35+23*edge+5*swirl+26*cream)+dry*(13-7*rim);
+      pigment[at+3]=Math.min(248,fresh*w+dry*Math.max(0,stain)*214*Math.min(1,(wet-.024)*40));
     }
     // Displace the wet surface itself. Normals face the same studio lights as
     // the mug so reflections follow the camera even after the simulation sleeps.
@@ -132,7 +139,8 @@ export function makeSpill(){
       const rx=eye.x-dot*nx,ry=eye.y-dot;
       const band=Math.exp(-((ry-.61)**2)*160);
       const window=band*(1-THREE.MathUtils.smoothstep(Math.abs(rx+.12),.36,.52));
-      const light=window*(.23+.77*THREE.MathUtils.smoothstep(Math.abs(rx+.16),.014,.052));
+      // The flat of the puddle only takes a sheen. The bent rim is what catches the window.
+      const light=Math.min(1,damp[k]*1.4)*(.1+.9*THREE.MathUtils.smoothstep(nx*nx+nz*nz,.002,.05))*window*(.23+.77*THREE.MathUtils.smoothstep(Math.abs(rx+.16),.014,.052));
       rgba[at]=Math.min(255,pigment[at]+light*168);
       rgba[at+1]=Math.min(255,pigment[at+1]+light*183);
       rgba[at+2]=Math.min(255,pigment[at+2]+light*201);

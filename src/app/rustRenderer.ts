@@ -1,5 +1,8 @@
 import type * as THREE from "three";
 
+/** Work done at once while preparing: short enough to leave every frame on time. */
+const SLICE_MS = 5;
+
 /**
  * Fiber only needs the render, size and lifetime hooks. The Rust renderer owns
  * the one and only graphics context on this canvas, including its depth buffers.
@@ -11,6 +14,9 @@ export function rustRenderer(domElement: HTMLCanvasElement, failed: (reason: unk
   function fail(error: unknown) {
     if (stopped) return;
     stopped = true;
+    // Let go of the scene first: three.js disposes it during the switch to WebGL.
+    bridge?.dispose();
+    bridge = undefined;
     queueMicrotask(()=>failed(error));
   }
   const ready = import("./gpuBridge").then(({ createGpuBridge }) => {
@@ -40,8 +46,22 @@ export function rustRenderer(domElement: HTMLCanvasElement, failed: (reason: unk
       }
     },
     compileAsync: () => ready,
-    // Textures upload in the bridge when the first mesh referencing them is submitted.
+    // Textures upload in the bridge, with prepare() or when the first mesh referencing them is submitted.
     initTexture() {},
+    /** Uploads a hidden computer a few milliseconds at a time, so that showing it later costs nothing. */
+    async prepare(root: THREE.Object3D) {
+      await ready;
+      const work = bridge?.warm(root);
+      try {
+        while (work && !stopped) {
+          const until = performance.now() + SLICE_MS;
+          let done: boolean | undefined;
+          do done = work.next().done; while (!done && performance.now() < until);
+          if (done) return;
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      } catch (error) { fail(error); }
+    },
     render(scene:THREE.Scene,camera:THREE.Camera) {
       if(stopped || !bridge)return;
       try {
@@ -56,4 +76,15 @@ export function rustRenderer(domElement: HTMLCanvasElement, failed: (reason: unk
       bridge=undefined;
     },
   };
+}
+
+/**
+ * The same rule for the WebGL fallback: additive light must not raise the canvas's alpha, or steam and
+ * glows darken the page behind the desk. Three.js has no setting for it short of a custom blend on
+ * every material, so this changes the one call it makes for AdditiveBlending.
+ */
+export function lightOverPage(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const separate = gl.blendFuncSeparate.bind(gl);
+  gl.blendFuncSeparate = (srcRGB, dstRGB, srcAlpha, dstAlpha) =>
+    separate(srcRGB, dstRGB, srcRGB === gl.SRC_ALPHA && dstRGB === gl.ONE && dstAlpha === gl.ONE ? gl.ZERO : srcAlpha, dstAlpha);
 }

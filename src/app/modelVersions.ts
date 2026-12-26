@@ -17,3 +17,14 @@ export function modelVersions(directory: string, publicPath = "/models"): Record
     return {};
   }
 }
+
+/** One version for the Rust renderer's script and module together: they only work as a pair. */
+export function rendererVersion(directory: string): string {
+  try {
+    const hash = createHash("sha256");
+    for (const name of ["desk.js", "desk_bg.wasm"]) hash.update(readFileSync(join(directory, name)));
+    return hash.digest("hex").slice(0, 10);
+  } catch {
+    return "";
+  }
+}

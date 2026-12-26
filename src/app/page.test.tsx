@@ -3,14 +3,14 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const lifecycle = vi.hoisted(() => ({ mounts: 0, unmounts: 0, models: 0, failModel: false }));
-vi.mock("./MatrixBackground", () => ({ default: () => null }));
+vi.mock("./eras/EraBackdrop", () => ({ default: () => null }));
 vi.mock("./DesktopOS", () => ({ default: function Desktop({ onViewModeChange, viewMode }: { onViewModeChange: (mode: string) => void; viewMode: string }) {
   const [count, setCount] = useState(0);
   const {setFullscreen}=useFullscreen();
   useEffect(() => { lifecycle.mounts++;return () => {lifecycle.unmounts++;}; }, []);
   return <div data-testid="persistent-desktop"><button onClick={() => setCount(n => n+1)}>Work {count}</button><button onClick={() => onViewModeChange(viewMode === "desktop" ? "model" : "desktop")}>Switch view</button><button onClick={()=>setFullscreen(false)}>Direct model request</button></div>;
 } }));
-vi.mock("./OldMac3D", () => ({ preloadHardware: () => {}, default: function Model({ onScreenSlot, active }: { onScreenSlot: (element: HTMLElement, mounted?: boolean) => void; active: boolean }) {
+vi.mock("./Hardware3D", () => ({ Hardware3DLink: () => null, preloadHardware: () => {}, default: function Model({ onScreenSlot, active }: { onScreenSlot: (element: HTMLElement, mounted?: boolean) => void; active: boolean }) {
   useEffect(() => {lifecycle.models++;},[]);
   const slot=useRef<HTMLDivElement>(null);
   useEffect(() => { const element=slot.current;if(element)onScreenSlot(element);return()=>{if(element)onScreenSlot(element,false);}; },[onScreenSlot]);
@@ -73,4 +73,15 @@ it("keeps a usable desktop after a graphics failure and permits an explicit retr
  await settle(()=>Array.from(host.querySelectorAll("button")).find(b=>b.textContent==="Switch view")!.click());
  expect(host.querySelector('[data-testid="model-slot"]')?.getAttribute("data-active")).toBe("true");
  act(()=>root.unmount());host.remove();
+});
+
+it("opens a section from the 3D view: the flat desktop comes up and is told which window",async()=>{
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);
+ const opened:string[]=[],listen=(event:Event)=>{opened.push((event as CustomEvent<{id:string}>).detail.id);};window.addEventListener("storm-open-app",listen);
+ act(()=>root.render(<Home/>));
+ await settle(()=>Array.from(host.querySelectorAll("button")).find(b=>b.textContent==="Switch view")!.click());
+ expect(host.querySelector('a[href="https://www.linkedin.com/in/stormbartlett/"]')).not.toBeNull();
+ act(()=>Array.from(host.querySelectorAll("button")).find(b=>b.textContent==="Projects")!.click());
+ expect(opened).toEqual(["projects"]);expect(host.querySelector('[data-testid="model-slot"]')?.getAttribute("data-active")).toBe("false");
+ window.removeEventListener("storm-open-app",listen);act(()=>root.unmount());host.remove();
 });

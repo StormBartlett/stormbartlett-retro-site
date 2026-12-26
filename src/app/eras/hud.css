@@ -1,0 +1,89 @@
+/*
+ * Site chrome around the 3D desk: who this is and Enter Desktop.
+ * Same tokens as the desktop inside the screen, so the page is always one product.
+ */
+.hud{font-size:13px;user-select:none;-webkit-user-select:none}
+.hud :is(button,a){appearance:none;font:inherit;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hud :is(button,a):focus-visible{outline:2px solid var(--ui-focus);outline-offset:3px}
+
+.hud-id{position:fixed;z-index:10001;top:calc(env(safe-area-inset-top,0px) + clamp(14px,3vh,30px));left:clamp(14px,3vw,46px);display:grid;justify-items:start;gap:5px;color:var(--hud-ink);text-shadow:var(--hud-shadow,none)}
+.hud-id strong{font:var(--ui-hero-font);font-size:clamp(22px,2.3vw,34px);letter-spacing:var(--ui-hero-track,0)}
+.hud-id>span{font:var(--ui-hero-sub)}
+.hud-id nav{display:flex;gap:var(--hud-link-gap,6px);margin-top:8px}
+.hud-id nav>*{display:flex;align-items:center;min-height:28px;padding:0 11px;border:0;background:none;white-space:nowrap}
+
+.hud-enter{position:fixed;z-index:10001;top:calc(env(safe-area-inset-top,0px) + clamp(14px,3vh,30px));right:clamp(14px,3vw,46px)}
+.hud-enter button{display:flex;align-items:center;justify-content:center;min-height:40px;padding:0 20px;font:600 14px/1 var(--ui-font);white-space:nowrap;color:var(--ui-btn-go-ink,var(--ui-btn-ink));background:var(--ui-btn-go,var(--ui-btn));border:var(--ui-btn-border);border-radius:var(--ui-btn-radius);box-shadow:var(--ui-btn-shadow)}
+
+/* The live screen fills the view (ScreenPin): the name steps aside for the desktop's own bar. */
+.hud-id{transition:opacity .25s,visibility .25s}
+:root[data-screen-close]:not([data-worn]) .hud-id{opacity:0;visibility:hidden}
+
+/* 1984: a floating palette with a striped title bar. */
+:is(:root[data-era="classic"] .hud:not([data-ghost]),.hud[data-ghost="classic"]){
+  --hud-ink:#fff;
+  &.hud{--ui-cursor:auto}
+  &.hud-id{padding:13px 16px 14px;color:var(--k);background:var(--w);border:2px solid var(--k);box-shadow:3px 3px 0 #000}
+  &.hud-id strong{font-size:clamp(28px,2.6vw,38px)}
+  &.hud-id nav{gap:0;margin:6px -8px -5px}
+  &.hud-id nav>*{min-height:26px;padding:0 8px;font-size:17px}
+  &.hud-id nav>*:hover{background:var(--k);color:var(--w)}
+  &.hud-enter{padding:6px}
+  &.hud-enter button{font-size:20px;font-weight:400;box-shadow:var(--ui-btn-shadow),0 0 0 5px var(--w),0 -7px 0 0 var(--k),0 7px 0 0 var(--k),-7px 0 0 0 var(--k),7px 0 0 0 var(--k)}
+  &.hud-enter button:hover{background:var(--k);color:var(--w)}
+}
+
+/* 2001: one long lozenge of plastic with a gel bead in it. */
+:is(:root[data-era="laptop"] .hud:not([data-ghost]),.hud[data-ghost="laptop"]){
+  --hud-ink:#fff;--hud-shadow:0 1px 4px #03193dcc;--hud-link-gap:4px;
+  &.hud-id nav{padding:3px;margin-left:-3px;border-radius:99px;background:#ffffff1f;box-shadow:inset 0 1px 3px #03193d73,0 1px 0 #ffffff33;margin-top:10px}
+  &.hud-id nav>*{min-height:24px;border-radius:99px;font-size:12px}
+  &.hud-id nav>*:hover{color:#0a2a55;text-shadow:none;background:var(--ui-btn);box-shadow:var(--ui-btn-shadow)}
+  &.hud-enter button{position:relative;isolation:isolate;min-height:38px;padding:0 26px;font-weight:500;border:1px solid #123d7e;box-shadow:0 3px 10px #03193d80,inset 0 0 5px #0a3b85}
+  &.hud-enter button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--ui-btn-go),#0a57c8;box-shadow:inset 0 0 8px #04357f;opacity:0;animation:aqua-pulse 1.5s ease-in-out infinite alternate}
+}
+
+/* 2026: a strip of status-bar cells; the case light sits under the live one. */
+:is(:root[data-era="rgb"] .hud:not([data-ghost]),.hud[data-ghost="rgb"]){
+  --hud-ink:#e6ebf1;--hud-link-gap:0;
+  &.hud{font-size:11px}
+  &.hud-id strong{font-size:clamp(20px,2vw,29px)}
+  &.hud-id>span{color:#a5b0bd}
+  &.hud-id nav{border:1px solid #2d343f;border-radius:3px;background:#0b0d10e0;margin-top:9px}
+  &.hud-id nav>*{min-height:26px;padding:0 10px}
+  &.hud-id nav>*+*{border-left:1px solid #2d343f}
+  &.hud-id nav>*:hover{color:#4fe6ff;background:#171c22}
+  &.hud-enter button{position:relative;min-height:36px;padding:0 14px;font-size:12px;font-weight:500;color:var(--ui-ink);background:var(--ui-paper);border:1px solid var(--ui-line-strong);overflow:hidden}
+  &.hud-enter button::after{content:"";position:absolute;inset:auto 0 0;height:2px;width:200%;background:var(--rgb);animation:rgb-drift 7s linear infinite}
+  &.hud-enter button:hover{background:var(--ui-hover);color:var(--ui-accent)}
+}
+@keyframes rgb-drift{to{transform:translateX(-50%)}}
+
+/* 2029: the page's own controls are the same glass as the windows (tokens: spatial.css). */
+:is(:root[data-era="spatial"] .hud:not([data-ghost]),.hud[data-ghost="spatial"]){
+  --hud-ink:#fff;--hud-shadow:0 1px 10px #0a123099;--hud-link-gap:0;
+  &.hud-id strong{font-size:clamp(26px,2.7vw,40px)}
+  &.hud-id nav{margin:12px 0 0 -6px;padding:4px;color:var(--glass-ink);text-shadow:none;border-radius:99px;background:var(--glass-pane);box-shadow:var(--glass-edge)}
+  &.hud-id nav>:is(a,button){min-height:34px;padding:0 14px;border-radius:99px;font-size:14px;font-weight:550;transition:background .15s}
+  &.hud-id nav>*:hover{background:var(--glass-control-hover)}
+  &.hud-enter button{color:#0f1a30;background:#fff;min-height:44px;padding:0 24px;font-size:15px;font-weight:600;box-shadow:0 10px 26px -8px #050d2499}
+  &.hud-enter button:hover{background:#e6ecfa}
+}
+
+/* By day and not worn, the name stands against a bright sky. */
+:root:not([data-worn],.dark-mode)[data-era="spatial"] .hud-id.hud:not([data-ghost]){--hud-ink:#0f1a30;--hud-shadow:0 0 14px #ffffffb3}
+
+/* Phones: one row of links under the name, sized to fit 360 px. */
+@media(max-width:760px){
+  .hud-id{left:14px;right:14px}
+  .hud.hud-id strong{font-size:22px}
+  .hud.hud-id nav>*{padding:0 9px}
+  .hud.hud-enter button{min-height:38px!important;padding:0 14px!important}
+  /* The Mac's name plate runs the width of the page, with the button set into it. */
+  :root[data-era=classic] .hud.hud-enter{right:20px;top:calc(env(safe-area-inset-top,0px) + clamp(14px,3vh,30px) + 5px)}
+  :root[data-era=classic] .hud.hud-enter button{min-height:32px!important;font-size:17px}
+}
+@media(max-height:520px){
+  .hud-id{top:6px}.hud-enter{top:6px}
+  .hud.hud-id nav{display:none}
+}

@@ -6,10 +6,10 @@
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: #faf8f1;
-  color: #292633;
+  background: var(--ui-paper);
+  color: var(--ui-ink);
   font-family: var(--retro-ui-font, monospace);
-  font-size: 10px;
+  font-size: calc(11.5px*var(--ui-type,1));
   line-height: 1.2;
 }
 
@@ -36,13 +36,13 @@
   min-width: 0;
   min-height: 25px;
   padding: 3px 5px;
-  border: 1px solid #292633;
+  border: 1px solid var(--ui-line-strong);
   border-radius: 2px;
-  background: #fffdf7;
-  color: #292633;
+  background: var(--ui-paper);
+  color: var(--ui-ink);
   font: inherit;
   line-height: 1.2;
-  box-shadow: 1px 1px 0 #292633;
+  box-shadow: none;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -58,7 +58,7 @@
 .button:hover:not(:disabled),
 .starterButton:hover,
 .size:hover {
-  background: #eae6ed;
+  background: var(--ui-paper-2);
 }
 
 .button:active:not(:disabled),
@@ -68,9 +68,9 @@
 }
 
 .button.active {
-  background: #292633;
-  color: #fffdf7;
-  box-shadow: 1px 1px 0 #aaa3ad;
+  background: var(--ui-select);
+  color: var(--ui-on-select);
+  box-shadow: none;
 }
 
 .button:disabled {
@@ -82,7 +82,7 @@
 .studio button:focus-visible,
 .size:focus-visible,
 .customColor:focus-within {
-  outline: 2px solid #6b8ba5;
+  outline: 2px solid var(--ui-line-strong);
   outline-offset: 3px;
 }
 
@@ -98,9 +98,9 @@
 .canvasFrame {
   min-width: 0;
   padding: 3px;
-  border: 1px solid #292633;
-  background: #fff;
-  box-shadow: 2px 2px 0 #292633;
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-paper);
+  box-shadow: none;
 }
 
 .canvas {
@@ -116,7 +116,7 @@
 }
 
 .canvas:focus-visible {
-  outline: 2px dashed #292633;
+  outline: 2px dashed var(--ui-line-strong);
   outline-offset: 4px;
 }
 
@@ -132,7 +132,7 @@
   width: 19px;
   height: 19px;
   padding: 0;
-  border: 1px solid #292633;
+  border: 1px solid var(--ui-line-strong);
   border-radius: 0;
   cursor: pointer;
   touch-action: manipulation;
@@ -143,7 +143,7 @@
 }
 
 .selectedSwatch {
-  outline: 1px solid #292633;
+  outline: 1px solid var(--ui-line-strong);
   outline-offset: 2px;
   box-shadow: inset 0 0 0 2px #fffdf7;
 }
@@ -152,8 +152,8 @@
   position: relative;
   grid-column: 1 / -1;
   height: 24px;
-  border: 1px solid #292633;
-  background: #fffdf7;
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-paper);
   cursor: pointer;
   overflow: hidden;
 }
@@ -176,9 +176,9 @@
   place-items: center;
   width: 15px;
   height: 15px;
-  background: #fffdf7;
-  border: 1px solid #292633;
-  color: #292633;
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line-strong);
+  color: var(--ui-ink);
   pointer-events: none;
 }
 
@@ -186,7 +186,7 @@
   grid-column: 1 / -1;
   margin-top: 1px;
   text-align: center;
-  font-size: 7px;
+  font-size: calc(10px*var(--ui-type,1));
   letter-spacing: 1px;
 }
 
@@ -211,18 +211,18 @@
 
 .size {
   padding-right: 4px;
-  font-size: 9px;
+  font-size: calc(10.5px*var(--ui-type,1));
   text-align: center;
 }
 
 .starters {
   gap: 5px;
   padding-top: 7px;
-  border-top: 1px dotted #a39ca5;
+  border-top: 1px dotted var(--ui-line-strong);
 }
 
 .starterLabel {
-  font-size: 9px;
+  font-size: calc(10.5px*var(--ui-type,1));
 }
 
 .starterButton {
@@ -230,15 +230,15 @@
   padding: 3px;
   border-color: transparent;
   background: transparent;
-  font-size: 9px;
+  font-size: calc(10.5px*var(--ui-type,1));
   text-decoration: underline;
   text-underline-offset: 3px;
   box-shadow: none;
 }
 
 .export {
-  background: #dcead8;
-  font-size: 9px;
+  background: var(--ui-paper-2);
+  font-size: calc(10.5px*var(--ui-type,1));
 }
 
 .status {
@@ -247,14 +247,14 @@
   align-items: center;
   gap: 5px;
   margin-top: 9px;
-  font-size: 8px;
-  color: #706a76;
+  font-size: calc(11px*var(--ui-type,1));
+  color: var(--ui-ink-soft);
 }
 
 .saveDot {
   width: 5px;
   height: 5px;
-  background: #6d9d7c;
+  background: var(--ui-line-soft);
 }
 
 .unsaved {
@@ -277,6 +277,12 @@
   .tools .button {
     gap: 3px;
     padding-inline: 3px;
-    font-size: 9px;
+    font-size: calc(10.5px*var(--ui-type,1));
   }
 }
+
+/* Finishing shared with the rest of the generation. */
+.button, .starterButton, .size { background: var(--ui-btn); color: var(--ui-btn-ink); border: var(--ui-btn-border); border-radius: min(var(--ui-btn-radius), 8px); box-shadow: var(--ui-btn-shadow); }
+.button.active { background: var(--ui-select); color: var(--ui-on-select); }
+.starterButton { background: transparent; border: 0; box-shadow: none; color: inherit; }
+.canvasFrame { border-radius: var(--ui-radius); background: #fff; }

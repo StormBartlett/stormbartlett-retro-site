@@ -2,7 +2,6 @@
   {
     "id": "classic",
     "label": "Classic Mac",
-    "subtitle": "Warm ivory \u00b7 CRT glass \u00b7 800K",
     "asset": "/models/studio-mac.glb",
     "screen": {
       "position": [
@@ -47,7 +46,6 @@
   {
     "id": "laptop",
     "label": "Studio Laptop",
-    "subtitle": "Aluminium \u00b7 backlit keys \u00b7 16:10",
     "asset": "/models/studio-laptop.glb",
     "screen": {
       "position": [
@@ -92,46 +90,92 @@
   {
     "id": "rgb",
     "label": "RTX Workstation",
-    "subtitle": "Glass side \u00b7 dual RTX \u00b7 RGB",
     "asset": "/models/studio-pc.glb",
     "screen": {
       "position": [
-        -0.75,
-        0.18,
-        -0.337
+        0,
+        0.25066220238095216,
+        0.35119047619047616
       ],
       "rotation": [
         0,
         0,
         0
       ],
-      "width": 3.5,
-      "height": 1.96875,
-      "cssWidth": 1120,
-      "cssHeight": 630,
-      "radius": 12
+      "width": 4.423809523809523,
+      "height": 1.8662946428571425,
+      "cssWidth": 1479.0802522374318,
+      "cssHeight": 600,
+      "radius": 4,
+      "curve": {
+        "radius": 4.761904761904762
+      }
     },
     "framing": {
       "target": [
-        0.65,
-        -0.12,
+        0.2,
+        -0.1,
         0.3
       ],
-      "width": 7.1,
+      "width": 10.6,
       "height": 4.3,
-      "distance": 10.2
+      "distance": 12
     },
     "keyboard": true,
     "mouse": [
-      1.1,
+      1.45,
+      -1.54,
+      1.95
+    ],
+    "bounds": [
+      0.95,
+      2.75,
+      1.35,
+      2.75
+    ]
+  },
+  {
+    "id": "spatial",
+    "label": "Storm Glasses",
+    "asset": "/models/studio-glasses.glb",
+    "screen": {
+      "position": [
+        0,
+        -0.13,
+        -0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "width": 2.4,
+      "height": 1.284,
+      "cssWidth": 1122,
+      "cssHeight": 600.27,
+      "radius": 34
+    },
+    "framing": {
+      "target": [
+        0,
+        -0.4,
+        0.3
+      ],
+      "width": 4.4,
+      "height": 3.0,
+      "distance": 7.6
+    },
+    "keyboard": false,
+    "mouse": [
+      1.9,
       -1.54,
       1.45
     ],
     "bounds": [
-      0.8,
-      2.4,
-      1.25,
-      2.65
+      1.2,
+      2.9,
+      1.2,
+      2.6
     ]
   }
 ]

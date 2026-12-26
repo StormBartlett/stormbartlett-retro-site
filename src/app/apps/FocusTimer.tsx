@@ -30,7 +30,7 @@ const INITIAL_STATE: TimerState = {
   remainingMs: 25 * MINUTE,
   deadline: null,
   sessions: 0,
-  message: "Pick one small thing. Make a little room for it.",
+  message: "",
 };
 
 function duration(state: TimerState, mode = state.mode) {
@@ -47,8 +47,8 @@ function completeTimer(state: TimerState): TimerState {
     remainingMs: duration(state, mode),
     sessions: finishedFocus ? Math.min(Number.MAX_SAFE_INTEGER, state.sessions + 1) : state.sessions,
     message: finishedFocus
-      ? "A little progress! Your tea break is ready."
-      : "Tea break complete. Ready for a fresh start?",
+      ? "Focus finished. Time for a break."
+      : "Break finished.",
   };
 }
 
@@ -63,13 +63,13 @@ function reducer(state: TimerState, action: Action): TimerState {
           ...state,
           remainingMs: state.deadline - action.now,
           deadline: null,
-          message: "Paused. Your place is saved.",
+          message: "Paused.",
         };
       }
       return {
         ...state,
         deadline: action.now + state.remainingMs,
-        message: state.mode === "focus" ? "One thing at a time. You've got this." : "Unclench your shoulders. Enjoy a little rest.",
+        message: state.mode === "focus" ? "Focus." : "Break.",
       };
     case "complete":
       return state.deadline === action.deadline && action.now >= action.deadline ? completeTimer(state) : state;
@@ -78,7 +78,7 @@ function reducer(state: TimerState, action: Action): TimerState {
         ...state,
         deadline: null,
         remainingMs: duration(state),
-        message: "A clean slate. Start when you're ready.",
+        message: "Reset.",
       };
     case "mode":
       if (state.mode === action.mode) return state;
@@ -87,7 +87,7 @@ function reducer(state: TimerState, action: Action): TimerState {
         mode: action.mode,
         deadline: null,
         remainingMs: duration(state, action.mode),
-        message: action.mode === "focus" ? "Pick one small thing. Make a little room for it." : "A little rest is part of the work.",
+        message: action.mode === "focus" ? "" : "Break.",
       };
     case "duration": {
       if (state.deadline !== null) return state;
@@ -97,7 +97,7 @@ function reducer(state: TimerState, action: Action): TimerState {
         ...state,
         [action.mode === "focus" ? "focusMinutes" : "breakMinutes"]: minutes,
         ...(state.mode === action.mode ? { remainingMs: minutes * MINUTE } : {}),
-        message: "Time set. Find a pace that feels good.",
+        message: "Time set.",
       };
     }
   }
@@ -128,9 +128,9 @@ function loadTimer(): { state: TimerState; unavailable: boolean } {
     if (typeof value.deadline === "number" && Number.isFinite(value.deadline) && value.deadline > 0) {
       state.deadline = Math.min(value.deadline, now + fullDuration);
       if (state.deadline <= now) return { state: completeTimer(state), unavailable: false };
-      state.message = "Welcome back. Your little timer kept going.";
+      state.message = "The timer kept running.";
     } else if (state.remainingMs < fullDuration) {
-      state.message = "Welcome back. Your place is saved.";
+      state.message = "Paused.";
     }
     return { state, unavailable: false };
   } catch {
@@ -297,25 +297,19 @@ export default function FocusTimer() {
 
   return (
     <section className={styles.timer} aria-label="Focus timer">
-      <div className={styles.heading}>
-        <span className={styles.tinySquare} aria-hidden="true" />
-        <span>A LITTLE FOCUS CLUB</span>
-        <span className={styles.headingLines} aria-hidden="true" />
-      </div>
-
       <div className={styles.modeSwitch} role="group" aria-label="Timer mode">
         <button type="button" aria-pressed={state.mode === "focus"} onClick={() => dispatch({ type: "mode", mode: "focus" })} disabled={!hydrated}>
           Focus
         </button>
         <button type="button" aria-pressed={state.mode === "break"} onClick={() => dispatch({ type: "mode", mode: "break" })} disabled={!hydrated}>
-          Tea break
+          Break
         </button>
       </div>
 
       <div className={styles.clockFace}>
         <Tomato resting={state.mode === "break"} />
         <div className={styles.clock} role="timer" aria-label={`${state.mode === "focus" ? "Focus" : "Break"} time remaining`} aria-live="off">{time}</div>
-        <div className={styles.clockCaption}>{running ? "a little time, well spent" : paused ? "take your time" : state.mode === "focus" ? "one small thing at a time" : "rest is productive, too"}</div>
+        <div className={styles.clockCaption}>{running ? "running" : paused ? "paused" : "ready"}</div>
       </div>
 
       <div className={styles.progress} aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
@@ -349,7 +343,7 @@ export default function FocusTimer() {
       <div className={styles.garden}>
         <Garden sessions={state.sessions} />
         <div className={styles.gardenCopy}>
-          <strong>{state.sessions.toLocaleString()} {state.sessions === 1 ? "little win" : "little wins"}</strong>
+          <strong>{state.sessions.toLocaleString()} {state.sessions === 1 ? "session" : "sessions"}</strong>
           <span>{state.sessions === 0 ? "No sessions yet." : state.sessions < 3 ? "Sessions completed." : "Sessions completed."}</span>
         </div>
       </div>

@@ -1,0 +1,125 @@
+/*
+ * 1984. One bit: every pixel is black or white, and grey is only ever a pattern.
+ * Rules, stripes and dither do all the work; nothing fades, nothing blurs.
+ */
+:is(:root[data-era="classic"] .era-root:not([data-ghost]),.era-root[data-ghost="classic"]){
+  --k:#000;--w:#fff;--cross:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges' fill='%23000'%3E%3Cpath d='M0 0h1v1H0zM4 0h1v1H4zM1 1h1v1H1zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z'/%3E%3C/svg%3E");
+  --dither:repeating-conic-gradient(var(--k) 0 25%,var(--w) 0 50%);
+  --ui-paper:var(--w);--ui-paper-2:var(--w);--ui-field:var(--w);--ui-hover:transparent;
+  --ui-ink:var(--k);--ui-ink-soft:var(--k);
+  --ui-line:2px;--ui-line-soft:var(--k);--ui-line-strong:var(--k);--ui-radius:0px;
+  --ui-accent:var(--k);--ui-on-accent:var(--w);--ui-select:var(--k);--ui-on-select:var(--w);--ui-focus:var(--k);
+  --ui-font:var(--font-chicago),var(--font-silkscreen),ui-monospace,monospace;--ui-font-title:var(--font-chicago),var(--font-silkscreen),monospace;
+  --ui-font-text:var(--font-vt323),ui-monospace,monospace;--ui-font-mono:var(--font-vt323),ui-monospace,monospace;
+  --ui-editor-font:400 18px/1.35 var(--ui-font-text);
+  --ui-btn:var(--w);--ui-btn-hover:var(--w);--ui-btn-press:var(--k);--ui-btn-press-ink:var(--w);--ui-btn-ink:var(--k);--ui-btn-border:0;--ui-btn-radius:0;
+  /* Four offset shadows leave the corners out: a bitmap round-rect without a bitmap. */
+  --ui-btn-shadow:0 -2px 0 var(--k),0 2px 0 var(--k),-2px 0 0 var(--k),2px 0 0 var(--k);
+  --ui-desk:var(--w);--ui-desk-image:var(--dither);--ui-desk-size:4px 4px;--ui-desk-ink:var(--k);
+  --ui-hero-font:400 clamp(34px,5.6cqw,64px)/.86 var(--ui-font-title);--ui-hero-sub:400 21px/1 var(--ui-font-text);
+  --ui-label-font:400 14px/1.1 var(--ui-font);--ui-about-font:400 28px/1 var(--ui-font-title);
+  --ui-search-font:400 24px/1 var(--ui-font-text);--ui-scrim:transparent;
+  --sb-size:18px;--sb-edge:2px solid var(--k);--sb-track:repeating-conic-gradient(var(--k) 0 25%,var(--w) 0 100%) 0 0/4px 4px;--sb-thumb:var(--w);--sb-thumb-border:2px solid var(--k);--sb-button:var(--w);--sb-arrow:var(--k);
+  --ui-type:1.32;--ui-code:var(--k);--ui-code-ink:var(--w);--ui-code-key:var(--w);--ui-code-link:var(--w);
+  --term:var(--k);--term-2:var(--k);--term-ink:var(--w);--term-soft:var(--w);--term-line:var(--w);--term-key:var(--w);--term-error:var(--w);--term-font:400 18px/1.25 var(--ui-font-mono);
+  --bar-h:26px;--dock-reserve:0px;
+  --ui-cursor:url("/cursor-light.svg") 1 1,default;--ui-cursor-image:url("/cursor-light.svg");
+}
+/* Night shift: the same bitmap, inverted, as a phosphor would show it. */
+:is(:root.dark-mode[data-era="classic"] .era-root:not([data-ghost]),.era-root[data-ghost="classic"][data-ghost-theme="dark"]){
+  --k:#fff;--w:#000;--cross:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges' fill='%23fff'%3E%3Cpath d='M0 0h1v1H0zM4 0h1v1H4zM1 1h1v1H1zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z'/%3E%3C/svg%3E");--ui-desk-image:radial-gradient(#fff 1px,transparent 1.2px);--ui-desk-size:12px 12px;--ui-bitmap-filter:invert(1);--moon-filter:none;
+  --ui-cursor:url("/cursor-dark.svg") 1 1,default;--ui-cursor-image:url("/cursor-dark.svg");
+}
+
+:is(:root[data-era="classic"] .era-root:not([data-ghost]),.era-root[data-ghost="classic"]){
+  /* The bitmap face has one weight; a synthesised bold would smear it. */
+  font-synthesis:none;
+  &.storm-desktop{-webkit-font-smoothing:none}
+  /* CRT glass on the flat desktop and the Mac alike. One layer only: stacked scanlines moiré on the 3D screen. */
+  &.storm-desktop::after{content:"";position:absolute;inset:0;z-index:40002;pointer-events:none;background:repeating-linear-gradient(0deg,#0000000d 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 62%,#0000002e 100%)}
+  /* From across the desk the dither is finer than the monitor can draw, and would crawl. Up close it comes back. */
+  &.model-screen-content:not([data-near]) .desktop{background-image:var(--desktop-wallpaper-image,none);background-color:var(--desktop-wallpaper-color,color-mix(in srgb,var(--w) 72%,var(--k)))}
+  & .menubar{border-bottom:2px solid var(--k);font-size:17px;font-weight:400}
+  & .menu-trigger{padding:0 10px}
+  & .menu-trigger-apple .apple-pixel{filter:var(--ui-bitmap-filter,none)}
+  & .menu-trigger-apple:hover .apple-pixel,& .menu.is-open .menu-trigger-apple .apple-pixel{filter:invert(1)}
+  & :is(.menu-dropdown,.context-menu,.app-launcher,.file-operation-notice,.era-welcome){border:2px solid var(--k);box-shadow:2px 2px 0 var(--k)}
+  & :is(.menu-dropdown,.context-menu){font-size:17px}
+  & .menu-dropdown{top:calc(100% + 2px);left:-2px}
+  & .menu-dropdown hr{border:0;height:2px;margin:5px 0;background:repeating-linear-gradient(90deg,var(--k) 0 2px,transparent 2px 4px)}
+  & .menu-entry:disabled{opacity:1;-webkit-mask:repeating-conic-gradient(#000 0 25%,transparent 0 50%) 0 0/2px 2px;mask:repeating-conic-gradient(#000 0 25%,transparent 0 50%) 0 0/2px 2px}
+  & .exit-desktop{height:18px;margin-right:2px;font-size:15px}
+  & .exit-desktop:hover{background:var(--k);color:var(--w)}
+
+  /* System 1 labels are black on their own white box, so they read on the dither. */
+  & .desktop-icon .icon-label{padding:1px 4px;background:var(--w);color:var(--k)}
+  & :is(.desktop-icon,.browser-icon).is-selected .icon-label{background:var(--k);color:var(--w)}
+  & .art-pixel{filter:var(--ui-bitmap-filter,none)}
+  & :is(.is-selected,.active) .art-pixel{filter:invert(1)}
+  /* The pastel glyphs were drawn for colour screens. Contrast pushed to the limit is one bit. */
+  & .art-pixel>svg[stroke]{--app-icon-fill:#fff;color:#000;filter:grayscale(1) contrast(12) brightness(1.6)}
+  & .desktop-signature{padding:14px 18px 16px;background:var(--w);border:2px solid var(--k);box-shadow:3px 3px 0 var(--k);bottom:28px;left:32px}
+  & .desktop-signature nav{gap:14px;margin:10px 2px 2px}
+  & .desktop-signature nav>*{font-size:16px;font-weight:400}
+  & .marquee{border:2px dashed var(--k);background:none}
+
+  & .window{border:2px solid var(--k);box-shadow:3px 3px 0 var(--k)}
+  & .titlebar{height:26px;justify-content:center;border-bottom:2px solid var(--k);background:var(--w);font:400 18px/1 var(--ui-font)}
+  & .titlebar .title{position:relative;z-index:1;padding:0 9px;background:var(--w);max-width:calc(100% - 86px)}
+  /* Racing stripes mark the window in front; the rest go plain, as they did in 1984. */
+  & .window[data-front] .titlebar::before{content:"";position:absolute;inset:4px 3px;background:repeating-linear-gradient(var(--k) 0 2px,transparent 2px 4px) 0 0/100% 14px no-repeat}
+  &.mobile .desktop-signature{left:12px;padding-inline:12px}
+  &.mobile .desktop-signature nav{gap:9px!important}
+  &.mobile .desktop-signature nav>*{font-size:min(3.7cqw,16px)!important}
+  &.mobile .titlebar{min-height:26px}
+  & .window-controls{position:static}
+  & .window-controls button{position:absolute;top:3px;width:20px;height:18px;background:var(--w);border:solid var(--w);border-width:1px 2px;visibility:hidden}
+  & .window[data-front] .window-controls button{visibility:visible}
+  & .window-controls button::before{content:"";position:absolute;inset:0;border:2px solid var(--k);background:var(--w)}
+  & .window-controls button::after{inset:-4px -4px -7px}
+  & .btn-close{left:9px}& .btn-zoom{right:9px}
+  & .window-controls .btn-zoom::before{background:linear-gradient(var(--k),var(--k)) 0 6px/8px 2px no-repeat,linear-gradient(var(--k),var(--k)) 6px 0/2px 8px no-repeat,var(--w)}
+  & .window-controls .btn-close::before{background:var(--cross) center/10px 10px no-repeat,var(--w)}
+  & .window-controls button:active::before{filter:invert(1)}
+  & .btn-min{display:none}
+  & .window-body{font-size:18px;line-height:1.3}
+  & .portfolio-app-window .window-body{font-size:16px}
+  & .browser-icon .icon-label{padding:1px 4px}
+  & .about-portfolio{font-size:18px;line-height:1.15}
+  & .about-portfolio-list{border-width:2px 0}
+  & .about-portfolio-links{gap:12px;padding:2px}
+  & .about-portfolio-links .era-button{min-height:22px;font-size:16px}
+  & :is(.era-button.is-default,.desktop-signature nav>:first-child){box-shadow:var(--ui-btn-shadow),0 -5px 0 -1px var(--w),0 5px 0 -1px var(--w),-5px 0 0 -1px var(--w),5px 0 0 -1px var(--w),0 -6px 0 0 var(--k),0 6px 0 0 var(--k),-6px 0 0 0 var(--k),6px 0 0 0 var(--k);margin-inline:4px}
+  & :is(.desktop-signature nav>*,.era-button,.launcher-search>button,.key):is(:hover){background:var(--k);color:var(--w)}
+
+  /* No dock in 1984: it hides below the edge and slides up for the curious (hover, focus or the handle). */
+  & .desktop-dock{border:2px solid var(--k);box-shadow:2px 2px 0 var(--k);transform:translate(-50%,calc(100% + 16px))}
+  & .desktop-dock:is(.dock-shown,:has(:focus-visible)){transform:translate(-50%,0)}
+  & .desktop-dock>button{font-size:12px}
+  & .desktop-dock>button:hover{background:var(--k);color:var(--w)}
+  & .dock-divider{border-left:2px dotted var(--k)}
+  & .dock-hotzone{display:block;position:absolute;inset:auto 0 0 0;height:8px;z-index:39000}
+  @media(hover:hover){& .dock-hotzone:hover~.desktop-dock,& .desktop-dock:hover{transform:translate(-50%,0)}}
+  @media(hover:none){& .dock-hotzone{display:none}}
+  & .dock-handle{display:grid;place-items:center;position:absolute;left:50%;bottom:max(3px,env(safe-area-inset-bottom));z-index:4;width:64px;height:18px;padding:0;border:0;background:none;transform:translateX(-50%);cursor:pointer}
+  & .dock-handle>span{display:block;width:44px;height:6px;background:var(--w);border:2px solid var(--k)}
+  & .dock-handle.is-hidden{opacity:0;pointer-events:none}
+  @media(hover:hover) and (pointer:fine){& .dock-handle{display:none}}
+
+  & .app-launcher{box-shadow:4px 4px 0 var(--k);font-size:15px}
+  & .launcher-title{display:grid;place-items:center;height:26px;border-bottom:2px solid var(--k);background:repeating-linear-gradient(var(--k) 0 2px,transparent 2px 4px) 0 4px/100% 14px no-repeat;font-weight:400;font-size:18px}
+  & .launcher-title>span{padding:0 10px;background:var(--w)}
+  & :is(.launcher-search,.app-launcher footer){border-color:var(--k);border-width:2px}
+  & .launcher-results small{font:400 16px/1 var(--ui-font-text);opacity:1}
+  & .app-launcher footer{font:400 16px/1 var(--ui-font-text)}
+  & .era-welcome{padding:20px 34px;outline:2px solid var(--k);outline-offset:3px;background-clip:padding-box}
+  & .era-welcome b{font:400 18px/1 var(--ui-font-text)}
+  & .zoom-rect{position:absolute;z-index:38000;border:2px dotted var(--k);pointer-events:none;opacity:0}
+
+  & .retro-scrollbar-button{height:18px}
+  & .retro-scrollbar-button-up{border-bottom:2px solid var(--k)}& .retro-scrollbar-button-down{border-top:2px solid var(--k)}
+  & .retro-scrollbar-thumb{left:-2px}
+}
+:root[data-desktop-scanlines="off"] .storm-desktop::after,:root[data-reduce-effects="true"] .storm-desktop::after{display:none!important}
+/* The Mac's glass has 40px corners that would clip the ends of the menu bar. */
+.model-screen-html[data-glass=classic] .menubar{padding-inline:22px}

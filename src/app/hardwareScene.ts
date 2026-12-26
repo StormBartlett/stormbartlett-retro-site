@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { deskObstacles, HARDWARE_PROFILES, type HardwareProfile } from "./hardwareProfiles";
 import type { DeskBody } from "./deskPhysics";
+import { TRANSITION_MS } from "./eras/timing";
 import { DESK_Y, RIG_SCALE, SCREEN_Z, localDeskY } from "./deskView";
 
 export { DESK_COLORS, DESK_Y, RIG_SCALE } from "./deskView";
@@ -16,27 +17,33 @@ export const SCREEN_SCALE = FIXED_SCREEN.height * 40 / FIXED_SCREEN.cssHeight;
  */
 export function screenFor(profile: HardwareProfile) {
   const { scale, offset } = rigAlignment(profile), [x, y, z] = profile.screen.position;
-  const aspect = profile.screen.width / profile.screen.height, height = profile.screen.height * scale;
+  const height = profile.screen.height * scale, width = profile.screen.width * scale, radius = profile.screen.curve && profile.screen.curve.radius * scale;
+  // Around curved glass the picture is as long as the arc, not as the straight line between the edges.
+  const arc = radius ? 2 * radius * Math.asin(width / 2 / radius) : width;
   return {
     position: [offset.x + scale * x, offset.y + scale * y, offset.z + scale * z] as [number, number, number],
     rotation: FIXED_SCREEN.rotation,
-    width: height * aspect,
+    width,
     height,
     /** Size relative to the Mac's glass; applied to the CSS3D anchor. */
     zoom: height / FIXED_SCREEN.height,
     cssHeight: FIXED_SCREEN.cssHeight,
-    cssWidth: Math.round(FIXED_SCREEN.cssHeight * aspect),
+    cssWidth: Math.round(FIXED_SCREEN.cssHeight * arc / height),
     // The CRT's glass corners are rounder than its 3D aperture rect; tighter radii poke past the bezel.
     radius: profile.id === "classic" ? 40 : Math.round(profile.screen.radius * FIXED_SCREEN.cssHeight / profile.screen.cssHeight),
+    /** Curved glass, in world units; `position` is on the plane through its two side edges. */
+    curve: radius ? { radius } : undefined,
+    arc,
   };
 }
+/** How far curved glass lies behind the plane through its side edges (0 there, negative between them). */
+export function glassDepth(radius: number, halfWidth: number, x: number) {
+  return Math.sqrt(radius * radius - halfWidth * halfWidth) - Math.sqrt(Math.max(0, radius * radius - x * x));
+}
 /** Sword pedestal, left of the widest monitor, on the shared desk. */
-export const SWITCH_POSITION: [number, number, number] = [-1.95, DESK_Y, .55];
+export const SWITCH_POSITION: [number, number, number] = [-2.45, DESK_Y, .75];
 export const PEDESTAL_RADIUS = .34;
-/** Forward scan between computers. */
-export const TRANSITION_MS = 760;
-/** Pulling the sword: blue time-warp back to the first computer. */
-export const WARP_MS = 1500;
+export { TRANSITION_MS, WARP_MS } from "./eras/timing";
 export type TransitionMode = "scan" | "warp";
 
 /** Uniforms shared by every dissolving material; updated once per frame. */
@@ -121,17 +128,24 @@ function mergeMeshes(space: THREE.Object3D, meshes: THREE.Mesh[], label: string)
   return saved;
 }
 
-/** Static case geometry becomes one draw per material; keys, controls and fan rotors stay separate. */
+/**
+ * Static case geometry becomes one draw per material; keys, controls and fan rotors stay separate.
+ * A node marked `loose` in Blender (the glasses, which leave their stand) is batched on its own.
+ */
 export function mergeStaticMeshes(root: THREE.Object3D) {
-  const meshes: THREE.Mesh[] = [];
+  const groups = new Map<THREE.Object3D, THREE.Mesh[]>([[root, []]]);
   root.traverse(object => {
     if (!isMergeable(object)) return;
+    let space = root;
     for (let node: THREE.Object3D | null = object; node && node !== root; node = node.parent) {
+      if (node.userData.loose) space = node;
       if (node.userData.key || node.userData.control || node.name.endsWith("_rotor") || /[ _]blade[ _]\d+$/.test(node.name)) return;
     }
-    meshes.push(object);
+    groups.set(space, [...(groups.get(space) ?? []), object]);
   });
-  return mergeMeshes(root, meshes, "static");
+  let saved = 0;
+  groups.forEach((meshes, space) => { saved += mergeMeshes(space, meshes, "static"); });
+  return saved;
 }
 
 /** Corner radius of a rounded rectangle, read from the vertex nearest its bounding-box corner. */

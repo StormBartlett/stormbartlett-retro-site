@@ -1,11 +1,16 @@
 "use client";
 
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import styles from "./Studio.module.css";
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import DesktopOS from "./DesktopOS";
+import { openDesktopApp } from "./openDesktopApp";
 import FormingDesk from "./FormingDesk";
+import EasterEggs from "./EasterEggs";
 import { opensInModel, rendererLink } from "./bootView";
-import MatrixBackground from "./MatrixBackground";
+import EraBackdrop from "./eras/EraBackdrop";
+import { installEraMorph } from "./eras/eraMorph";
+import { applyTheme } from "./eras/theme";
+import { era, initialEra, useEra } from "./eras";
 import {
   FullscreenProvider,
   readStoredSetting,
@@ -25,7 +30,8 @@ function ModelLoading() {
 }
 
 // Three.js is only fetched once the visitor is actually in model mode.
-const loadHardware = () => import("./OldMac3D");
+const loadHardware = () => import("./Hardware3D");
+const Hardware3DLink = dynamic(() => import("./Hardware3D").then(module => module.Hardware3DLink));
 type HardwareView = Awaited<ReturnType<typeof loadHardware>>["default"];
 // Visitors who land in 3D: fetch its code with the page rather than after hydration.
 if (typeof window !== "undefined") {
@@ -105,6 +111,10 @@ function HomeContent() {
     [isMobile, setFullscreen]
   );
   const enterDesktop = useCallback(() => changeViewMode("desktop"), [changeViewMode]);
+  const generation = era(useEra());
+  useEffect(() => { applyTheme(initialEra()); return installEraMorph(); }, []);
+  /** Shortcuts in the 3D view land on the flat desktop with that window already open. */
+  const openOnDesktop = (id: string) => { enterDesktop(); openDesktopApp(id); };
   const modelUnavailable = useCallback(() => {setModelFailed(true);enterDesktop();}, [enterDesktop]);
   useEffect(() => {
     if ((viewMode !== "model" && !modelVisited) || Hardware) return;
@@ -178,7 +188,7 @@ function HomeContent() {
 
       {!modelFailed && (viewMode === "model" || modelVisited) && (
         <>
-          {viewMode === "model" && <MatrixBackground colorMode="custom" hue={166} opacity={.26} density={.64} speed={.07} fontSize={13} saturation={54} background="#0a1a21" glowAmount={4} />}
+          {viewMode === "model" && <EraBackdrop />}
           {viewMode === "model" && !sceneLive && <FormingDesk />}
           <ModelErrorBoundary onError={modelUnavailable}>
             <div aria-hidden={viewMode !== "model"} inert={viewMode !== "model"} style={{ position: "fixed", inset: 0, visibility: viewMode === "model" ? "visible" : "hidden", pointerEvents: viewMode === "model" ? "auto" : "none" }}>
@@ -189,17 +199,26 @@ function HomeContent() {
           </ModelErrorBoundary>
           {/* Plain DOM so it works while the model loads, and if WebGL never starts. */}
           {viewMode === "model" && <>
-            <header className={styles.header}>
-              <button type="button" className={styles.enter} onClick={enterDesktop}>Enter Desktop</button>
+            <header className="era-root hud hud-id">
+              <strong>Storm Bartlett</strong>
+              <span>Software developer</span>
+              <nav aria-label="Portfolio">
+                <button type="button" onClick={() => openOnDesktop("about-portfolio")}>About</button>
+                <button type="button" onClick={() => openOnDesktop("projects")}>Projects</button>
+                <button type="button" onClick={() => openOnDesktop("skills-md")}>Skills</button>
+                <a href="https://github.com/stormbartlett" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="https://www.linkedin.com/in/stormbartlett/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+              </nav>
             </header>
-            <div className={styles.hints} aria-hidden>
-              <span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/><circle cx="12" cy="12" r="2"/></svg>Drag background to orbit</span>
-              <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Scroll to zoom</span>
-              <span><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>Drag hardware</span>
+            <div className="era-root hud hud-enter">
+              <button type="button" onClick={enterDesktop} title={`Open ${generation.os} full screen`}>Enter Desktop</button>
             </div>
           </>}
         </>
       )}
+      {/* Its own boundary, or the whole page would wait for the 3D code before it comes alive. */}
+      <Suspense fallback={null}><Hardware3DLink /></Suspense>
+      <EasterEggs flat={viewMode === "desktop"} />
     </>
   );
 }

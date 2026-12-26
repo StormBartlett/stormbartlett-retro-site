@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import styles from "./FinderApp.module.css";
 import { createLocalCoordinateMetrics } from "../desktopCoordinates";
+import EraArt from "../eras/EraArt";
 import { folderDepth, MAX_FOLDER_DEPTH } from "../folderTree";
 import { finderMoveError, finderTree, moveFinderNode, descendants, FINDER_STORAGE_KEY, INITIAL_FILES, MAX_NOTES_LENGTH, MAX_VISITOR_ITEMS, removeVisitorNode, restoreFiles, ROOT_ID, serializeFiles, uniqueName, validName, type FinderNode } from "./finderModel";
 
@@ -10,14 +11,16 @@ type Props = { onOpenApp?: (id: string) => void };
 type Filter = "all" | FinderNode["kind"];
 type NameAction = { kind: "folder" | "text" | "rename"; name: string; error?: string };
 
-function Glyph({ kind, small = false }: { kind: FinderNode["kind"] | "disk"; small?: boolean }) {
-  return <svg className={small ? styles.smallGlyph : styles.glyph} viewBox="0 0 40 36" fill="none" aria-hidden="true">
+/** Folders, files and apps look as they do on the desktop; small ones in the sidebar stay plain. */
+function Glyph({ kind, small = false, app }: { kind: FinderNode["kind"] | "disk"; small?: boolean; app?: string }) {
+  const drawing = <svg className={small ? styles.smallGlyph : styles.glyph} viewBox="0 0 40 36" fill="none" aria-hidden="true">
     {kind === "folder" ? <><path d="M3 8h13l4 5h17v19H3z" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M3 13h34M6 17h28" stroke="currentColor" strokeWidth="1.5" /></> : kind === "disk" ? <><rect x="6" y="3" width="28" height="30" rx="2" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><rect x="10" y="7" width="20" height="15" stroke="currentColor" strokeWidth="1.4" /><path d="M10 27h20M13 30h1" stroke="currentColor" strokeWidth="1.7" /></> : kind === "app" ? <><rect x="4" y="5" width="32" height="27" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M4 11h32M9 8h2m3 0h2M13 20l-4 4 4 4m14-8 4 4-4 4m-5-10-4 12" stroke="currentColor" strokeWidth="1.7" /></> : <><path d="M9 3h15l8 8v22H9z" fill="var(--finder-paper)" stroke="currentColor" strokeWidth="1.7" /><path d="M24 3v9h8M14 18h13m-13 5h13m-13 5h9" stroke="currentColor" strokeWidth="1.5" /></>}
   </svg>;
+  return small || kind === "disk" ? drawing : <span className={styles.artwork}><EraArt id={app ?? kind} type={kind === "folder" ? "folder" : "file"} size={40}>{drawing}</EraArt></span>;
 }
 
 const favorites = [
-  { id: ROOT_ID, label: "My Mac", kind: "disk" },
+  { id: ROOT_ID, label: "Home", kind: "disk" },
   { id: "projects-folder", label: "Projects", kind: "folder" },
   { id: "playground-folder", label: "Playground", kind: "folder" },
   { id: "notes-folder", label: "Notes", kind: "folder" },
@@ -52,7 +55,7 @@ export default function FinderApp({ onOpenApp }: Props) {
     try {
       const restored = restoreFiles(localStorage.getItem(FINDER_STORAGE_KEY));
       setNodes(restored.nodes);
-      if (restored.recovered) setNotice("Saved files couldn't be read. A fresh Mac is ready.");
+      if (restored.recovered) setNotice("Saved files couldn't be read, so they were reset.");
     } catch {
       setStorageState("session");
     }
@@ -199,7 +202,7 @@ export default function FinderApp({ onOpenApp }: Props) {
   function startCreate(kind: "folder" | "text") {
     if(kind==="folder"&&folderDepth(finderTree(nodes),folder.id)>=MAX_FOLDER_DEPTH){setNotice(`Folders can nest up to ${MAX_FOLDER_DEPTH} levels.`);return;}
     if (nodes.filter(node => !node.protected).length >= MAX_VISITOR_ITEMS) {
-      setNotice(`This Mac holds up to ${MAX_VISITOR_ITEMS} visitor items. Delete an item to make room.`);
+      setNotice(`Up to ${MAX_VISITOR_ITEMS} visitor items can be saved. Delete an item to make room.`);
       return;
     }
     if (current.kind !== "folder") open(folder);
@@ -303,7 +306,7 @@ export default function FinderApp({ onOpenApp }: Props) {
     <nav className={styles.breadcrumbs} aria-label="File path">
       {path.map((node, index) => <span key={node.id}>
         {index > 0 && <span className={styles.pathSeparator} aria-hidden="true">›</span>}
-        <button type="button" aria-current={node.id === current.id ? "page" : undefined} data-finder-folder={node.kind==="folder"?node.id:undefined} className={dropId===node.id?styles.dropTarget:undefined} onClick={() => open(node)}>{node.id === ROOT_ID ? "My Mac" : node.name}</button>
+        <button type="button" aria-current={node.id === current.id ? "page" : undefined} data-finder-folder={node.kind==="folder"?node.id:undefined} className={dropId===node.id?styles.dropTarget:undefined} onClick={() => open(node)}>{node.id === ROOT_ID ? "Home" : node.name}</button>
       </span>)}
     </nav>
 
@@ -345,14 +348,14 @@ export default function FinderApp({ onOpenApp }: Props) {
           <footer><span>{(current.content ?? "").length.toLocaleString()} characters</span><button type="button" onClick={() => open(folder)}>Show in folder ↗</button></footer>
         </article> : <>
           <div className={styles.searchRow}>
-            <label className={styles.search}><span aria-hidden="true">⌕</span><input ref={searchRef} type="search" aria-label={`Search ${folder.name}`} placeholder={`Search ${folder.id === ROOT_ID ? "this Mac" : folder.name}`} value={query} onChange={event => { setQuery(event.target.value); setSelectedId(null); setNameAction(null); setDeleteId(null); }} /></label>
+            <label className={styles.search}><span aria-hidden="true">⌕</span><input ref={searchRef} type="search" aria-label={`Search ${folder.name}`} placeholder={`Search ${folder.id === ROOT_ID ? "all files" : folder.name}`} value={query} onChange={event => { setQuery(event.target.value); setSelectedId(null); setNameAction(null); setDeleteId(null); }} /></label>
             <select aria-label="Filter file type" value={filter} onChange={event => { setFilter(event.target.value as Filter); setSelectedId(null); }}><option value="all">All items</option><option value="folder">Folders</option><option value="text">Documents</option><option value="app">Apps</option></select>
           </div>
-          {query.trim() && <p className={styles.searchCaption}>Searching names & contents in {folder.id === ROOT_ID ? "this Mac" : folder.name}</p>}
+          {query.trim() && <p className={styles.searchCaption}>Searching names & contents in {folder.id === ROOT_ID ? "all files" : folder.name}</p>}
           <div data-finder-folder={folder.id} className={`${styles.items} ${view === "icons" ? styles.iconGrid : styles.list} ${dropId===folder.id?styles.dropTarget:""}`} role="group" aria-label={`${folder.name} items`}>
             {view === "list" && items.length > 0 && <div className={styles.listHeader}><span>Name</span><span>Kind</span></div>}
             {items.map(node => <button type="button" key={node.id} data-finder-folder={node.kind==="folder"?node.id:undefined} className={`${styles.item} ${selectedId===node.id?styles.selected:""} ${dropId===node.id?styles.dropTarget:""} ${drag?.id===node.id||cutId===node.id?styles.dragSource:""}`} aria-label={`${node.name}, ${node.kind === "text" ? "text document" : node.kind}${node.protected ? ", read only" : ""}`} aria-pressed={selectedId === node.id} onPointerDown={event=>startDrag(event,node)} onClick={event => { if(suppressClick.current){suppressClick.current=false;return;}setSelectedId(node.id); setNameAction(null); setDeleteId(null); if (event.detail === 0 || pointerType.current === "touch" || pointerType.current === "pen") open(node); }} onDoubleClick={() => { if(suppressClick.current)return;if (pointerType.current !== "touch" && pointerType.current !== "pen") open(node); }}>
-              <Glyph kind={node.kind} />
+              <Glyph kind={node.kind} app={node.appId} />
               <span className={styles.itemName}>{node.name}{query.trim() && <small>{nodes.find(parent => parent.id === node.parentId)?.name}</small>}</span>
               <span className={styles.itemKind}>{node.kind === "folder" ? "Folder" : node.kind === "app" ? "App ↗" : "Text"}</span>
             </button>)}

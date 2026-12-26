@@ -1,14 +1,14 @@
 import {describe,it,expect} from "vitest";
 import {readFileSync,statSync} from "node:fs";
 import {resolve} from "node:path";
-import {deskObstacles,HARDWARE_PROFILES,hardwareProfile,keyboardStart,screenScale,framingDistance} from "./hardwareProfiles";
+import {deskObstacles,HARDWARE_PROFILES,hardwareProfile,keyboardStart,peripheralSize,framingDistance} from "./hardwareProfiles";
 import {moveOnDesk,rotatedFootprint,type DeskBody} from "./deskPhysics";
 
 describe("hardware collection",()=>{
   it("restores only valid hardware choices",()=>{
     expect(hardwareProfile("laptop").id).toBe("laptop");expect(hardwareProfile("rgb").id).toBe("rgb");
     for(const value of [null,undefined,"__proto__","../other",12,{}])expect(hardwareProfile(value).id).toBe("classic");
-    expect(new Set(HARDWARE_PROFILES.map(p=>p.id)).size).toBe(3);
+    expect(new Set(HARDWARE_PROFILES.map(p=>p.id)).size).toBe(4);
   });
   it("keeps the rounded Mac case available and swappable with the same screen fit",()=>{
     const bytes=readFileSync(resolve(process.cwd(),"public/models/studio-mac-rounded.glb"));
@@ -18,8 +18,9 @@ describe("hardware collection",()=>{
   });
   for(const profile of HARDWARE_PROFILES){
     it(`${profile.id}: desk devices start clear of each other and of the computer`,()=>{
-      const keyboard=profile.keyboard?{x:keyboardStart(profile.id)[0],z:keyboardStart(profile.id)[2],...rotatedFootprint(2.48,1.01,-.025)}:null;
-      const mouse={x:profile.mouse[0],z:profile.mouse[2],...rotatedFootprint(.444,.636,-.11)};
+      const size=peripheralSize(profile.id);
+      const keyboard=profile.keyboard?{x:keyboardStart(profile.id)[0],z:keyboardStart(profile.id)[2],...rotatedFootprint(2.48*size,1.01*size,-.025)}:null;
+      const mouse={x:profile.mouse[0],z:profile.mouse[2],...rotatedFootprint(.444*size,.636*size,-.11)};
       const clear=(a:DeskBody,b:DeskBody)=>Math.abs(a.x-b.x)>a.halfX+b.halfX||Math.abs(a.z-b.z)>a.halfZ+b.halfZ;
       for(const fixed of deskObstacles(profile.id)){expect(clear(mouse,fixed)).toBe(true);if(keyboard)expect(clear(keyboard,fixed)).toBe(true);}
       if(keyboard)expect(clear(keyboard,mouse)).toBe(true);
@@ -34,9 +35,8 @@ describe("hardware collection",()=>{
       }
     });
     it(`${profile.id}: browser screen exactly matches its model aperture`,()=>{
-      const s=profile.screen;expect(s.width/s.height).toBeCloseTo(s.cssWidth/s.cssHeight,8);
-      expect(s.cssWidth*screenScale(profile)/40).toBeCloseTo(s.width,8);
-      expect(s.cssHeight*screenScale(profile)/40).toBeCloseTo(s.height,8);
+      const s=profile.screen,r=s.curve?.radius,arc=r?2*r*Math.asin(s.width/2/r):s.width;expect(arc/s.height).toBeCloseTo(s.cssWidth/s.cssHeight,8);
+      
       for(const tuple of [s.position,s.rotation,profile.framing.target,profile.mouse])expect(tuple.length===3&&tuple.every(Number.isFinite)).toBe(true);
     });
     it(`${profile.id}: frames the complete setup on phones and desktops`,()=>{

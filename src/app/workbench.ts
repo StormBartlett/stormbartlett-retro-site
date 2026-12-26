@@ -17,7 +17,7 @@ export function workbenchFinish(oak: HTMLImageElement) {
 
   // A flush inset keeps the playing surface at exactly the collision plane.
   const mat = new Path2D();
-  mat.roundRect(277, 112, 1166, 863, 40);
+  mat.roundRect(462, 196, 876, 790, 36);
   c.save();
   c.shadowColor = "#170d08ba";
   c.shadowBlur = 13;
@@ -40,7 +40,7 @@ export function workbenchFinish(oak: HTMLImageElement) {
   for (let i = 0; i < 35; i++) {
     c.beginPath();
     for (let y = 80; y < 1030; y += 5) {
-      const x = 1228 + i * 15 + 53 * Math.sin(y / 100 + i / 23) + 21 * Math.sin(y / 47 + i / 19) + 7 * Math.cos(y / 26);
+      const x = 1112 + i * 13 + 53 * Math.sin(y / 100 + i / 23) + 21 * Math.sin(y / 47 + i / 19) + 7 * Math.cos(y / 26);
       c.lineTo(x, y);
     }
     c.stroke();
@@ -53,23 +53,30 @@ export function workbenchFinish(oak: HTMLImageElement) {
   c.lineWidth = 1.6;
   c.setLineDash([5, 4]);
   c.beginPath();
-  c.roundRect(290, 125, 1140, 837, 30);
+  c.roundRect(474, 208, 852, 766, 27);
   c.stroke();
   c.setLineDash([]);
   c.fillStyle = "#91a19b";
-  for (let i = 0; i <= 70; i++) c.fillRect(320, 260 + i * 8, i % 10 ? 5 : 15, 1.4);
+  for (let i = 0; i <= 70; i++) c.fillRect(496, 300 + i * 8, i % 10 ? 5 : 15, 1.4);
   for (const [i, ink] of ["#a2debe", "#74b6b1", "#e6b376", "#df8063"].entries()) {
     c.fillStyle = ink;
-    c.fillRect(322 + 18 * i, 913, 14, 14);
+    c.fillRect(498 + 18 * i, 926, 14, 14);
   }
   c.restore();
 
-  const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < pixels.data.length; i += 4) {
+  // A tile of grain over everything. Two million pixels one by one held up the first frame.
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 256;
+  const t = tile.getContext("2d")!, grain = t.createImageData(256, 256);
+  for (let i = 0; i < grain.data.length; i += 4) {
     const thread = (noise() - .5) * 13;
-    for (let channel = i; channel < i + 3; channel++) pixels.data[channel] += thread;
+    // Oak and textile are both dark: black needs more cover than white to move them as far.
+    grain.data.fill(thread > 0 ? 255 : 0, i, i + 3);
+    grain.data[i + 3] = thread > 0 ? thread * 1.2 : thread * -5;
   }
-  c.putImageData(pixels, 0, 0);
+  t.putImageData(grain, 0, 0);
+  c.fillStyle = c.createPattern(tile, "repeat")!;
+  c.fillRect(0, 0, canvas.width, canvas.height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;

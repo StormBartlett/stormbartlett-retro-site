@@ -8,13 +8,17 @@ import * as THREE from "three";
 import { fits, moveCursor, moveOnDesk, releaseDrag, rotatedFootprint, sampleDrag, transferMomentum, type DeskBody, type DeskWorld } from "./deskPhysics";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { applyPlasticFinish, boxProjectUVs } from "./hardwareScene";
-import { mouseButtons, shellBand, shellGeometry, shellPoint, shellStrip, wheelTread, type ShellSpec } from "./peripheralGeometry";
+import { keycapGeometry, mouseButtons, shellBand, shellGeometry, shellPoint, shellStrip, wheelTread, type ShellSpec } from "./peripheralGeometry";
 
 export type DeskBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type RetroHardwareProps = {
   /** The bottom of the hardware rests at this height. Coordinates are local to its parent. */
   position?: [number, number, number];
   tone?: "classic" | "modern";
+  /** Uniform scale, footprint included. */
+  size?: number;
+  /** Where the cable leaves the desk, in parent coordinates. */
+  cableEnd?: [number, number];
   /** Mouse only: "box" is the one-button desk mouse, "pebble" a low wireless mouse, "ergo" a sculpted one with a thumb rest. */
   shape?: "box" | "pebble" | "ergo";
   physics?: DeskWorld;
@@ -514,9 +518,9 @@ function makeLegends(tone: "modern" | "classic") {
 
 /** Compact 1980s keyboard. Tap a key; drag any part; release with a little momentum. */
 export function RetroKeyboard({
-  position = KEYBOARD_POSITION, rotationY = -0.025, bounds = DESK_AREA, onInteractionChange, tone = "classic", physics,
+  position = KEYBOARD_POSITION, rotationY = -0.025, bounds = DESK_AREA, onInteractionChange, tone = "classic", physics, size = 1, cableEnd = [0.63, -0.42],
 }: RetroHardwareProps) {
-  const { groupRef, begin, hover, leave } = useDeskDrag(bounds, { width: 2.48, depth: 1.01, angle: rotationY }, physics, onInteractionChange);
+  const { groupRef, begin, hover, leave } = useDeskDrag(bounds, { width: 2.48 * size, depth: 1.01 * size, angle: rotationY }, physics, onInteractionChange);
   const materials = useHardwareResources(tone);
   const { gl, invalidate } = useThree();
   const caps = React.useRef<THREE.InstancedMesh>(null);
@@ -525,8 +529,8 @@ export function RetroKeyboard({
     base: roundedSlab(2.43, .91, .085, .024, .009, 2),
     deck: roundedSlab(2.38, .87, .026, .022, .004, 2),
     recess: roundedSlab(2.29, .772, .012, .009, .003),
-    key: roundedSlab(.126, .126, .035, .009, .006, 2),
-  }), []);
+    key: tone === "modern" ? keycapGeometry(.138, .138, .047, .017).translate(0, -.006, 0) : roundedSlab(.126, .126, .035, .009, .006, 2),
+  }), [tone]);
   const legends = React.useMemo(() => typeof document === "undefined" ? null : makeLegends(tone), [tone]);
   // The same gradient behind the dark caps and across the front light pipe.
   const lightBar = React.useMemo(() => {
@@ -601,8 +605,8 @@ export function RetroKeyboard({
   const release = () => { animation.current.held = -1; invalidate(); };
   return (
     <>
-      <HardwareCable body={groupRef} offset={[0.82, 0.068, -0.46]} anchor={[0.63, position[1] + 0.035, -0.42]} material={materials.cord} />
-      <group ref={groupRef} position={position} rotation={[0, rotationY, 0]} onPointerOver={hover} onPointerOut={leave} onPointerDown={(event) => begin(event)}>
+      <HardwareCable body={groupRef} offset={[0.82 * size, 0.068 * size, -0.46 * size]} anchor={[cableEnd[0], position[1] + 0.035, cableEnd[1]]} material={materials.cord} />
+      <group ref={groupRef} position={position} rotation={[0, rotationY, 0]} scale={size} onPointerOver={hover} onPointerOut={leave} onPointerDown={(event) => begin(event)}>
         {lightBar && <mesh geometry={lightBar} position={[0, .05, .462]} raycast={NO_RAYCAST}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>}
         <mesh geometry={geometries.base} material={materials.side} position={[0, 0.022, 0]} castShadow receiveShadow />
         <group rotation={[0.065, 0, 0]}>
@@ -661,6 +665,8 @@ function buildWirelessMouse(shape: "pebble" | "ergo") {
     seam: shellStrip(spec, [FRONT, .12], [FRONT, .84], .003),
     wheel: wheelTread(),
     axle: new THREE.CylinderGeometry(.76, .76, 1.04, 24),
+    dpi: ergo ? new THREE.CapsuleGeometry(.006, .02, 3, 8).rotateX(Math.PI / 2) : null,
+    dpiAt: shellPoint(spec, FRONT, .79),
     grip: shellBand(spec, .026, ergo ? .22 : .078, .0015, 56),
     // The ergo's rim glows through the rig's teal-to-pink range; the pebble gets a plain dark foot.
     rim: ergo ? shellBand(spec, 0, .012, .003, 44, [.47, .88]) : shellBand(spec, 0, .03, .002),
@@ -675,9 +681,9 @@ function buildWirelessMouse(shape: "pebble" | "ergo") {
 
 /** The desk mouse. Clicks emit a scoped event rather than clicking page elements. */
 export function RetroMouse({
-  position = MOUSE_POSITION, rotationY = -0.11, bounds = DESK_AREA, pad = MOUSE_PAD, onInteractionChange, tone = "classic", shape = "box", physics,
+  position = MOUSE_POSITION, rotationY = -0.11, bounds = DESK_AREA, pad = MOUSE_PAD, onInteractionChange, tone = "classic", shape = "box", physics, size = 1,
 }: RetroHardwareProps) {
-  const { groupRef, begin, hover, leave } = useDeskDrag(bounds, { width: .444, depth: .636, angle: rotationY }, physics, onInteractionChange, true);
+  const { groupRef, begin, hover, leave } = useDeskDrag(bounds, { width: .444 * size, depth: .636 * size, angle: rotationY }, physics, onInteractionChange, true);
   const materials = useHardwareResources(tone);
   const { gl, invalidate } = useThree();
   const button = React.useRef<THREE.Group>(null);
@@ -726,7 +732,7 @@ export function RetroMouse({
     <>
       {box && <HardwareCable body={groupRef} offset={[0, 0.07, -0.32]} anchor={[0.91, position[1] + 0.035, -0.19]} material={materials.cord} />}
       <group
-        ref={groupRef} position={position} rotation={[0, rotationY, 0]} onPointerOver={hover} onPointerOut={leave}
+        ref={groupRef} position={position} rotation={[0, rotationY, 0]} scale={size} onPointerOver={hover} onPointerOut={leave}
         onPointerDown={(event) => {
           const accepted = begin(event, {
             onTap: () => {
@@ -755,6 +761,7 @@ export function RetroMouse({
             <mesh geometry={wireless.thumb} material={wireless.body} position={[-.13, 0, .05]} castShadow />
             <mesh geometry={wireless.wheel} material={wireless.metal} position={[wireless.sideWheelAt.x + .008, wireless.sideWheelAt.y, wireless.sideWheelAt.z]} rotation={[Math.PI / 2, 0, 0]} scale={[.019, .04, .019]} raycast={NO_RAYCAST} />
           </>}
+          {wireless.dpi && <mesh geometry={wireless.dpi} material={wireless.metal} position={wireless.dpiAt} raycast={NO_RAYCAST} />}
           <mesh geometry={wireless.seam} material={wireless.rubber} raycast={NO_RAYCAST} />
           <group ref={button}>
             <mesh geometry={wireless.buttons} material={wireless.button} receiveShadow />

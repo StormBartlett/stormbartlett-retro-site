@@ -1,8 +1,8 @@
 .root {
   --ink: var(--window-ink, #181817);
-  --paper: var(--window-paper-hi, #fbf8ef);
-  --muted: color-mix(in srgb, var(--ink) 58%, var(--paper));
-  --rule: color-mix(in srgb, var(--ink) 25%, var(--paper));
+  --paper: var(--ui-paper);
+  --muted: var(--ui-ink-soft);
+  --rule: var(--ui-line-soft);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -13,7 +13,7 @@
   color: var(--ink);
   background: var(--paper);
   font-family: var(--retro-editor-font);
-  font-size: 12px;
+  font-size: calc(12px*var(--ui-type,1));
   line-height: 1.5;
   container-type: inline-size;
 }
@@ -48,7 +48,7 @@
 .header {
   flex: 0 0 auto;
   padding: 19px 20px 16px;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ui-line-strong);
   background-image: radial-gradient(var(--rule) .6px, transparent .6px);
   background-size: 4px 4px;
 }
@@ -83,7 +83,7 @@
 }
 
 .workCount > span {
-  font-size: 9px;
+  font-size: calc(10.5px*var(--ui-type,1));
   letter-spacing: 1px;
   opacity: .7;
 }
@@ -121,11 +121,11 @@
   padding: 3px 7px;
   border: 1px solid transparent;
   background: transparent;
-  font-size: 10px !important;
+  font-size: calc(11.5px*var(--ui-type,1)) !important;
 }
 
 .filter > span {
-  font-size: 8px;
+  font-size: calc(11px*var(--ui-type,1));
   opacity: .6;
 }
 
@@ -135,8 +135,8 @@
 
 .selectedFilter {
   border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper) !important;
+  background: var(--ui-select);
+  color: var(--ui-on-select) !important;
 }
 
 .status,
@@ -145,12 +145,12 @@
 }
 
 .workList {
-  border: 1px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--rule);
+  border: var(--ui-line) solid var(--ui-line-strong);
+  box-shadow: none;
 }
 
 .workItem + .workItem {
-  border-top: 1px solid var(--ink);
+  border-top: 1px solid var(--ui-line-strong);
 }
 
 .workButton {
@@ -187,12 +187,12 @@
 
 .workTitle strong {
   font-family: var(--retro-ui-font);
-  font-size: 15px;
+  font-size: calc(15px*var(--ui-type,1));
   font-weight: 700;
 }
 
 .workTitle > span {
-  font-size: 9px;
+  font-size: calc(10.5px*var(--ui-type,1));
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -201,7 +201,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 9px;
+  font-size: calc(10.5px*var(--ui-type,1));
 }
 
 .status > span {
@@ -222,7 +222,7 @@
 
 .workDetail p {
   margin: 0 0 13px;
-  font-size: 11px !important;
+  font-size: calc(12px*var(--ui-type,1)) !important;
   line-height: 1.6 !important;
 }
 
@@ -240,9 +240,9 @@
   gap: 7px;
   padding: 0 0 2px;
   border: 0;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ui-line-strong);
   background: transparent;
-  font-size: 10px !important;
+  font-size: calc(11.5px*var(--ui-type,1)) !important;
   letter-spacing: .5px;
   text-decoration: none;
 }
@@ -286,7 +286,14 @@
   }
 
   .status {
-    font-size: 8px;
+    font-size: calc(11px*var(--ui-type,1));
   }
 
 }
+
+/* Finishing shared with the rest of the generation. */
+.filter, .workList { border-radius: var(--ui-radius); }
+.workList { overflow: hidden; }
+.selectedFilter { background: var(--ui-select); color: var(--ui-on-select) !important; border-color: transparent; }
+.header { background-image: none; border-bottom-color: var(--ui-line-soft); }
+.status > span { border-radius: 50%; background: var(--accent); }

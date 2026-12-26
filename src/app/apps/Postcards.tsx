@@ -23,13 +23,13 @@ const DEFAULT_CARD: Card = {
   stamp: "flower",
   paper: "cream",
   dither: true,
-  message: "Wish you were here.\nTaking the scenic route.",
+  message: "Wish you were here.",
   recipient: "a friend",
 };
 const SCENES: { id: Scene; name: string; glyph: string; caption: string }[] = [
-  { id: "coast", name: "Coast", glyph: "≈", caption: "THE SCENIC ROUTE" },
-  { id: "alpine", name: "Alpine", glyph: "△", caption: "A LITTLE FRESH AIR" },
-  { id: "moon", name: "Moon", glyph: "☾", caption: "SOMEWHERE QUIET" },
+  { id: "coast", name: "Coast", glyph: "≈", caption: "COAST" },
+  { id: "alpine", name: "Alpine", glyph: "△", caption: "ALPINE" },
+  { id: "moon", name: "Moon", glyph: "☾", caption: "MOON" },
 ];
 const PAPERS: { id: Paper; name: string; color: string }[] = [
   { id: "cream", name: "Butter", color: "#fff6d8" },
@@ -90,7 +90,7 @@ function postcardSvg(card: Card, patternId: string) {
   const paper = PAPERS.find((item) => item.id === card.paper)!.color;
   const caption = SCENES.find((item) => item.id === card.scene)!.caption;
   const lines = messageLines(card.message);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="352" viewBox="0 0 560 352"><defs><pattern id="${patternId}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#24232c" opacity=".14"/></pattern></defs><rect x="1" y="1" width="558" height="350" rx="2" fill="${paper}" stroke="#24232c" stroke-width="2"/><g transform="translate(20 20)" shape-rendering="crispEdges">${sceneryArt(card.scene)}${card.dither ? `<rect width="224" height="216" fill="url(#${patternId})"/>` : ""}<rect x=".5" y=".5" width="223" height="215" fill="none" stroke="#24232c"/></g><g font-family="monospace" fill="#24232c"><text x="132" y="262" font-size="12" text-anchor="middle" letter-spacing="1">${caption}</text><text x="132" y="287" font-size="10" text-anchor="middle">a small hello from somewhere</text><path d="M56 307h151m-102-4 4 4-4 4m31-8 4 4-4 4" fill="none" stroke="#24232c"/><path d="M266 24v304" stroke="#24232c" stroke-dasharray="3 5"/><text x="286" y="43" font-size="15" letter-spacing="2">POSTCARD</text><text x="287" y="63" font-size="9" letter-spacing="1">LITTLE POST OFFICE</text><g transform="translate(474 21)"><rect x="0" y="0" width="62" height="76" fill="#fffdf3" stroke="#24232c" stroke-dasharray="2 3"/><rect x="6" y="6" width="50" height="64" fill="${card.paper === "rose" ? "#e5e8c3" : "#edcbdb"}" stroke="#24232c"/><g transform="translate(15 14)">${stampArt(card.stamp)}</g><text x="31" y="62" font-size="8" text-anchor="middle">25 HELLOS</text></g><path d="M419 77q18-9 36 0t36 0m-72 5q18-9 36 0t36 0m-72 5q18-9 36 0t36 0" stroke="#24232c" fill="none" opacity=".5"/><text x="287" y="128" font-size="11">DEAR ${escapeXml(card.recipient.trim() || "FRIEND")},</text>${lines.map((line, index) => `<text x="287" y="${155 + index * 22}" font-size="12">${escapeXml(line)}</text>`).join("")}<path d="M287 292h247m-247 24h247" stroke="#24232c" opacity=".3"/><text x="287" y="339" font-size="8" letter-spacing="1">MADE WITH A LITTLE EXTRA CARE ♡</text></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="352" viewBox="0 0 560 352"><defs><pattern id="${patternId}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#24232c" opacity=".14"/></pattern></defs><rect x="1" y="1" width="558" height="350" rx="2" fill="${paper}" stroke="#24232c" stroke-width="2"/><g transform="translate(20 20)" shape-rendering="crispEdges">${sceneryArt(card.scene)}${card.dither ? `<rect width="224" height="216" fill="url(#${patternId})"/>` : ""}<rect x=".5" y=".5" width="223" height="215" fill="none" stroke="#24232c"/></g><g font-family="monospace" fill="#24232c"><text x="132" y="262" font-size="12" text-anchor="middle" letter-spacing="1">${caption}</text><text x="132" y="287" font-size="10" text-anchor="middle"></text><path d="M56 307h151m-102-4 4 4-4 4m31-8 4 4-4 4" fill="none" stroke="#24232c"/><path d="M266 24v304" stroke="#24232c" stroke-dasharray="3 5"/><text x="286" y="43" font-size="15" letter-spacing="2">POSTCARD</text><text x="287" y="63" font-size="9" letter-spacing="1">POST OFFICE</text><g transform="translate(474 21)"><rect x="0" y="0" width="62" height="76" fill="#fffdf3" stroke="#24232c" stroke-dasharray="2 3"/><rect x="6" y="6" width="50" height="64" fill="${card.paper === "rose" ? "#e5e8c3" : "#edcbdb"}" stroke="#24232c"/><g transform="translate(15 14)">${stampArt(card.stamp)}</g><text x="31" y="62" font-size="8" text-anchor="middle">25 CENTS</text></g><path d="M419 77q18-9 36 0t36 0m-72 5q18-9 36 0t36 0m-72 5q18-9 36 0t36 0" stroke="#24232c" fill="none" opacity=".5"/><text x="287" y="128" font-size="11">DEAR ${escapeXml(card.recipient.trim() || "FRIEND")},</text>${lines.map((line, index) => `<text x="287" y="${155 + index * 22}" font-size="12">${escapeXml(line)}</text>`).join("")}<path d="M287 292h247m-247 24h247" stroke="#24232c" opacity=".3"/><text x="287" y="339" font-size="8" letter-spacing="1">stormbartlett.com</text></g></svg>`;
 }
 
 function readDrafts(): Draft[] {
@@ -111,7 +111,7 @@ export default function Postcards() {
   const [card, setCard] = useState<Card>(DEFAULT_CARD);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [storageReady, setStorageReady] = useState(false);
-  const [notice, setNotice] = useState("A tiny souvenir. A very big hello.");
+  const [notice, setNotice] = useState("");
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const svg = useMemo(() => postcardSvg(card, `paper${id}`), [card, id]);
 
@@ -134,7 +134,7 @@ export default function Postcards() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       setDrafts(next);
-      setNotice(drafts.length >= MAX_DRAFTS ? "Saved on this device. Oldest draft replaced." : "Saved on this device. A little keepsake!");
+      setNotice(drafts.length >= MAX_DRAFTS ? "Saved on this device. Oldest draft replaced." : "Saved on this device.");
     } catch {
       setNotice("Couldn't save on this device. Try downloading instead.");
     }
@@ -156,12 +156,12 @@ export default function Postcards() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `little-postcard-${card.scene}.svg`;
+    link.download = `postcard-${card.scene}.svg`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("Your postcard is ready to keep. Thanks for stopping by!");
+    setNotice("Postcard downloaded.");
   }
 
   return (
@@ -182,31 +182,31 @@ export default function Postcards() {
       </fieldset>
 
       <fieldset className={styles.fieldset}>
-        <legend><span>02</span> Make it yours</legend>
+        <legend><span>02</span> Message</legend>
         <div className={styles.formRow}><label htmlFor={`to-${id}`}>Dear</label><input id={`to-${id}`} value={card.recipient} maxLength={24} placeholder="a friend" onChange={(event) => update("recipient", cleanText(event.target.value, 24))} autoComplete="off" /></div>
-        <label className={styles.messageLabel} htmlFor={`message-${id}`}>A small hello <span>{Array.from(card.message).length}/110</span></label>
+        <label className={styles.messageLabel} htmlFor={`message-${id}`}>Message <span>{Array.from(card.message).length}/110</span></label>
         <textarea id={`message-${id}`} value={card.message} maxLength={110} rows={3} onChange={(event) => update("message", cleanText(event.target.value, 110))} placeholder="Wish you were here…" />
-        <p className={styles.hint}>Keep it short. Your card fits six little lines.</p>
+        <p className={styles.hint}>The card fits six lines.</p>
         <div className={styles.stamps} aria-label="Choose a stamp">
           {STAMPS.map((stamp) => <button key={stamp.id} type="button" className={`${styles.stampChoice} ${card.stamp === stamp.id ? styles.selected : ""}`} aria-label={`${stamp.name} stamp`} aria-pressed={card.stamp === stamp.id} onClick={() => update("stamp", stamp.id)}><svg viewBox="0 0 32 36" aria-hidden="true" dangerouslySetInnerHTML={{ __html: stampArt(stamp.id) }} /><span>{stamp.name}</span></button>)}
         </div>
       </fieldset>
 
       <fieldset className={styles.fieldset}>
-        <legend><span>03</span> The finishing touches</legend>
+        <legend><span>03</span> Stamp and paper</legend>
         <div className={styles.paperOptions}>
           {PAPERS.map((paper) => <button key={paper.id} type="button" aria-pressed={card.paper === paper.id} className={`${styles.paperChoice} ${card.paper === paper.id ? styles.selected : ""}`} onClick={() => update("paper", paper.id)}><span style={{ background: paper.color }} aria-hidden="true">{card.paper === paper.id ? "✓" : ""}</span>{paper.name}</button>)}
         </div>
-        <label className={styles.dither}><input type="checkbox" checked={card.dither} onChange={(event) => update("dither", event.target.checked)} /><span>Old-school dither</span><span className={styles.texture} aria-hidden="true" /></label>
+        <label className={styles.dither}><input type="checkbox" checked={card.dither} onChange={(event) => update("dither", event.target.checked)} /><span>Dither</span><span className={styles.texture} aria-hidden="true" /></label>
       </fieldset>
 
       <div className={styles.actions}><button type="button" className={styles.primaryButton} onClick={download}>↓ Download SVG</button><button type="button" className={styles.secondaryButton} onClick={saveDraft} disabled={!storageReady}>Save draft</button></div>
       <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
 
       <div className={styles.drafts}>
-        <div className={styles.draftHeading}><h3>The keepsake drawer</h3><span>{drafts.length}/{MAX_DRAFTS}</span></div>
+        <div className={styles.draftHeading}><h3>Saved drafts</h3><span>{drafts.length}/{MAX_DRAFTS}</span></div>
         <p className={styles.deviceNote}>Drafts saved on this device only.</p>
-        {drafts.length === 0 ? <p className={styles.empty}>Nothing tucked away. Yet.</p> : <ul>{drafts.map((draft) => <li key={draft.id}><button type="button" className={styles.loadDraft} onClick={() => { const { id: _draftId, savedAt: _savedAt, ...savedCard } = draft; void _draftId; void _savedAt; setCard(savedCard); setNotice("Draft opened. Add another little thought."); }}><span className={styles.draftGlyph} aria-hidden="true">{SCENES.find((scene) => scene.id === draft.scene)?.glyph}</span><span><strong>For {draft.recipient.trim() || "a friend"}</strong><small>{draft.message.replace(/\s+/g, " ") || "A blank little hello"}</small></span><span aria-hidden="true">↗</span></button><button type="button" className={styles.deleteDraft} aria-label={`Delete draft for ${draft.recipient || "a friend"}`} onClick={() => removeDraft(draft.id)}>×</button></li>)}</ul>}
+        {drafts.length === 0 ? <p className={styles.empty}>No drafts.</p> : <ul>{drafts.map((draft) => <li key={draft.id}><button type="button" className={styles.loadDraft} onClick={() => { const { id: _draftId, savedAt: _savedAt, ...savedCard } = draft; void _draftId; void _savedAt; setCard(savedCard); setNotice("Draft opened."); }}><span className={styles.draftGlyph} aria-hidden="true">{SCENES.find((scene) => scene.id === draft.scene)?.glyph}</span><span><strong>For {draft.recipient.trim() || "a friend"}</strong><small>{draft.message.replace(/\s+/g, " ") || "No message"}</small></span><span aria-hidden="true">↗</span></button><button type="button" className={styles.deleteDraft} aria-label={`Delete draft for ${draft.recipient || "a friend"}`} onClick={() => removeDraft(draft.id)}>×</button></li>)}</ul>}
       </div>
       <footer className={styles.footer}></footer>
     </section>

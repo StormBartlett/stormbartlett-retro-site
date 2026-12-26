@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -152,96 +152,7 @@ export default function TodoEditor({ initialText = "" }: TodoEditorProps) {
     },
     autofocus: true,
     immediatelyRender: false,
-    onUpdate: ({ editor }) => {
-      // Sync data-checked attribute with checkbox state
-      const view = editor.view;
-      const taskItems = view.dom.querySelectorAll('li[data-type="taskItem"]');
-      taskItems.forEach((item) => {
-        const checkbox = item.querySelector('input[type="checkbox"]') as HTMLInputElement;
-        if (checkbox) {
-          item.setAttribute('data-checked', checkbox.checked ? 'true' : 'false');
-        }
-      });
-    },
   });
-
-  // Sync data-checked on mount and updates
-  useEffect(() => {
-    if (!editor) return;
-    
-    const syncChecked = () => {
-      const view = editor.view;
-      const taskItems = view.dom.querySelectorAll('li[data-type="taskItem"]');
-      taskItems.forEach((item) => {
-        const checkbox = item.querySelector('input[type="checkbox"]') as HTMLInputElement;
-        if (checkbox) {
-          const isChecked = checkbox.checked;
-          item.setAttribute('data-checked', isChecked ? 'true' : 'false');
-          // Also apply strikethrough directly via class
-          const paragraph = item.querySelector('p');
-          if (paragraph) {
-            if (isChecked) {
-              paragraph.style.textDecoration = 'line-through';
-              paragraph.style.opacity = '0.6';
-            } else {
-              paragraph.style.textDecoration = '';
-              paragraph.style.opacity = '';
-            }
-          }
-        }
-      });
-    };
-
-    // Initial sync
-    const initialTimeout = setTimeout(syncChecked, 100);
-
-    // Listen for checkbox changes with multiple event types
-    const handleCheckboxEvent = (e: Event) => {
-      const target = e.target as HTMLInputElement;
-      if (target && target.type === 'checkbox') {
-        const taskItem = target.closest('li[data-type="taskItem"]') as HTMLElement;
-        if (taskItem) {
-          const isChecked = target.checked;
-          taskItem.setAttribute('data-checked', isChecked ? 'true' : 'false');
-          const paragraph = taskItem.querySelector('p') as HTMLElement;
-          if (paragraph) {
-            if (isChecked) {
-              paragraph.style.textDecoration = 'line-through';
-              paragraph.style.opacity = '0.6';
-            } else {
-              paragraph.style.textDecoration = '';
-              paragraph.style.opacity = '';
-            }
-          }
-        }
-      }
-    };
-
-    const editorElement = editor.view.dom;
-    
-    // Listen to multiple events
-    editorElement.addEventListener('change', handleCheckboxEvent, true);
-    editorElement.addEventListener('click', handleCheckboxEvent, true);
-    
-    // Use MutationObserver to catch DOM changes
-    const observer = new MutationObserver(() => {
-      syncChecked();
-    });
-    
-    observer.observe(editorElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-checked']
-    });
-    
-    return () => {
-      clearTimeout(initialTimeout);
-      editorElement.removeEventListener('change', handleCheckboxEvent, true);
-      editorElement.removeEventListener('click', handleCheckboxEvent, true);
-      observer.disconnect();
-    };
-  }, [editor]);
 
   return (
     <div className="pm-editor todo-editor">

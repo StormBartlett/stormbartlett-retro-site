@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader, MeshoptDecoder } from "three-stdlib";
 import { GpuBridge } from "./gpuBridge";
 import { mergeStaticMeshes, prepareFanRotors } from "./hardwareScene";
 
@@ -12,7 +12,7 @@ function fixture() {
   camera.position.set(0, 0, 10);
   camera.updateMatrixWorld();
   const api = {
-    resize: vi.fn(), mesh: vi.fn(), texture: vi.fn(), remove_mesh: vi.fn(), remove_texture: vi.fn(),
+    resize: vi.fn(), mesh: vi.fn(), texture: vi.fn(), canvas: vi.fn(), bitmap: vi.fn(), remove_mesh: vi.fn(), remove_texture: vi.fn(),
     draw: vi.fn<(camera: Float32Array, instances: Float32Array) => void>(), free: vi.fn(),
   };
   const bridge = new GpuBridge(canvas, api);
@@ -59,8 +59,16 @@ describe("Rust WebGPU desk packets", () => {
     expect(api.mesh).toHaveBeenCalledTimes(2);
     expect(api.mesh.mock.lastCall![1][1]).toBe(5);
     expect(api.mesh.mock.lastCall![1].length).toBe(11 * geometry.attributes.position.count);
-    expect(api.mesh.mock.lastCall![2]).toBeInstanceOf(Uint32Array);
+    // The triangles are already there, and a moved vertex moves the shadow.
+    expect(api.mesh.mock.lastCall![2]).toHaveLength(0);
+    expect(api.mesh.mock.lastCall![3]).toBe(true);
+    geometry.attributes.uv.needsUpdate = true;
+    render();
+    expect(api.mesh.mock.lastCall![3]).toBe(false);
     geometry.dispose();
+    // Freed inside the next frame, where a failure is caught.
+    expect(api.remove_mesh).not.toHaveBeenCalled();
+    scene.remove(keys); render();
     expect(api.remove_mesh).toHaveBeenCalledWith(frame[25]);
   });
 
@@ -107,6 +115,7 @@ describe("Rust WebGPU desk packets", () => {
     render();
     expect(api.texture).toHaveBeenCalledTimes(2);
     map.dispose();
+    render();
     expect(api.remove_texture).toHaveBeenCalledTimes(1);
     bridge.dispose();
     bridge.dispose();
@@ -135,10 +144,15 @@ describe("Rust WebGPU desk packets", () => {
     expect(api.texture).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["studio-mac", "studio-laptop", "studio-pc"])("streams %s without reuploading on orbit", async name => {
+  it.each(["studio-mac", "studio-laptop", "studio-pc", "studio-glasses"])("streams %s without reuploading on orbit", async name => {
     const { scene, camera, render, api, bridge } = fixture();
     const bytes = readFileSync(`public/models/${name}.glb`);
-    const asset = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
+    // The loader asks once whether WebP works by loading a picture, which never answers without a browser.
+    vi.stubGlobal("Image", class { height = 1; set onload(done: () => void) { queueMicrotask(done); } });
+    // The loader and decoder drei uses, so this also proves compressed models need nothing else.
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder());
+    const asset = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
+    vi.unstubAllGlobals();
     const rotors = prepareFanRotors(asset.scene);
     mergeStaticMeshes(asset.scene);
     scene.add(asset.scene);
@@ -161,5 +175,36 @@ describe("Rust WebGPU desk packets", () => {
       expect(second).not.toEqual(first);
     }
     bridge.dispose();
+  });
+
+  it("uploads a hidden computer in steps, and copies canvases without reading them back", () => {
+    const { scene, api, bridge, render } = fixture();
+    const picture = document.createElement("canvas"); picture.width = picture.height = 4;
+    const read = vi.spyOn(picture, "getContext");
+    const rig = new THREE.Group(); rig.visible = false;
+    rig.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(picture) })), new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial()));
+    scene.add(rig);
+    const work = bridge.warm(rig);
+    expect(work.next().done).toBe(false);
+    expect(api.mesh).toHaveBeenCalledTimes(1);
+    expect(api.canvas).toHaveBeenCalledExactlyOnceWith(expect.any(Number), picture, true);
+    expect(read).not.toHaveBeenCalled();
+    while (!work.next().done);
+    expect(api.mesh).toHaveBeenCalledTimes(2);
+    expect(render()).toHaveLength(0);
+    rig.visible = true;
+    expect(render()).toHaveLength(64);
+    expect(api.mesh).toHaveBeenCalledTimes(2); expect(api.canvas).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets go of the scene without throwing after a Rust call traps", () => {
+    const { scene, api, bridge, render } = fixture();
+    const geometry = new THREE.BoxGeometry();
+    scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial()));
+    render();
+    api.free.mockImplementation(() => { throw new Error("recursive use of an object"); });
+    expect(() => bridge.dispose()).not.toThrow();
+    geometry.dispose();
+    expect(api.remove_mesh).not.toHaveBeenCalled();
   });
 });

@@ -93,6 +93,8 @@ function hexToRgb(hex: string) {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
+/** Glyph sprites by look, kept when the rain leaves so that it comes back at once. */
+const atlases: Record<string, unknown> = {};
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 // Rain advances in whole glyph rows, so 20fps looks the same as 30 while compositing a third less.
 const FRAME_INTERVAL_MS = 1000 / 20;
@@ -175,7 +177,7 @@ export default function MatrixBackground(props: MatrixBackgroundProps) {
       ctx.fillRect(0, 0, W, H);
     };
 
-    // Glyphs are rasterized once per hue bucket, then copied. fillText plus shadowBlur per glyph
+    // Glyphs are rasterized once per hue bucket for the whole visit, then copied. fillText plus shadowBlur per glyph
     // was the dominant idle cost (about 280 text draws per frame).
     const HUE_BUCKETS = 18;
     const pad = glow && glowAmount > 0 ? Math.ceil(glowAmount * 1.5) : 0;
@@ -189,7 +191,8 @@ export default function MatrixBackground(props: MatrixBackgroundProps) {
       x.font = `${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`; x.textBaseline = "top";
       return { cell, pad: p, canvas: c, ctx: x, ready: new Uint8Array(c.width / cell * (c.height / cell)), light: withGlow ? 75 : light, glow: withGlow, green };
     };
-    const kinds = { head: makeKind(75, pad > 0, "#cfffe0"), trail: makeKind(50, false, "#37d978"), flick: makeKind(85, false, "#eafff2") };
+    const look = [chars.join(""), fontSize, pad, glowAmount, colorMode, saturation].join("|");
+    const kinds = (atlases[look] ??= { head: makeKind(75, pad > 0, "#cfffe0"), trail: makeKind(50, false, "#37d978"), flick: makeKind(85, false, "#eafff2") }) as Record<"head" | "trail" | "flick", Kind | null>;
     const sprite = (kind: Kind | null, glyph: number, hueDeg: number, x: number, y: number) => {
       if (!kind) return;
       const bucket = colorMode === "green" ? 0 : Math.round(hueDeg / (360 / HUE_BUCKETS)) % HUE_BUCKETS;

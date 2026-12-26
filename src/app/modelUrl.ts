@@ -25,3 +25,11 @@ export function versionedModelUrl(path: string, versions: ModelVersions): string
 export function modelUrl(path: string): string {
   return versionedModelUrl(path, VERSIONS);
 }
+
+/** A file of the Rust renderer, versioned the same way, so its script never meets another build's module. */
+export function rendererUrl(file: string): string {
+  const version = process.env.NEXT_PUBLIC_RUST_GPU_VERSION;
+  return `/rust-gpu/${file}${version ? `?v=${version}` : ""}`;
+}
+/** The desk's only photograph. Part of the first frame, so the page head asks for it early. */
+export const OAK_URL = "/aged-oak.webp";

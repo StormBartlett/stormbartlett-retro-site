@@ -13,70 +13,9 @@ export type Skill = {
 
 export const SKILLS: Skill[] = [
   {
-    path: "frontend-ui/SKILL.md",
-    name: "frontend-ui",
-    description: "Use when a complex workflow needs an interface people can actually use. Turns technical systems into fast, accessible screens.",
-    allowedTools: "React, Next.js, TypeScript, CSS",
-    body: `# Front-end UI
-
-Storm's strongest thread: making complicated software feel simple.
-
-## When to use
-- A dashboard has more data than anyone can read
-- A search or AI feature works, but nobody can tell what it is doing
-- The page is slow and nobody knows why
-
-## Steps
-1. Load [[react-nextjs]] for the product architecture.
-2. Type everything with [[typescript]].
-3. Check every flow with [[accessibility]] before calling it done.
-4. Profile, then fix the slowest thing first.
-
-AI-backed screens also need [[ai-product]].`,
-  },
-  {
-    path: "frontend-ui/react-nextjs/SKILL.md",
-    name: "react-nextjs",
-    description: "Use when building product UI in React and Next.js: component boundaries, data flow and rendering that stays fast as the app grows.",
-    allowedTools: "React, Next.js, Tailwind, Sass",
-    body: `# React and Next.js
-
-Product architecture at Noteception, and this site.
-
-## Rules
-- Components own one job each.
-- State lives as low as it can.
-- Measure before memoising anything.
-
-Pairs with [[typescript]]. For 3D, hand off to [[simulation]].`,
-  },
-  {
-    path: "frontend-ui/typescript/SKILL.md",
-    name: "typescript",
-    description: "Use when JavaScript needs to stop surprising people. Strict types, shared contracts between front end and back end.",
-    allowedTools: "TypeScript, JavaScript",
-    body: `# TypeScript
-
-- Strict mode on, \`any\` off.
-- Types shared with [[apis]] so both sides agree.
-- Narrow types at the edges, trust them inside.`,
-  },
-  {
-    path: "frontend-ui/accessibility/SKILL.md",
-    name: "accessibility",
-    description: "Use before shipping any interface. Keyboard paths, focus, contrast and screen-reader labels.",
-    body: `# Accessibility
-
-- Every action works with a keyboard.
-- Focus is visible and never lost.
-- Labels describe what a control does, not what it looks like.
-
-Checked as part of [[frontend-ui]] and covered by [[testing]].`,
-  },
-  {
     path: "ai-product/SKILL.md",
     name: "ai-product",
-    description: "Use when an AI feature has to work for real users, not just in a demo. Integration, transcript and note workflows, honest UX.",
+    description: "Use when an AI feature has to work for real users. Integration, transcript and note workflows, clear UX.",
     allowedTools: "LLM APIs, Node.js, Python",
     body: `# AI product systems
 
@@ -116,6 +55,65 @@ Imagine a meeting transcript says “I’ll send the draft on Friday.” A usefu
 See also [[testing]] and [[ai-product]].`,
   },
   {
+    path: "frontend-ui/SKILL.md",
+    name: "frontend-ui",
+    description: "Use when a complex workflow needs an interface. Turns technical systems into fast, accessible screens.",
+    allowedTools: "React, Next.js, TypeScript, CSS",
+    body: `# Front-end UI
+
+## When to use
+- A dashboard has too much data to read
+- A search or AI feature needs to show what it is doing
+- The page is slow
+
+## Steps
+1. Load [[react-nextjs]] for the product architecture.
+2. Type everything with [[typescript]].
+3. Check every flow with [[accessibility]] before calling it done.
+4. Profile, then fix the slowest thing first.
+
+AI-backed screens also need [[ai-product]].`,
+  },
+  {
+    path: "frontend-ui/react-nextjs/SKILL.md",
+    name: "react-nextjs",
+    description: "Use when building product UI in React and Next.js: component boundaries, data flow and rendering that stays fast as the app grows.",
+    allowedTools: "React, Next.js, Tailwind, Sass",
+    body: `# React and Next.js
+
+Product architecture at Noteception, and this site.
+
+## Rules
+- Components own one job each.
+- State lives as low as it can.
+- Measure before memoising anything.
+
+Pairs with [[typescript]]. For 3D, hand off to [[simulation]].`,
+  },
+  {
+    path: "frontend-ui/typescript/SKILL.md",
+    name: "typescript",
+    description: "Use when writing JavaScript. Strict types, shared contracts between front end and back end.",
+    allowedTools: "TypeScript, JavaScript",
+    body: `# TypeScript
+
+- Strict mode on, \`any\` off.
+- Types shared with [[apis]] so both sides agree.
+- Narrow types at the edges, trust them inside.`,
+  },
+  {
+    path: "frontend-ui/accessibility/SKILL.md",
+    name: "accessibility",
+    description: "Use before shipping any interface. Keyboard paths, focus, contrast and screen-reader labels.",
+    body: `# Accessibility
+
+- Every action works with a keyboard.
+- Focus is visible and never lost.
+- Labels describe what a control does, not what it looks like.
+
+Checked as part of [[frontend-ui]] and covered by [[testing]].`,
+  },
+  {
     path: "backend-data/SKILL.md",
     name: "backend-data",
     description: "Use when the front end needs a back end it can rely on. APIs, auth, databases and data pipelines.",
@@ -153,7 +151,7 @@ Front-end work stays in [[frontend-ui]].`,
   {
     path: "simulation/SKILL.md",
     name: "simulation",
-    description: "Use when the answer comes out of a model, not a form. Optimisation, physics and visualising what the model did.",
+    description: "Use for simulation work. Optimisation, physics and visualising what the model did.",
     allowedTools: "Java, Rust, WGPU, Three.js, Matplotlib, scikit-learn",
     body: `# Simulation and research
 
@@ -166,11 +164,11 @@ Results are only as good as the [[testing]] behind them.`,
   {
     path: "engineering-practice/SKILL.md",
     name: "engineering-practice",
-    description: "Use on every project, after the first version works. The habits that keep software alive.",
+    description: "Use on every project. Reviews, decision records, CI/CD.",
     allowedTools: "Git, GitHub Actions, Docker, Linux",
     body: `# Engineering practice
 
-- Small commits, honest reviews.
+- Small commits and code review.
 - Decisions written down as ADRs.
 - CI/CD with GitHub Actions and Docker.
 - Load [[testing]] before refactoring anything.`,
@@ -178,7 +176,7 @@ Results are only as good as the [[testing]] behind them.`,
   {
     path: "engineering-practice/testing/SKILL.md",
     name: "testing",
-    description: "Use when code is about to change. Automated tests that catch the bug before a user does.",
+    description: "Use when code is about to change. Automated tests.",
     body: `# Testing
 
 - Test behaviour, not implementation.

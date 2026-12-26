@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { modelVersions } from "./src/app/modelVersions";
+import { modelVersions, rendererVersion } from "./src/app/modelVersions";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -13,9 +13,12 @@ const nextConfig: NextConfig = {
   agentRules: false,
   turbopack: {
     root,
+    // The browser's "three" has no WebGL renderer in it; the WebGL fallback loads that by itself.
+    resolveAlias: { three: "./src/app/threeCore.ts" },
   },
   env: {
     NEXT_PUBLIC_MODEL_VERSIONS: JSON.stringify(MODEL_VERSIONS),
+    NEXT_PUBLIC_RUST_GPU_VERSION: rendererVersion(join(root, "public/rust-gpu")),
   },
   async headers() {
     // A versioned model URL names exact bytes: cache it for a year without revalidating.
@@ -26,6 +29,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/models/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: versioned }] },
       { source: "/models/:path*", missing: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: DAY }] },
+      // In development a rebuilt renderer keeps its URL, so the browser has to ask.
+      { source: "/rust-gpu/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: process.env.NODE_ENV === "production" ? versioned : "no-cache" }] },
+      { source: "/aged-oak.webp", headers: [{ key: "Cache-Control", value: DAY }] },
     ];
   },
 };

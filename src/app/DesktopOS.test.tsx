@@ -5,6 +5,8 @@ vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("next/image", () => ({ default: () => null }));
 import DesktopOS from "./DesktopOS";
 import { FullscreenProvider } from "./FullscreenContext";
+import { setEra } from "./eras";
+import { openDesktopApp } from "./openDesktopApp";
 import { FOLDER_STORAGE_KEY, type DesktopFolders } from "./desktopFiles";
 
 let host: HTMLDivElement, root: Root;
@@ -74,7 +76,7 @@ describe("desktop file persistence", () => {
     unmount();await mount();
     const view=Array.from(host.querySelectorAll<HTMLButtonElement>(".menu-trigger")).find(button=>button.textContent==="View")!;
     act(()=>view.click());
-    const reset=Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(button=>button.textContent==="Reset Desktop Icons")!;
+    const reset=Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(button=>button.textContent==="Reset Icons")!;
     act(()=>reset.click());
     expect(folders()["desk-folder-reset"].items[0].app).toBe("star-patrol");
     expect(JSON.parse(localStorage.getItem("nx-trash")!)).toHaveLength(1);
@@ -87,5 +89,56 @@ describe("desktop file persistence", () => {
     unmount(); await mount();
     expect(icon("evil")).toBeNull();
     expect(icon("about")).not.toBeNull();
+  });
+});
+
+describe("generations on the desktop", () => {
+  const button = (selector: string, text: string) => Array.from(host.querySelectorAll<HTMLElement>(selector)).find(element => element.textContent?.includes(text))!;
+  afterEach(() => { act(() => setEra("classic")); });
+
+  it("changes the skin without closing a window or losing its state, and shows no way to change the year", async () => {
+    await mount();
+    act(() => { openDesktopApp("calculator"); });
+    act(() => button(".key", "7").click());
+    const calculator = host.querySelector('[data-app="calculator"]');
+    act(() => setEra("laptop"));
+    expect(document.documentElement.dataset.era).toBe("laptop");
+    expect(host.querySelector('[data-app="calculator"]')).toBe(calculator);
+    expect(calculator?.querySelector(".calc-display")?.textContent).toBe("7");
+    act(() => setEra("rgb"));
+    const controls = Array.from(host.querySelectorAll("button,a"), element => element.textContent).join("|");
+    expect(controls).not.toMatch(/1984|2001|2026|2029/);
+  });
+
+  it("gives every window all three buttons, and zooms the calculator without filling the screen", async () => {
+    await mount();
+    act(() => { openDesktopApp("calculator"); });
+    const calculator = host.querySelector<HTMLElement>('[data-app="calculator"]')!;
+    for (const name of ["btn-close", "btn-min", "btn-zoom"]) expect(calculator.querySelectorAll(`.${name}`)).toHaveLength(1);
+    act(() => calculator.querySelector<HTMLElement>(".btn-zoom")!.click()); expect(calculator.style.width).toBe("270px");
+    act(() => calculator.querySelector<HTMLElement>(".btn-zoom")!.click()); expect(calculator.style.width).toBe("");
+    act(() => calculator.querySelector<HTMLElement>(".btn-close")!.click()); expect(host.querySelector('[data-app="calculator"]')).toBeNull();
+  });
+
+  it("keeps a minimized window running and brings it back from the dock", async () => {
+    await mount();
+    act(() => { openDesktopApp("calculator"); });
+    act(() => button(".key", "8").click());
+    act(() => host.querySelector<HTMLElement>('[aria-label="Minimize Calculator"]')!.click());
+    expect(host.querySelector('[data-app="calculator"]')?.hasAttribute("data-min")).toBe(true);
+    act(() => host.querySelector<HTMLElement>('.desktop-dock [aria-label="Calculator, open"]')!.click());
+    expect(host.querySelector('[data-app="calculator"]')?.hasAttribute("data-min")).toBe(false);
+    expect(host.querySelector(".calc-display")?.textContent).toBe("8");
+  });
+
+  it("says whose desktop it is once: in the About window, or on a phone's desktop", async () => {
+    await mount();
+    expect(host.querySelector(".desktop-signature")).toBeNull();
+    act(() => { openDesktopApp("about-portfolio"); });
+    const about = host.querySelector(".about-portfolio")!;
+    expect(about.textContent).toContain("Software developer"); expect(about.textContent).toContain("agentic systems");
+    for (const link of ["https://github.com/stormbartlett", "https://www.linkedin.com/in/stormbartlett/"]) expect(about.querySelector(`a[href="${link}"]`)).not.toBeNull();
+    unmount(); await mount("portrait");
+    expect(host.querySelector(".desktop-signature nav")!.textContent).toBe("AboutProjectsSkillsGitHubLinkedIn");
   });
 });

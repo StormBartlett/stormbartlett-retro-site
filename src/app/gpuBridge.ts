@@ -1,10 +1,14 @@
 import * as THREE from "three";
+import { rendererUrl } from "./modelUrl";
 
 /** The WASM boundary is a scene upload on change and one packed draw per frame. */
 interface DeskRenderer {
   resize(width: number, height: number): void;
-  mesh(id: number, vertices: Float32Array, indices: Uint32Array): void;
+  /** Empty indices keep the triangles from the last upload. `moved` is false for a change of colour or UV alone. */
+  mesh(id: number, vertices: Float32Array, indices: Uint32Array, moved: boolean): void;
   texture(id: number, width: number, height: number, pixels: Uint8Array): void;
+  canvas(id: number, source: HTMLCanvasElement, flip: boolean): void;
+  bitmap(id: number, source: ImageBitmap, flip: boolean): void;
   remove_mesh(id: number): void;
   remove_texture(id: number): void;
   draw(camera: Float32Array, instances: Float32Array): void;
@@ -12,17 +16,25 @@ interface DeskRenderer {
 }
 
 interface DeskModule {
-  default(): Promise<unknown>;
+  default(options: { module_or_path: string }): Promise<unknown>;
   create_renderer(canvas: HTMLCanvasElement): Promise<DeskRenderer>;
 }
 
-export async function createGpuBridge(canvas: HTMLCanvasElement) {
-  // Keep the Rust build out of the regular desk's module graph. wasm-bindgen
-  // resolves the .wasm against import.meta.url in this same-origin ES module.
-  const url = new URL("/rust-gpu/desk.js", location.origin).href;
+let desk: Promise<DeskModule> | undefined;
+/** Fetches and compiles the renderer, once. Called early, so that it is there when the canvas is. */
+export const loadDesk = () => desk ??= (async () => {
+  // Keep the Rust build out of the regular desk's module graph. The page head preloads
+  // both files by these exact URLs (bootView.ts).
+  const url = new URL(rendererUrl("desk.js"), location.origin).href;
   const wasm: DeskModule = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
-  await wasm.default();
-  return new GpuBridge(canvas, await wasm.create_renderer(canvas));
+  // The first request for an adapter starts the GPU process's own set-up, which can go on meanwhile.
+  void (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter().catch(() => null);
+  await wasm.default({ module_or_path: rendererUrl("desk_bg.wasm") });
+  return wasm;
+})();
+
+export async function createGpuBridge(canvas: HTMLCanvasElement) {
+  return new GpuBridge(canvas, await (await loadDesk()).create_renderer(canvas));
 }
 
 // Must match the Rust vertex layout, instance storage buffer and WGSL flags.
@@ -35,6 +47,18 @@ function version(attr?: Attribute | null) {
   if (!attr) return -1;
   return "data" in attr ? attr.data.version : attr.version;
 }
+
+/** Writes one attribute into its place in every vertex, or the fallback values where there is none. */
+function pack(out: Float32Array, count: number, place: number, size: number, attr?: Attribute | null, x = 0, y = 0, z = 0) {
+  const end = count * VERTEX, plain = attr && !("data" in attr) && !attr.normalized && attr.itemSize === size ? attr.array : null;
+  if (plain) for (let at = place, i = 0; at < end; at += VERTEX) for (let k = 0; k < size; k++) out[at + k] = plain[i++];
+  else for (let at = place, i = 0; at < end; at += VERTEX, i++) {
+    out[at] = attr?.getX(i) ?? x; out[at + 1] = attr?.getY(i) ?? y;
+    if (size > 2) out[at + 2] = attr?.getZ(i) ?? z;
+  }
+}
+
+const SAME_TRIANGLES = new Uint32Array(0);
 
 class MeshBuffer {
   private position?: Attribute;
@@ -78,56 +102,33 @@ class MeshBuffer {
       this.index = index;
       this.indexVersion = version(index);
     }
-    if (this.vertices.length !== position.count * VERTEX) this.vertices = new Float32Array(position.count * VERTEX);
+    const resized = this.vertices.length !== position.count * VERTEX;
+    if (resized) this.vertices = new Float32Array(position.count * VERTEX);
+    // Glowing coolant recolours its vertices on every frame: write only what changed.
     const v = this.vertices;
-    for (let i = 0, at = 0; i < position.count; i++, at += VERTEX) {
-      v[at] = position.getX(i); v[at + 1] = position.getY(i); v[at + 2] = position.getZ(i);
-      v[at + 3] = normal?.getX(i) ?? 0; v[at + 4] = normal?.getY(i) ?? 1; v[at + 5] = normal?.getZ(i) ?? 0;
-      v[at + 6] = uv?.getX(i) ?? 0; v[at + 7] = uv?.getY(i) ?? 0;
-      v[at + 8] = color?.getX(i) ?? 1; v[at + 9] = color?.getY(i) ?? 1; v[at + 10] = color?.getZ(i) ?? 1;
-    }
+    if (resized || this.position !== position || this.posVersion !== version(position)) pack(v, position.count, 0, 3, position);
+    if (resized || this.normal !== normal || this.normalVersion !== version(normal)) pack(v, position.count, 3, 3, normal, 0, 1, 0);
+    if (resized || this.uv !== uv || this.uvVersion !== version(uv)) pack(v, position.count, 6, 2, uv);
+    if (resized || this.color !== color || this.colorVersion !== version(color)) pack(v, position.count, 8, 3, color, 1, 1, 1);
+    const moved = reindex || this.position !== position || this.posVersion !== version(position);
     this.position = position; this.posVersion = version(position);
     this.normal = normal; this.normalVersion = version(normal);
     this.uv = uv; this.uvVersion = version(uv);
     this.color = color; this.colorVersion = version(color);
-    renderer.mesh(this.id, v, this.indices);
+    renderer.mesh(this.id, v, reindex || resized ? this.indices : SAME_TRIANGLES, moved);
     return true;
   }
 }
 
-/** All desk maps are local RGBA canvases or decoded glTF images. Match
- * Three's texture.flipY on upload, retaining raw UVs in the mesh cache. */
-function pixels(texture: THREE.Texture) {
-  const image = texture.image as HTMLCanvasElement | ImageBitmap | { width: number; height: number; data: Uint8Array };
-  if (!image?.width || !image.height) return null;
-  const { width, height } = image;
-  let bytes: Uint8Array;
-  if ("data" in image) {
-    if (image.data.length !== width * height * 4) return null;
-    bytes = texture.flipY ? new Uint8Array(image.data) : image.data;
-  } else {
-    let ctx = "getContext" in image ? image.getContext("2d") : null;
-    if (!ctx) {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Cannot read desk textures");
-      ctx.drawImage(image, 0, 0);
-    }
-    const { data } = ctx.getImageData(0, 0, width, height);
-    bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-  }
-  if (texture.flipY) {
-    const stride = width * 4, row = new Uint8Array(stride);
-    for (let y = 0; y < Math.floor(height / 2); y++) {
-      const a = y * stride, b = (height - 1 - y) * stride;
-      row.set(bytes.subarray(a, a + stride));
-      bytes.copyWithin(a, b, b + stride);
-      bytes.set(row, b);
-    }
-  }
-  return { bytes, width, height };
+type Raw = { width: number; height: number; data: Uint8Array };
+
+/** Match Three's texture.flipY on upload, retaining raw UVs in the mesh cache. */
+function pixels({ width, height, data }: Raw, flip: boolean) {
+  if (data.length !== width * height * 4) return null;
+  if (!flip) return data;
+  const stride = width * 4, bytes = new Uint8Array(data.length);
+  for (let y = 0; y < height; y++) bytes.set(data.subarray(y * stride, (y + 1) * stride), (height - 1 - y) * stride);
+  return bytes;
 }
 
 /** WebGPU has no programmable point size. Reuse one camera-facing quad
@@ -194,33 +195,40 @@ export class GpuBridge {
   private readonly batches: Batch[] = [];
   private sprites?: WarpSprites;
   private instances = new Float32Array(INSTANCE * 256);
+  /** Freed at the next frame: React disposes at any moment, and swallows what goes wrong there. */
+  private readonly gone: (() => void)[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly renderer: DeskRenderer) {}
 
   private removeGeometry = ({ target }: { target: THREE.BufferGeometry }) => {
     target.removeEventListener("dispose", this.removeGeometry);
-    this.geometries.get(target)?.forEach(buffer => this.renderer.remove_mesh(buffer.id));
+    this.geometries.get(target)?.forEach(({ id }) => this.gone.push(() => this.renderer.remove_mesh(id)));
     this.geometries.delete(target);
   };
 
   private removeTexture = ({ target }: { target: THREE.Texture }) => {
     target.removeEventListener("dispose", this.removeTexture);
     const item = this.textures.get(target);
-    if (item) this.renderer.remove_texture(item.id);
+    if (item) this.gone.push(() => this.renderer.remove_texture(item.id));
     this.textures.delete(target);
   };
 
   private texture(map: THREE.Texture) {
     let item = this.textures.get(map);
     if (item?.version === map.version) return item.id;
-    const upload = pixels(map);
-    if (!upload) return 0;
+    const image = map.image as HTMLCanvasElement | ImageBitmap | Raw;
+    if (!image?.width || !image.height) return 0;
+    const raw = "data" in image ? pixels(image, map.flipY) : null;
+    if ("data" in image && !raw) return 0;
     if (!item) {
       item = { id: this.nextId++, version: -1 };
       this.textures.set(map, item);
       map.addEventListener("dispose", this.removeTexture);
     }
-    this.renderer.texture(item.id, upload.width, upload.height, upload.bytes);
+    // A canvas is copied on the GPU. Reading it back would stop the page until the GPU is idle.
+    if (raw) this.renderer.texture(item.id, image.width, image.height, raw);
+    else if ("getContext" in image) this.renderer.canvas(item.id, image, map.flipY);
+    else this.renderer.bitmap(item.id, image as ImageBitmap, map.flipY);
     item.version = map.version;
     return item.id;
   }
@@ -241,6 +249,20 @@ export class GpuBridge {
     if (material.transparent && !(flags & SCREEN)) flags |= BLEND;
     if (material.blending === THREE.AdditiveBlending) flags |= ADDITIVE | BLEND;
 
+    const resident = this.resident(object, material, group);
+    if (!resident) return;
+    const { mesh, texture } = resident;
+    const p = object.matrixWorld.elements, m = this.projection.elements;
+    const depth = m[3] * p[12] + m[7] * p[13] + m[11] * p[14] + m[15];
+    const i = this.batches.length;
+    const batch = this.pool[i] ??= { object, material, mesh, texture, flags, depth, reveal };
+    batch.object = object; batch.material = material; batch.mesh = mesh; batch.texture = texture;
+    batch.flags = flags; batch.depth = depth; batch.reveal = reveal;
+    this.batches.push(batch);
+  }
+
+  /** Puts a mesh and its map on the GPU, or finds them there. */
+  private resident(object: THREE.Mesh, material: DeskMaterial, group: number) {
     const geometry = object.geometry;
     let parts = this.geometries.get(geometry);
     if (!parts) {
@@ -255,15 +277,21 @@ export class GpuBridge {
       mesh = new MeshBuffer(this.nextId++);
       parts.set(key, mesh);
     }
-    if (!mesh.update(this.renderer, geometry, group, colored)) return;
-    const texture = "map" in material && material.map ? this.texture(material.map) : 0;
-    const p = object.matrixWorld.elements, m = this.projection.elements;
-    const depth = m[3] * p[12] + m[7] * p[13] + m[11] * p[14] + m[15];
-    const i = this.batches.length;
-    const batch = this.pool[i] ??= { object, material, mesh: mesh.id, texture, flags, depth, reveal };
-    batch.object = object; batch.material = material; batch.mesh = mesh.id; batch.texture = texture;
-    batch.flags = flags; batch.depth = depth; batch.reveal = reveal;
-    this.batches.push(batch);
+    if (!mesh.update(this.renderer, geometry, group, colored)) return null;
+    return { mesh: mesh.id, texture: "map" in material && material.map ? this.texture(material.map) : 0 };
+  }
+
+  /** Uploads everything under `root`, hidden or not, one mesh per step, so no frame has to. */
+  *warm(root: THREE.Object3D) {
+    const meshes: THREE.Mesh[] = [];
+    root.traverse(object => { if (object instanceof THREE.Mesh) meshes.push(object); });
+    for (const object of meshes) {
+      if (this.disposed) return;
+      if (Array.isArray(object.material)) object.geometry.groups.forEach((group, index) =>
+        this.resident(object, (object.material as DeskMaterial[])[group.materialIndex ?? 0], index));
+      else if (!("isShaderMaterial" in object.material)) this.resident(object, object.material as DeskMaterial, -1);
+      yield;
+    }
   }
 
   private append(batch: Batch, offset: number) {
@@ -309,6 +337,7 @@ export class GpuBridge {
   render(scene: THREE.Scene, camera: THREE.Camera, timeSeconds: number) {
     const { width, height } = this.canvas;
     if (this.disposed || width === 0 || height === 0) return;
+    for (const free of this.gone.splice(0)) free();
     if (this.width !== width || this.height !== height) {
       this.renderer.resize(width, height);
       this.width = width;
@@ -351,8 +380,9 @@ export class GpuBridge {
     this.textures.forEach((_, t) => t.removeEventListener("dispose", this.removeTexture));
     this.geometries.clear();
     this.textures.clear();
-    this.batches.length = this.pool.length = 0;
+    this.batches.length = this.pool.length = this.gone.length = 0;
     this.sprites = undefined;
-    this.renderer.free();
+    // After a Rust call traps, its renderer stays borrowed and every later call throws, this one too.
+    try { this.renderer.free(); } catch {}
   }
 }

@@ -1,0 +1,107 @@
+/* 2026. A workstation: near-black panels, hairlines, monospace. Colour marks only the window in front. */
+:is(:root[data-era="rgb"] .era-root:not([data-ghost]),.era-root[data-ghost="rgb"]){
+  --rgb-a:#1fe4ff;--rgb-b:#a14dff;--rgb-c:#ff35c4;--rgb:linear-gradient(90deg,var(--rgb-a),var(--rgb-b),var(--rgb-c),var(--rgb-b),var(--rgb-a));
+  --ui-paper:#0c0e11;--ui-paper-2:#12151a;--ui-field:#07080a;--ui-hover:#1a1f27;
+  --ui-ink:#dde3ea;--ui-ink-soft:#8c97a5;
+  --ui-line:1px;--ui-line-soft:#1f242c;--ui-line-strong:#2d343f;--ui-radius:3px;
+  --ui-accent:#4fe6ff;--ui-on-accent:#031418;--ui-select:#173039;--ui-on-select:#8df1ff;--ui-focus:#4fe6ff;
+  --ui-font:var(--font-martian),ui-monospace,"SF Mono",Menlo,Consolas,monospace;--ui-font-title:var(--ui-font);--ui-font-text:var(--ui-font);--ui-font-mono:var(--ui-font);
+  --ui-editor-font:400 12px/1.75 var(--ui-font);
+  --ui-btn:#12161b;--ui-btn-hover:#1b222b;--ui-btn-press:#4fe6ff;--ui-btn-press-ink:#031418;--ui-btn-ink:#dde3ea;--ui-btn-border:1px solid #2d343f;--ui-btn-radius:3px;--ui-btn-shadow:none;
+  --ui-btn-go:#dde3ea;--ui-btn-go-ink:#0a0c0f;
+  --ui-desk:#08090b;--ui-desk-size:auto;--ui-desk-ink:#dde3ea;
+  /* The contour lines printed on the desk mat, continued on screen. */
+  --ui-desk-image:radial-gradient(70% 46% at 74% 108%,#1fe4ff14,transparent),radial-gradient(60% 50% at 100% 100%,#ff35c412,transparent),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1440' height='760' viewBox='0 0 1440 760' fill='none' stroke='%23aebfd6' stroke-opacity='.085'%3E%3Cpath d='M1500 90C1290 60 1220 190 1060 200S820 120 700 210s-60 260 80 330 330 20 450 90 180 60 270 40'/%3E%3Cpath d='M1500 140c-180-20-240 100-400 112S880 180 780 258s-40 210 80 266 280 12 390 72 170 44 250 30'/%3E%3Cpath d='M1500 196c-150-14-210 82-350 92s-210-46-290 24-10 156 86 196 240 10 330 58 150 34 224 22'/%3E%3Cpath d='M1500 254c-120-10-180 66-300 74s-176-26-236 28 12 104 90 130 200 8 276 44 118 26 170 18'/%3E%3Cpath d='M1500 316c-90-8-150 48-250 54s-140-10-180 24 34 58 92 72 160 8 216 32 90 16 122 12'/%3E%3Cpath d='M1500 386c-60-6-110 26-190 30s-80 20-30 34 120 8 160 20'/%3E%3C/svg%3E");
+  --ui-hero-font:700 clamp(26px,3cqw,46px)/1 var(--ui-font);--ui-hero-track:-.045em;--ui-hero-sub:400 12px/1.4 var(--ui-font);
+  --ui-label-font:400 10.500px/1.35 var(--ui-font);--ui-about-font:700 16px/1.2 var(--ui-font);--ui-search-font:500 14px/1.3 var(--ui-font);--ui-scrim:#050608a6;--ui-bitmap-filter:invert(1);
+  --ui-pop-shadow:0 18px 50px #000000b3;
+  --sb-size:8px;--sb-track:transparent;--sb-thumb:#39424f;--sb-thumb-border:2px solid transparent;--sb-radius:99px;
+  --ui-type:.96;--term:#07080a;--term-2:#0c0e11;--term-ink:#dde3ea;--term-soft:#8c97a5;--term-line:#242a33;--term-key:#4fe6ff;--term-error:#ff7d95;--term-font:400 11.500px/1.75 var(--ui-font);
+  --bar-h:30px;--dock-reserve:32px;
+  --ui-cursor:url("/cursors/rig.svg") 3 2,default;--ui-cursor-image:url("/cursors/rig.svg");
+  font-stretch:78%;
+}
+/* Light theme. */
+:is(:root.dark-mode[data-era="rgb"] .era-root:not([data-ghost]),.era-root[data-ghost="rgb"][data-ghost-theme="dark"]){--moon-filter:none}
+:is(:root:not(.dark-mode)[data-era="rgb"] .era-root:not([data-ghost]),.era-root[data-ghost="rgb"]:not([data-ghost-theme])){
+  --ui-paper:#f3f4f2;--ui-paper-2:#e7e9e6;--ui-field:#fbfbfa;--ui-hover:#dfe3e2;--ui-ink:#14181d;--ui-ink-soft:#56606c;--ui-line-soft:#d2d6d5;--ui-line-strong:#a9b0b3;
+  --ui-accent:#006a80;--ui-on-accent:#fff;--ui-select:#cfe6ea;--ui-on-select:#004553;--ui-focus:#007c95;
+  --ui-btn:#fbfbfa;--ui-btn-hover:#e4e8e8;--ui-btn-ink:#14181d;--ui-btn-border:1px solid #a9b0b3;--ui-btn-press:#006a80;--ui-btn-press-ink:#fff;--ui-btn-go:#14181d;--ui-btn-go-ink:#f3f4f2;
+  --term:#fbfbfa;--term-2:#f3f4f2;--term-ink:#14181d;--term-soft:#56606c;--term-line:#c9cfcf;--term-key:#006a80;--term-error:#a5203a;
+  --ui-desk:#dcdfdc;--ui-desk-ink:#14181d;--ui-bitmap-filter:none;--sb-thumb:#a3abb0;--ui-pop-shadow:0 18px 50px #20303a40;
+}
+
+:is(:root[data-era="rgb"] .era-root:not([data-ghost]),.era-root[data-ghost="rgb"]){
+  & .menubar{padding:0 8px 0 4px;font-size:11px;border-bottom:1px solid var(--ui-line-soft);overflow:visible}
+  & .menu-trigger{padding:0 8px;color:var(--ui-ink-soft)}
+  & .menu-trigger:hover,& .menu.is-open .menu-trigger{background:var(--ui-hover);color:var(--ui-ink)}
+  & .menu-trigger-apple .apple-pixel{width:14px;height:14px;filter:var(--ui-bitmap-filter)}
+  & :is(.menu-dropdown,.context-menu){border:1px solid var(--ui-line-strong);box-shadow:var(--ui-pop-shadow);font-size:11px;padding:4px}
+  & .menu-dropdown{margin-top:4px;border-radius:3px}
+  & .menu-entry{padding:7px 14px 7px 10px;border-radius:2px}
+  & .exit-desktop{height:20px;font-size:10px}
+
+  & .icon{width:44px;height:44px}
+  & .art{width:calc(var(--art)*.9);height:calc(var(--art)*.9)}
+  & .art-pixel{display:none}
+  & .art-glyph{display:block;width:62%;height:62%;--gl-line:1.35;color:var(--ui-ink)}
+  & .art::before{content:"";grid-area:1/1;width:100%;height:100%;border:1px solid var(--ui-line-strong);border-radius:4px;background:var(--ui-paper-2)}
+  & .desktop-icon:hover .art::before,& .browser-icon:hover .art::before{border-color:var(--ui-accent)}
+  & :is(.desktop-icon,.browser-icon).is-selected .art::before{border-color:var(--ui-accent);background:var(--ui-select)}
+  & :is(.desktop-icon,.browser-icon).is-selected .art-glyph{color:var(--ui-accent)}
+  & .desktop-signature{bottom:calc(var(--dock-reserve) + 28px);gap:9px}
+  & .desktop-signature>span{color:var(--ui-ink-soft)}
+  & .desktop-signature nav{gap:6px}
+  & :is(.desktop-signature nav>*,.era-button){min-height:26px;padding:0 11px;font-size:11px}
+  & :is(.desktop-signature nav>:first-child,.era-button.is-default):hover{background:var(--ui-accent);color:var(--ui-on-accent)}
+
+  & .window{border:1px solid var(--ui-line-soft);border-radius:4px;box-shadow:0 10px 30px #00000059}
+  & .window[data-front]{border-color:var(--ui-line-strong);box-shadow:0 16px 46px #00000080}
+  & .window::before{content:"";position:absolute;inset:-1px -1px auto;height:2px;z-index:22;opacity:0;overflow:hidden;background:var(--rgb);border-radius:4px 4px 0 0}
+  & .window[data-front]::before{opacity:1}
+  & .titlebar{height:27px;padding:0 84px 0 10px;border-bottom:1px solid var(--ui-line-soft);font-size:11px;color:var(--ui-ink-soft);overflow:hidden}
+  & .window[data-front] .titlebar{color:var(--ui-ink)}
+  & .window-controls{right:4px;top:50%;gap:0;transform:translateY(-50%)}
+  & .window-controls button{width:24px;height:22px;color:var(--ui-ink-soft);border-radius:2px}
+  & .window-controls button::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 1.200px}
+  & .window-controls button::after{inset:-2px 0}
+  & .btn-zoom::before{border-width:1.200px!important}
+  & .btn-close::before{border:0!important;background:linear-gradient(currentColor,currentColor) center/10px 1.200px no-repeat,linear-gradient(currentColor,currentColor) center/1.200px 10px no-repeat;width:10px!important;height:10px!important;transform:rotate(45deg)}
+  & .btn-min{order:0}& .btn-zoom{order:1}& .btn-close{order:2}
+  & .window-controls button:hover{background:var(--ui-hover);color:var(--ui-ink)}
+  & .btn-close:hover{background:#c3304a!important;color:#fff!important}
+  & .window-body,& .portfolio-app-window .window-body{font-size:11.500px;line-height:1.65}
+
+  /* The dock flattens into a status line: running programs and the launcher, nothing magnified. */
+  & .desktop-dock{left:0;right:0;bottom:0;width:100%;max-width:none;height:32px;padding:0 6px;gap:0;transform:none;border-top:1px solid var(--ui-line-soft);background:var(--ui-paper)}
+  & .desktop-dock>button{flex:0 1 auto;flex-direction:row;gap:7px;min-width:0;max-width:170px;padding:0 11px;font-size:10.500px;color:var(--ui-ink-soft)}
+  & .desktop-dock>button:hover{background:var(--ui-hover);color:var(--ui-ink)}
+  & .desktop-dock .art{width:15px;height:15px}
+  & .desktop-dock .art::before{display:none}
+  & .desktop-dock .art-glyph{width:100%;height:100%;color:inherit;--gl-line:1.7}
+  & .desktop-dock>button.running{color:var(--ui-ink)}
+  & .desktop-dock>button.running::after{inset:0 8px auto;top:-1px;width:auto;height:1px;background:var(--ui-accent)}
+  & .dock-divider{margin:8px 6px}
+  & .desktop-dock>button:last-child{margin-left:auto}
+  & .dock-grid{width:auto;height:auto;font:500 10px/1 var(--ui-font);font-size:0}
+  & .dock-grid::before{content:"ctrl K";font-size:10px;padding:3px 6px;border:1px solid var(--ui-line-strong);border-radius:3px;color:var(--ui-ink)}
+
+  & .app-launcher{width:620px;border:1px solid var(--ui-line-strong);border-radius:4px;box-shadow:0 30px 90px #000;font-size:12px}
+  & .launcher-search .pixel-glass{display:none}
+  & .launcher-search::before{content:">";color:var(--ui-accent);font-weight:700}
+  & .launcher-results>button{padding:6px 10px;border-radius:2px}
+  & .launcher-results .art{width:26px;height:26px}
+  & .launcher-results>button>span:nth-child(2){display:flex;align-items:baseline;gap:14px}
+  & .launcher-results small{margin:0;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .era-welcome{justify-items:start;text-align:left;border-radius:4px}
+  & .era-welcome strong{font-size:18px}
+
+  &.mobile .desktop-signature nav>*{font-size:min(2.5cqw,13px)!important}
+  &.mobile .desktop-icon .icon-label{font-size:11px;padding:0}
+  /* Phones: the status line keeps the glyphs and drops the names. */
+  &.mobile .desktop-dock{justify-content:space-between;height:40px;--gl-line:1.5}
+  &.mobile .desktop-dock>button{flex:none;min-width:40px;justify-content:center;padding:0}
+  &.mobile .desktop-dock>button:not(:last-child)>span:last-child,&.mobile .dock-grid,&.mobile .dock-divider{display:none}
+  &.mobile .desktop-dock .art{width:19px;height:19px}
+  &.mobile{--dock-reserve:40px}
+}

@@ -1,26 +1,33 @@
 # Hardware collection
 
-Three original Blender rigs share the same mounted portfolio desktop:
+Four original Blender rigs share the same mounted portfolio desktop:
 
 - **Classic Mac:** angular ivory case, CRT recess, glass gasket, floppy drive, rainbow badge, vents, carry handle and feet. The earlier rounded asset is retained.
 - **Studio Laptop:** aluminium unibody, hinged 16:10 display, mesh key legends, clickable keycaps, search trackpad, speakers and ports.
-- **RTX Workstation:** wide display, glass-sided custom tower, visible triple-fan GPU, RGB intake fans, CPU cooling, memory, power supply and front I/O.
+- **RTX Workstation:** a 40-inch 5K2K ultrawide with a 1000R curve, a closed MacBook Pro with a lit logo in a vertical stand, a Mac Studio, an unbranded mini PC, and a glass tower with a water-cooled RTX 5090. Each piece drags separately (`RIG_PARTS` in `hardwareProfiles.ts`).
+- **Glasses (2029):** smart glasses, 15.5 cm wide, on a small stand. The visitor arrives wearing them: the desktop floats a metre away, laid out at exactly its size on the page so that its text lands one to one on the display (`panelPixels` and `flatPin` in `glasses.ts`). `SpatialScene.tsx` flies the glasses and places the panel, `GlassesView.tsx` draws the frame and the button that takes them off (Esc). `AgentsPanel.tsx` hangs beside the panel; its lines come from the site's own files, the open windows, the cup and the visit (`agents.ts`). With no steam from the cup, the scene draws no frames while it is still.
 
 `assets/blender/build_hardware.py` generates the self-contained GLBs and `hardware-manifest.json`. Screen dimensions/placement and camera framing are authored with the geometry, so every rig uses the same calculation on every browser. Optional `--sources <directory>` exports editable Blender files. Blender 4.1.1 generated these assets.
 
+After a change to the water loop or motherboard, run `assets/blender/bake_card.py` first: it renders the metal, acrylic and LED light into `assets/blender/baked/`. After any rebuild, run `npm run models:optimize`.
+
 ## Runtime
 
-The initial rig loads first. Desktop idle time preloads the three self-contained GLBs (about 3 MB combined); phones start this work after opting into model view. Parsed scenes stay in the loader cache. Background preparation compiles materials, initializes textures, and renders each hidden rig once with all fragments discarded to upload its geometry. Each asset is below 1.3 MB. Hardware lettering and reflections are local, with no remote HDRI or texture requests.
+The initial rig loads first, together with its code, the oak and the renderer. When its intro is over and the page is idle, `OldMac3D` prepares what a press can lead to: the next computer, then the Mac, then the rest. Preparing means parsing, batching (`prepareModel`), compiling and uploading, a few milliseconds at a time with WebGPU and through one discarded draw with WebGL. A rig then stays mounted and hidden with its keyboard, mouse and cup, muted for the pointer. Data Saver waits until the visitor reaches for the button. `eraMorph.ts` also paints the interface once, unseen, in the look of the next generation, so its fonts and the browser's own shaders are ready. Each asset is below 700 KB. Hardware lettering and reflections are local, with no remote HDRI or texture requests.
 
-All rigs fit around one fixed 800×600 OS aperture. Wider screens retain black margins so the models and desktop keep their original proportions. The camera is framed on initial load or a meaningful viewport change; selecting a rig never reframes it. Manual orbit/zoom remains available. The same HTML host and app windows survive every switch.
+Every screen is 600 CSS pixels tall and as wide as its panel, except the glasses, which follow the page. The camera is framed on initial load or a meaningful viewport change. Manual orbit/zoom remains available. The same HTML host and app windows survive every switch.
 
-The selected rig is saved using the existing protected storage helpers. A physical red button left of the monitor cycles cases with a 720 ms pixel dissolve. The floating selector, screen-zoom controls and hint strip were removed. The screen tap/desktop exit remains available. CSS3D wrappers use non-scrolling clipping so focusing the physical button cannot shift its projected position.
+The curved monitor's desktop follows its glass (`curvedScreen.ts`). Its width is measured along the arc. The wallpaper and bars are cut into 16 strips, and each icon, menu, window and status-line item gets its own projective `matrix3d` that lays it on the cylinder. Nothing around them is transformed, so z-index, hit testing and sharp text work as on a flat page. A window stays flat, so it is at most 760 px wide there. `desktopCoordinates.ts` maps the pointer back through the same cylinder.
 
-Seven PC blade groups rotate around their own hubs; housings and RGB rings stay fixed. A single timer requests at most 30 fps for visible fans. Static rigs, hidden model view and reduced-motion mode have no recurring fan timer. Shadow maps update for model transitions and peripheral motion, rather than for every fan frame. The studio keeps a single opted-in renderer alive for fast reopening, with a 1.5 DPR cap on phones.
+The selected rig is saved using the existing protected storage helpers. The red button on the sword's stone goes one generation forward (scan line, 720 ms). Pulling the sword goes back to the 1984 Mac from anywhere (300 ms pull, 860 ms time-warp); on the Mac it only rattles. Both times live in `eras/timing.ts` and `SwordPedestal.tsx`. Nothing on the page names the button; it counts as an easter egg. Double-clicking empty space tidies the desk and recenters the camera.
+
+The live screen takes its final CSS size in the first frame of a switch and only its matrix eases, so the desktop is laid out once. `AdaptiveResolution` draws fewer pixels only while an orbit cannot keep up, and returns to full sharpness 140 ms after the camera rests.
+
+Seven PC blade groups rotate around their own hubs; housings and RGB rings stay fixed. A single timer requests at most 30 fps for visible fans. Static rigs, hidden model view and reduced-motion mode have no recurring fan timer. Shadow maps update for model transitions and peripheral motion, rather than for every fan frame. The studio keeps a single opted-in renderer alive for fast reopening.
 
 The fixed-screen implementation is isolated in `3be32d1`. No Blender source or GLB file was changed. See [verification and review](fixed-screen-hardware.md).
 
-## Validation
+## Validation of the first three rigs
 
 - 86 automated tests passed, including GLB headers, embedded resources, size bounds, laptop interaction metadata, aperture ratios and phone/desktop framing.
 - TypeScript, targeted ESLint and production build passed.

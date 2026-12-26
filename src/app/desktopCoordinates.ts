@@ -1,3 +1,5 @@
+import { bentCoordinates } from "./curvedScreen";
+
 type LocalCoordinateMetrics = {
   rect: DOMRect;
   width: number;
@@ -34,6 +36,8 @@ export function createLocalCoordinateMetrics(element: HTMLElement): LocalCoordin
   const rect = element.getBoundingClientRect();
   const width = element.clientWidth;
   const height = element.clientHeight;
+  const bent = bentCoordinates(element);
+  if (bent) return { rect, width, height, clientToLocal: bent };
 
   const measurePoint = (x: number, y: number) => {
     const marker = document.createElement("div");

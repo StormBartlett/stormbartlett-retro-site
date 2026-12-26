@@ -11,20 +11,24 @@ export const DESK_Y = -1.54;
 /** The slab itself: its top face is at DESK_Y. */
 export const DESK_SLAB = { center: [.45, DESK_Y - .05, .35] as [number, number, number], size: [9.6, .1, 5.6] as [number, number, number] };
 /** Desk finish per computer; the shared desk blends between them. */
-export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", laptop: "#e7edfb", rgb: "#efe8e2" };
+export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", laptop: "#e7edfb", rgb: "#efe8e2", spatial: "#e3e9f2" };
 
 export const CAMERA_FOV = 28;
-export const RIG_SCALE: Record<HardwareId, number> = { classic: 1, laptop: .7, rgb: .84 };
+export const RIG_SCALE: Record<HardwareId, number> = { classic: 1, laptop: .7, rgb: .84, spatial: 1 };
 export const SCREEN_Z = hardwareProfile("classic").screen.position[2];
 export const localDeskY = (id: HardwareId) => id === "laptop" ? -1.94 : DESK_Y;
 
 // The glass is the pivot. Vary the camera distance to accommodate peripherals
 // instead of shifting the pivot to the middle of the desk.
 const FRAMING = {
-  classic: { yaw: .15, rise: .17, distance: 12.35, width: 5.35 },
-  laptop:  { yaw: .14, rise: .29, distance: 9.2, width: 5.2 },
-  rgb:     { yaw: .15, rise: .21, distance: 10.55, width: 10.65 },
+  classic: { yaw: .15, rise: .17, distance: 12.35, width: 6.2 },
+  laptop:  { yaw: .14, rise: .29, distance: 9.6, width: 6.1 },
+  rgb:     { yaw: .13, rise: .27, distance: 10.4, width: 9.7 },
+  spatial: { yaw: .14, rise: .16, distance: 8.2, width: 6 },
 };
+
+/** Where the cup stands. The glasses are small and seen from closer, so it stands nearer to them. */
+export const CUP_PLACE: Record<HardwareId, { x: number; z: number }> = { classic: { x: 3.71, z: 1.94 }, laptop: { x: 3.71, z: 1.94 }, rgb: { x: 3.71, z: 1.94 }, spatial: { x: 2.55, z: 1.1 } };
 
 export function framingAspect(aspect: number) {
   return Math.max(.01, Math.floor(aspect*100+1e-6)/100);
@@ -36,7 +40,7 @@ export function frontCamera(aspect: number, id: HardwareId = "classic", coffee =
   const tan = Math.tan(CAMERA_FOV*Math.PI/360);
   const span = 2*tan*framingAspect(aspect);
   // The mug is closer to the viewer than the screen, so allow for its depth.
-  const radius = Math.max(distance, width/span, coffee ? 8.3/span+1.9 : 0);
+  const radius = Math.max(distance, width/span, coffee ? 2*(CUP_PLACE[id].x+.44)/span+CUP_PLACE[id].z-.04 : 0);
   const position: Vec = [Math.sin(yaw)*radius,target[1]+rise*radius,target[2]+Math.cos(yaw)*radius];
   return {target,position};
 }

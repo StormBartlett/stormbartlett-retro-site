@@ -90,6 +90,32 @@ export function mouseButtons(spec: ShellSpec) {
   return geometry;
 }
 
+/** One sculpted keycap: straight skirt, tapered walls and a shallow dish in the top for a fingertip. */
+export function keycapGeometry(width: number, depth: number, height: number, taper: number, dish = .0035) {
+  const positions: number[] = [], indices: number[] = [], steps = 4;
+  const quad = (points: number[][]) => {
+    const at = positions.length / 3;
+    points.forEach(point => positions.push(...point));
+    indices.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  };
+  const x = width / 2, z = depth / 2, tx = x - taper, tz = z - taper, lip = .004;
+  // Corners run counter-clockwise seen from above; each wall and its rounded lip are separate flats.
+  const ring = (rx: number, rz: number, y: number) => [[-rx, y, rz], [rx, y, rz], [rx, y, -rz], [-rx, y, -rz]];
+  const rings = [ring(x, z, 0), ring(tx, tz, height - lip), ring(tx - lip, tz - lip, height)];
+  for (let level = 0; level < 2; level++) for (let i = 0; i < 4; i++) quad([rings[level][i], rings[level][(i + 1) % 4], rings[level + 1][(i + 1) % 4], rings[level + 1][i]]);
+  const start = positions.length / 3;
+  for (let row = 0; row <= steps; row++) for (let col = 0; col <= steps; col++) {
+    const u = col / steps * 2 - 1, v = row / steps * 2 - 1;
+    positions.push(u * (tx - lip), height - dish * (1 - u * u) * (1 - v * v), v * (tz - lip));
+    if (row < steps && col < steps) { const a = start + row * (steps + 1) + col; indices.push(a, a + steps + 1, a + 1, a + 1, a + steps + 1, a + steps + 2); }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** A single lathed tread with 28 grip ridges. The axle runs along local Y. */
 export function wheelTread() {
   const segments = 56;

@@ -1,37 +1,46 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { findEgg, foundEggs } from "../eggs";
+import { era } from "../eras";
+import type { HardwareId } from "../hardwareProfiles";
+import { SHOW_SAVER_EVENT } from "../relics/events";
+import { travelTo } from "../travel";
+import { cowsay, eraForYear, fastfetch, nvidiaSmi, relicList, sudo } from "./terminalEggs";
+import { Train, VimTrap } from "./TerminalToys";
 import styles from "./TerminalApp.module.css";
+import toys from "./TerminalToys.module.css";
 
 type TerminalAppProps = { onOpenApp?: (id: string) => void };
 type VirtualFile = { kind: "file"; text: string; appId?: string };
 type VirtualDirectory = { kind: "directory"; children: Record<string, VirtualNode> };
 type VirtualNode = VirtualFile | VirtualDirectory;
-type Entry = { id: number; command?: string; path?: string; output: string; tone?: "error" | "success" | "matrix" };
+type Entry = { id: number; command?: string; path?: string; output: string; tone?: "error" | "success" | "matrix"; toy?: "train" | "drawing" };
 
 const HOME = "/home/storm";
-const COMMANDS = ["help", "ls", "pwd", "cd", "cat", "open", "clear", "history", "whoami", "date", "echo", "matrix"];
+const COMMANDS = ["help", "ls", "pwd", "cd", "cat", "open", "clear", "history", "whoami", "date", "echo", "matrix", "fastfetch", "timetravel", "eggs", "coffee", "screensaver"];
 const APPS: Record<string, string> = {
-  "pixel-studio": "Make a little pixel art",
-  "project-tasks": "Plan the next thing",
-  finder: "Browse the desktop files",
-  "focus-timer": "Make time for one thing",
-  "sound-lab": "Explore a few sounds",
-  snake: "A tiny arcade detour",
-  postcards: "Leave a note on this device",
-  games: "Browse the games folder",
-  "star-patrol": "Play Star Patrol",
-  "balloon-bastion": "Play Balloon Bastion",
-  mossblade: "Explore the sleeping grove",
-  preferences: "Make the desktop your own",
-  playground: "Explore the interactive playground",
-  about: "Read About.txt",
-  skills: "Read Skills.txt",
-  projects: "Explore the projects folder",
-  calculator: "Crunch a few numbers",
-  "falling-sand": "Play with falling sand",
-  activity: "Inspect the desktop activity",
-  todo: "Open the desktop to-do list",
+  "pixel-studio": "Pixel editor",
+  "project-tasks": "Current work",
+  finder: "Files and folders",
+  "focus-timer": "Focus timer",
+  "sound-lab": "Music sequencer",
+  snake: "Snake",
+  postcards: "Postcard editor",
+  games: "Games folder",
+  "star-patrol": "Real-time strategy",
+  "balloon-bastion": "Tower defence",
+  mossblade: "Sword adventure",
+  preferences: "Desktop settings",
+  playground: "All apps",
+  about: "About.txt",
+  skills: "Skills.txt",
+  projects: "Projects folder",
+  calculator: "Calculator",
+  "falling-sand": "Falling sand simulation",
+  activity: "Activity monitor",
+  todo: "To-do list",
+  relics: "Easter eggs found",
 };
 const APP_ALIASES: Record<string, string> = {
   paint: "pixel-studio", tasks: "project-tasks", files: "finder", timer: "focus-timer",
@@ -43,28 +52,28 @@ const directory = (children: Record<string, VirtualNode>): VirtualDirectory => (
 const FILESYSTEM = directory({
   home: directory({
     storm: directory({
-      "about.txt": file("Hi, I'm Storm Bartlett, a front-end-focused software engineer who builds interfaces for technical systems and works across the full stack when the problem needs it.\n\nI turn complex workflows into usable software: React/Next.js product architecture at NoteTime, visualisation layers for simulation and data-heavy tooling, and AI/search-backed interfaces.\n\nI care about clear component boundaries, fast UI, reliable data flow, tests, documentation, and understanding the system beyond the front end."),
-      "skills.txt": file("FRONT END\nReact · Next.js · TypeScript · JavaScript · HTML · CSS/Sass · Tailwind\nResponsive and accessible UI, component architecture, dashboards, search-backed interfaces, Chrome extensions.\n\nAI & PRODUCT\nAI service integration, transcript/note workflows, indexed search, evaluation harnesses, regression suites.\n\nBACK END & DATA\nNode.js/Express · Python/Flask/Django · REST · WebSockets · JWT/OAuth\nPostgreSQL · MongoDB · SQL · Firebase Firestore · ETL · IoT telemetry\n\nSIMULATION & ENGINEERING\nJava · Rust/WGPU · Three.js · Matplotlib · scikit-learn\nGit/GitHub · GitHub Actions · Docker · Linux · CI/CD · automated testing"),
+      "about.txt": file("Hi, I'm Storm Bartlett, a software engineer focused on AI and agentic systems. I build agents, the tools they use, and the interfaces people use to work with them.\n\nMy work includes AI and search-backed interfaces, React/Next.js product architecture at NoteTime, and visualisation for simulation and data-heavy tools.\n\nI care about clear component boundaries, fast UI, reliable data flow, tests and documentation."),
+      "skills.txt": file("AI & AGENTIC SYSTEMS\nAI service integration, transcript/note workflows, indexed search, evaluation harnesses, regression suites.\n\nBACK END & DATA\nNode.js/Express · Python/Flask/Django · REST · WebSockets · JWT/OAuth\nPostgreSQL · MongoDB · SQL · Firebase Firestore · ETL · IoT telemetry\n\nFRONT END\nReact · Next.js · TypeScript · JavaScript · HTML · CSS/Sass · Tailwind\nResponsive and accessible UI, component architecture, dashboards, search-backed interfaces, Chrome extensions.\n\nSIMULATION & ENGINEERING\nJava · Rust/WGPU · Three.js · Matplotlib · scikit-learn\nGit/GitHub · GitHub Actions · Docker · Linux · CI/CD · automated testing"),
       "projects.txt": file("NoteTime\nReact/Next.js product architecture and transcript/note workflows.\nhttps://notetime.ai\n\nFalling Sand Game (working title)\nAn in-development Rust simulation crossed with a mining game. GPU compute shaders update the pixel world in parallel.\n\nExplore: cd projects, then ls.\nTry the browser simulation: open falling-sand"),
-      "contact.txt": file("GitHub: https://github.com/stormbartlett\nLinkedIn: https://www.linkedin.com/in/stormbartlett/\nYouTube: https://www.youtube.com/@stormbartlett64\n\nThese are the contact links listed on the desktop."),
-      "readme.txt": file("Welcome to Storm's tiny terminal.\n\nThis is a simulated, read-only filesystem in your browser. It never runs a shell, accesses your computer's files, or sends commands over the network.\n\nTry: cat about\nExplore: cd projects\nLaunch: open pixel-studio\nDiscover: ls -a\n\nTab completes commands, paths and app names. Up/down recall your commands. Ctrl+L clears the screen."),
+      "contact.txt": file("GitHub: https://github.com/stormbartlett\nLinkedIn: https://www.linkedin.com/in/stormbartlett/\nYouTube: https://www.youtube.com/@stormbartlett64"),
+      "readme.txt": file("A simulated, read-only filesystem in your browser. It does not run a shell or read your computer's files.\n\ncat about\ncd projects\nopen pixel-studio\nls -a\n\nTab completes commands, paths and app names. Up/down recall your commands. Ctrl+L clears the screen."),
       projects: directory({
         "notetime.txt": file("NOTETIME\n\nStorm's work includes React/Next.js product architecture, AI service integration, and transcript/note workflows.\n\nTry it at https://notetime.ai."),
         "falling-sand.txt": file("FALLING SAND GAME · WORKING TITLE\nStatus: In development, not yet announced.\n\nA falling-sand simulation crossed with a mining game, written in Rust. Sand piles, water flows, lava ignites wood, and steam rises when water and lava meet.\n\nGPU compute shaders update millions of cells in parallel. Tunnels collapse, fluids drain into what you dig, and ore veins react to heat and pressure.\n\nThe desktop also has a browser sand toy: open falling-sand"),
         portfolio: directory({
-          "stack.txt": file("THIS LITTLE DESKTOP\n\nNext.js · React · TypeScript · Three.js\nTipTap/ProseMirror editor with custom Vim behaviour.\nInteractive falling-sand simulation.\nAnd now, a terminal inside a desktop inside a browser.\n\nNo shell required. Just curiosity."),
+          "stack.txt": file("THIS SITE\n\nNext.js · React · TypeScript · Three.js\nTipTap/ProseMirror editor with custom Vim behaviour.\nInteractive falling-sand simulation."),
         }),
       }),
       apps: directory(Object.fromEntries(Object.entries(APPS).map(([id, description]) => [
         `${id}.app`, { kind: "file", text: `${id}\n${description}\n\nLaunch with: open ${id}`, appId: id } satisfies VirtualFile,
       ]))),
-      ".secrets.txt": file("A FEW UNDOCUMENTED FEATURES\n\nwhoami\nmatrix\nsudo make me a sandwich\n\nKeep exploring. The best interfaces leave room for play."),
+      ".secrets.txt": file("UNDOCUMENTED COMMANDS\n\nmatrix\nsudo make me a sandwich\ntimetravel 1984\neggs"),
     }),
   }),
 });
 const WELCOME: Entry = {
   id: 0,
-  output: "STORM OS / TERMINAL\nA small window into a curious mind.\n\nType help to begin. Tab to complete. ↑/↓ for history.\nLocal simulation · no real shell or network commands.",
+  output: "Type help for a list of commands.",
 };
 
 function resolvePath(value: string, cwd: string): string {
@@ -155,6 +164,7 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [completionHint, setCompletionHint] = useState("");
+  const [vim, setVim] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -170,6 +180,7 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
     const invocation = raw.trim();
     let output = "";
     let tone: Entry["tone"];
+    let toy: Entry["toy"];
     setHistory((items) => [...items.slice(-99), invocation]);
     setHistoryIndex(null);
     setDraft("");
@@ -182,7 +193,7 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
       const [verb, ...args] = words;
       switch (verb) {
         case "help":
-          output = "A LITTLE FIELD GUIDE\n\nhelp              You are here\nls [path]         List files (-a shows secrets)\npwd               Show your virtual location\ncd [folder]       Explore (.. / ~ / - work)\ncat <file>        Read about, skills or projects\nopen [app]        Launch a desktop app\nhistory           Revisit your commands\nclear             Fresh screen\nwhoami            Meet the person behind the pixels\ndate / echo       Small familiar comforts\n\nTab completes. ↑/↓ recall. Ctrl+L clears.\nTry: cd projects/portfolio → cat stack.txt\n\nEverything here is simulated locally. No shell execution.";
+          output = "help              Show this list\nls [path]         List files (-a shows hidden files)\npwd               Show the current folder\ncd [folder]       Change folder (.. / ~ / -)\ncat <file>        Show a file: about, skills, projects\nopen [app]        Open an app\nhistory           Show earlier commands\nclear             Clear the screen\nwhoami            About the owner\ndate              Show the date\necho <text>       Print text\n\nTab completes. ↑/↓ recall. Ctrl+L clears.";
           break;
         case "pwd": output = cwd; break;
         case "ls": {
@@ -231,7 +242,7 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
           const node = getNode(resolvePath(args[0], cwd));
           const app = node?.kind === "file" && node.appId ? node.appId : APP_ALIASES[args[0]] || args[0];
           if (!Object.prototype.hasOwnProperty.call(APPS, app)) fail(`open: unknown app: ${args[0]}\nType open to list the available apps.`);
-          else if (!onOpenApp) fail("The desktop launcher is unavailable in this preview. Your command stayed local.");
+          else if (!onOpenApp) fail("Apps cannot be opened here.");
           else {
             try { onOpenApp(app); output = `Opening ${app}…`; tone = "success"; }
             catch { fail(`Could not open ${app}. Try its desktop icon.`); }
@@ -240,24 +251,50 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
         }
         case "clear": setEntries([]); return;
         case "history": output = [...history, invocation].map((item, index) => `${String(index + 1).padStart(3, " ")}  ${item}`).join("\n"); break;
-        case "whoami": output = "storm\n\nSoftware engineer. Interface tinkerer.\nTurns complex workflows into things people can use.\n\nYou are visiting as guest. Curiosity privileges: unlimited."; break;
+        case "whoami": output = "Storm Bartlett\nSoftware engineer focused on AI and agentic systems.\n\nYou are logged in as guest."; break;
         case "date": output = new Date().toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" }); break;
         case "echo": output = args.join(" "); break;
         case "matrix":
-          output = "01  10   01  11   00  10\n  11  00   10  01  10\n10   01  11   00  01  11\n  01  10   01  11  00\n\nWake up, visitor.\nThe desktop has you.\n\nFollow the white cursor. ▌";
+          output = "01  10   01  11   00  10\n  11  00   10  01  10\n10   01  11   00  01  11\n  01  10   01  11  00\n\nWake up, visitor.";
           tone = "matrix";
           break;
         case "sudo":
           if (args.join(" ").toLowerCase() === "make me a sandwich") {
-            output = "    ___________\n   /___________\\\n   | lettuce   |\n   |  cheese   |\n   \\___________/\n\nOkay. One virtual sandwich.\nRoot privileges taste like cheddar.";
-            tone = "success";
-          } else fail("sudo: no elevated privileges in this simulated terminal.\nHint: a sandwich might change its mind.");
+            output = "    ___________\n   /___________\\\n   | lettuce   |\n   |  cheese   |\n   \\___________/\n\nOkay.";
+            tone = "success"; findEgg("sandwich");
+          } else if (sudo(args)) output = sudo(args)!;
+          else fail("sudo: permission denied.");
           break;
-        case "exit": output = "You can close this window with its title-bar button.\nYour curiosity session has no timeout."; break;
-        default: fail(`${verb}: command not found.\nType help for the local commands.`);
+        case "make": output = args.join(" ").toLowerCase() === "me a sandwich" ? "What? Make it yourself." : "make: no rule to make that."; break;
+        case "neofetch": case "fastfetch":
+          output = fastfetch(era(document.documentElement.dataset.era as HardwareId), { width: window.innerWidth, height: window.innerHeight, threads: navigator.hardwareConcurrency, uptime: performance.now() }); toy = "drawing";
+          findEgg("fastfetch"); break;
+        case "nvidia-smi": output = nvidiaSmi(); toy = "drawing"; findEgg("smi"); break;
+        case "cowsay": output = cowsay(args.join(" ")); toy = "drawing"; findEgg("cow"); break;
+        case "sl": output = ""; toy = "train"; findEgg("train"); break;
+        case "vi": case "vim": case "nvim": case "emacs":
+          output = verb === "emacs" ? "emacs is not installed. Opening vim." : "Opening vim.";
+          setVim(true); break;
+        case "timetravel": case "travel": {
+          const target = eraForYear(args[0] ?? "");
+          if (!target) { fail("Usage: timetravel <year>\nAny year from 1 to 9999. Try 1984, 2001, 2026 or 2029."); break; }
+          const place = era(target.id), here = document.documentElement.dataset.era === target.id;
+          output = here ? `You are already in ${place.year}.` : `Going to ${place.year}: ${place.name}.`;
+          if (!here) { tone = "success"; travelTo(target.id); findEgg("timetravel"); }
+          break;
+        }
+        case "eggs": case "relics": output = relicList(foundEggs()); break;
+        case "coffee":
+          window.dispatchEvent(new Event("storm-coffee"));
+          output = "      ( (\n       ) )\n    ........\n    |      |]\n    \\      /\n     `----'\n\nA cup is on the 3D desk.";
+          tone = "success"; break;
+        case "screensaver": window.dispatchEvent(new Event(SHOW_SAVER_EVENT)); output = "Move the mouse or press a key to stop it."; break;
+        case "xyzzy": output = "Nothing happens."; findEgg("xyzzy"); break;
+        case "exit": output = "Close the window to end the session."; break;
+        default: fail(`${verb}: command not found.\nType help for a list of commands.`);
       }
     }
-    const entry: Entry = { id: nextId.current++, command: invocation, path: shortPath(cwd), output, tone };
+    const entry: Entry = { id: nextId.current++, command: invocation, path: shortPath(cwd), output, tone, toy };
     setEntries((items) => [...items.slice(-149), entry]);
   };
 
@@ -304,22 +341,29 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
     }
   };
 
+  // Leaving Vim gives the keyboard back to the prompt it came from.
+  const inVim = useRef(false);
+  useEffect(() => { if (inVim.current && !vim) inputRef.current?.focus({ preventScroll: true }); inVim.current = vim; }, [vim]);
+  const leaveVim = () => {
+    setVim(false); findEgg("vim");
+    setEntries((items) => [...items, { id: nextId.current++, output: "Vim closed.", tone: "success" }]);
+  };
+
   return (
     <section className={styles.terminal} aria-label="Simulated terminal">
       <div className={styles.statusBar}>
-        <span className={styles.connection}><span className={styles.statusDot} aria-hidden="true" />LOCAL SESSION</span>
-        <span className={styles.sessionInfo}>guest @ storm-os</span>
+        <span className={styles.sessionInfo}>guest@storm-os</span>
       </div>
-      <div className={styles.output} ref={outputRef} role="log" aria-label="Terminal output" aria-live="polite" aria-relevant="additions" tabIndex={0}>
+      {vim ? <VimTrap onExit={leaveVim}/> : <><div className={styles.output} ref={outputRef} role="log" aria-label="Terminal output" aria-live="polite" aria-relevant="additions" tabIndex={0}>
         {entries.map((entry) => (
           <div className={styles.entry} key={entry.id}>
             {entry.command !== undefined && (
               <div className={styles.previousCommand}><span className={styles.path}>{entry.path}</span><span className={styles.prompt} aria-hidden="true">$</span><span>{entry.command}</span></div>
             )}
-            {entry.output && <pre className={`${styles.result} ${entry.tone ? styles[entry.tone] : ""}`}>{entry.output}</pre>}
+            {entry.output && <pre className={`${styles.result} ${entry.toy === "drawing" ? toys.drawing : ""} ${entry.tone ? styles[entry.tone] : ""}`}>{entry.output}</pre>}
+            {entry.toy === "train" && <Train/>}
           </div>
         ))}
-        {!entries.length && <p className={styles.empty}>Clean slate. Same curiosity.</p>}
       </div>
       <div className={styles.inputArea}>
         <div className={styles.currentPath}>{shortPath(cwd)}</div>
@@ -348,7 +392,7 @@ export default function TerminalApp({ onOpenApp }: TerminalAppProps) {
             <button type="button" key={item} onClick={() => { execute(item); }}>{item}</button>
           ))}
         </div>
-      </div>
+      </div></>}
     </section>
   );
 }

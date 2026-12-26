@@ -19,7 +19,7 @@ Use a production build for timings. Run `npm run build && npm start` and open [R
 2. Switch renderers in the panel and run again. The panel keeps each computer’s last two results for this visit, one per renderer. Match the pixel dimensions before comparing. Higher fps and lower p95 frame times are better. The browser can cap both at the display refresh rate.
 3. Drag the physical mouse or swipe the laptop trackpad to move the on-screen pointer. Tap to click. Hold Shift for fine control.
 
-The Rust build owns the canvas through `wgpu`. The desktop, scene graph, camera and pointer handling stay shared in React and Three.js. The bridge caches geometry and submits transforms and materials to WebAssembly. The custom WGSL lighting differs from WebGL, so compare the appearance too. Frame timings include browser scheduling and JavaScript work.
+The Rust build owns the canvas through `wgpu`. The desktop, scene graph, camera and pointer handling stay shared in React and Three.js. The bridge caches geometry and submits transforms and materials to WebAssembly. Canvases are copied on the GPU and never read back. In the browser, `three` means `src/app/threeCore.ts`, which has no WebGL renderer in it; the fallback loads that with `webglRenderer.ts`. The custom WGSL lighting differs from WebGL, so compare the appearance too. Frame timings include browser scheduling and JavaScript work.
 
 The generated files in `public/rust-gpu` are checked in. After changing Rust or shaders, install wasm-pack, add the `wasm32-unknown-unknown` target and run
 
@@ -33,7 +33,7 @@ npm run build
 ## Explore
 
 - **About Storm / Project Manager:** portfolio and current Noteception / UNSW work, with a separate visitor task list.
-- **Finder:** nested folders, breadcrumbs, search and type filters, icon/list views, editable visitor notes. Original portfolio files stay protected.
+- **Files:** nested folders, breadcrumbs, search and type filters, icon/list views, editable visitor notes. Original portfolio files stay protected.
 - **Playground:** Pixel Studio (drawing tools, fill, history, PNG export), Sound Lab (chiptune sequencer/WAV export), Focus Garden, Post Office (SVG postcards), Terminal, and Control Panel.
 - **Games:** Star Patrol, Balloon Bastion, Mossblade, Snake Garden, and Falling Sand.
 - **Search:** click the magnifier or press Command/Ctrl K. Desktop icons open with double-click; touch and keyboard activation open directly.
@@ -63,7 +63,7 @@ The default desktop and phone view is 3D. The flat desktop preference is remembe
 
 ## Hardware collection
 
-Model view has a three-way switcher: Classic Mac, Studio Laptop, and RTX Workstation. These are original Blender models, with their screen placement and framing exported alongside the glTF assets. The desktop stays mounted while hardware changes, so open apps and in-memory work survive. The laptop's baked keycaps carry key metadata and can type into desktop inputs; the other machines retain draggable external peripherals.
+There are four computers: Classic Mac (1984), Studio Laptop (2001), RTX Workstation (2026) and Glasses (2029). Changing between them is hidden: see [On the desk](#on-the-desk). These are original Blender models, with their screen placement and framing exported alongside the glTF assets. The desktop stays mounted while hardware changes, so open apps and in-memory work survive. The laptop's baked keycaps carry key metadata and can type into desktop inputs; the other machines retain draggable external peripherals.
 
 Regenerate geometry and the manifest with Blender 4.1 or later:
 
@@ -71,17 +71,25 @@ Regenerate geometry and the manifest with Blender 4.1 or later:
 /Applications/Blender.app/Contents/MacOS/Blender --background --python assets/blender/build_hardware.py -- --output public/models
 ```
 
-Optional `--sources <directory>` saves editable `.blend` files. Models use local geometry/materials and no remote textures. The selected hardware loads first. Other models warm up in the background. The three rigs use the same OS with responsive screen sizes rather than separate app implementations.
+Then compress what Blender wrote. Run it after every rebuild, before a deploy:
+
+```bash
+npm run models:optimize
+```
+
+It is safe to run again: files it has already compressed are left byte for byte alone, and `node scripts/optimize-models.mjs --check` only reports. The decoder already ships with the 3D code, so nothing is fetched from a CDN.
+
+Optional `--sources <directory>` saves editable `.blend` files. Models use local geometry/materials and no remote textures. Baked pictures become WebP in the compression step. The selected hardware loads first. The computers a visitor can reach next are loaded, built and uploaded to the GPU in idle time, so a switch only changes which one is visible. The three rigs use the same OS with responsive screen sizes rather than separate app implementations.
 
 
 ## On the desk
 
 - Drag a case, monitor or tower by its housing. The live screen stays clickable. Dropping a computer beyond the edge restores the setup.
-- Orbit and zoom around the live screen. After dragging the computer, release it to recenter the view. Tap the selected computer in the HUD to restore the camera and reset the desk.
-- The first sword rewind reveals a burgundy mug. It stays unlocked through computer changes until you reset the desk or reload. The [coffee link](https://stormbartlett.com/?coffee) starts with the mug unlocked and keeps it on reset.
-- Tap or drag the Rust logo to stir the cocoa. Drag the mug by its body to move it or tap the body to pour. Moving the mouse or keyboard through a spill pushes the puddle. Switching computers gives you a fresh cup.
-- The stone button moves forward from Classic to Laptop to Workstation. Pull the sword to step back one machine. The sword stays locked on Classic.
-- **Enter Desktop** maximizes the Mac. **Exit to Desktop** returns to the desk without closing any apps.
+- Orbit and zoom around the live screen. After dragging the computer, release it to recenter the view. Double-click empty desk or background to restore the camera and tidy the desk.
+- The first sword rewind reveals a cup of coffee, a different cup for each computer. It stays unlocked through computer changes until you reset the desk or reload. The [coffee link](https://stormbartlett.com/?coffee) starts with the cup unlocked and keeps it on reset.
+- Tap or drag the latte art to stir it; each refill brings a new drawing. Drag the mug by its body to move it or tap the body to pour. Moving the mouse or keyboard through a spill pushes the puddle. Switching computers gives you a fresh cup.
+- The button on the stone moves forward one computer. Pulling the sword goes back to the 1984 Mac from any of them. In the terminal, `timetravel <year>` does both.
+- **Enter Desktop** maximizes the Mac. **3D Desk** returns to the desk without closing any apps.
 
 The Git branches `archive/portfolio-live-20261214` and `archive/portfolio-trial-20261214` preserve the previous production source and renderer experiment respectively.
 
@@ -90,7 +98,6 @@ The puddle uses a filtered thickness field to raise a mesh above the desk. Impac
 ## Desk artwork
 
 - [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks) by Dimitrios Savva via Poly Haven (CC0), cropped and darkened.
-- [Rust Project logo](https://github.com/rust-lang/rust-artwork/blob/master/logo/rust-logo-single-path.svg) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recolored as cocoa on simulated foam.
 
 ## Retro interactions
 

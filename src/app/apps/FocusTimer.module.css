@@ -1,6 +1,6 @@
 .timer {
-  --ink: #20221d;
-  --paper: #fffdf5;
+  --ink: var(--ui-ink);
+  --paper: transparent;
   width: 100%;
   max-width: 340px;
   min-width: 0;
@@ -8,8 +8,8 @@
   padding: 13px 16px 9px;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-courier-prime), "Courier New", monospace;
-  font-size: 12px;
+  font-family: var(--ui-font-text);
+  font-size: calc(12px*var(--ui-type,1));
   line-height: 1.4;
   text-align: center;
 }
@@ -27,7 +27,7 @@
 }
 
 .timer button:focus-visible {
-  outline: 2px solid #537557;
+  outline: 2px solid var(--ui-line-strong);
   outline-offset: 3px;
 }
 
@@ -45,7 +45,7 @@
   align-items: center;
   gap: 7px;
   margin-bottom: 12px;
-  font-size: 10px;
+  font-size: calc(11.5px*var(--ui-type,1));
   font-weight: 700;
   letter-spacing: 0.4px;
   white-space: nowrap;
@@ -78,7 +78,7 @@
 .modeSwitch button {
   min-height: 28px;
   border-color: transparent;
-  font-size: 12px;
+  font-size: calc(12px*var(--ui-type,1));
 }
 
 .modeSwitch button[aria-pressed="true"] {
@@ -99,7 +99,7 @@
 }
 
 .clock {
-  font-family: "Courier New", monospace;
+  font-family: var(--ui-font-mono);
   font-size: clamp(42px, 14vw, 52px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -109,21 +109,22 @@
 
 .clockCaption {
   margin-top: 4px;
-  color: #626357;
-  font-size: 10px;
+  color: var(--ui-ink-soft);
+  font-size: calc(11.5px*var(--ui-type,1));
 }
 
 .progress {
   height: 8px;
   padding: 2px;
   border: 1px solid var(--ink);
-  background-image: repeating-linear-gradient(135deg, transparent 0 3px, #e4e2d5 3px 4px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--ui-paper-2) 3px 4px);
 }
 
 .progress span {
+  border-radius: inherit;
   display: block;
   height: 100%;
-  background: #91a88b;
+  background: var(--ui-line-soft);
 }
 
 .controls {
@@ -135,19 +136,19 @@
 
 .controls button {
   min-height: 35px;
-  box-shadow: 2px 2px 0 var(--ink);
-  font-size: 13px;
+  box-shadow: none;
+  font-size: calc(13px*var(--ui-type,1));
 }
 
 .controls .primary {
   background: var(--ink);
   color: var(--paper);
-  box-shadow: 2px 2px 0 #aaa999;
+  box-shadow: none;
 }
 
 .primary span {
   padding-right: 3px;
-  font-size: 10px;
+  font-size: calc(11.5px*var(--ui-type,1));
 }
 
 .timer .message {
@@ -156,8 +157,8 @@
   align-items: center;
   justify-content: center;
   margin: 9px 3px 5px;
-  color: #646457;
-  font-size: 11px;
+  color: var(--ui-ink-soft);
+  font-size: calc(12px*var(--ui-type,1));
   line-height: 1.5;
 }
 
@@ -166,21 +167,21 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   padding: 9px 0 11px;
-  border-top: 1px dashed #a9a99c;
-  border-bottom: 1px dashed #a9a99c;
+  border-top: 1px dashed var(--ui-line-strong);
+  border-bottom: 1px dashed var(--ui-line-strong);
 }
 
 .durationLabel {
   display: block;
   margin-bottom: 4px;
-  font-size: 11px;
+  font-size: calc(12px*var(--ui-type,1));
   font-weight: 700;
 }
 
 .durationLabel > span {
   margin-left: 3px;
-  color: #737367;
-  font-size: 9px;
+  color: var(--ui-ink-soft);
+  font-size: calc(10.5px*var(--ui-type,1));
   font-weight: 400;
 }
 
@@ -189,7 +190,7 @@
   grid-template-columns: 30px 1fr 30px;
   align-items: center;
   min-height: 30px;
-  border: 1px solid #b8b8aa;
+  border: 1px solid var(--ui-line-strong);
 }
 
 .stepper button {
@@ -200,11 +201,11 @@
 }
 
 .stepper button:not(:disabled):hover {
-  background: #eeeee3;
+  background: var(--ui-paper-2);
 }
 
 .stepper output {
-  font-size: 15px;
+  font-size: calc(15px*var(--ui-type,1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -231,12 +232,12 @@
 
 .gardenCopy strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px*var(--ui-type,1));
 }
 
 .gardenCopy > span {
-  color: #6c6d5f;
-  font-size: 9px;
+  color: var(--ui-ink-soft);
+  font-size: calc(10.5px*var(--ui-type,1));
   line-height: 1.4;
 }
 
@@ -246,9 +247,9 @@
   justify-content: space-between;
   gap: 6px;
   padding-top: 7px;
-  border-top: 1px solid #d8d8ca;
-  color: #6c6d5f;
-  font-size: 8px;
+  border-top: 1px solid var(--ui-line-soft);
+  color: var(--ui-ink-soft);
+  font-size: calc(11px*var(--ui-type,1));
   text-align: left;
 }
 
@@ -256,17 +257,25 @@
   flex-shrink: 0;
   min-height: 25px;
   padding: 3px 5px;
-  border-color: #b3b3a3;
-  font-size: 9px;
+  border-color: var(--ui-line-strong);
+  font-size: calc(10.5px*var(--ui-type,1));
   font-weight: 400;
 }
 
 .footer button[aria-pressed="true"] {
-  background: #e6ecdf;
-  border-color: #73886e;
+  background: var(--ui-paper-2);
+  border-color: var(--ui-line-strong);
 }
 
 @media (max-width: 340px) {
   .timer { padding: 13px 12px 9px; }
-  .heading { margin-bottom: 13px; font-size: 9px; }
+  .heading { margin-bottom: 13px; font-size: calc(10.5px*var(--ui-type,1)); }
 }
+
+/* Finishing shared with the rest of the generation. */
+.controls button, .stepper button, .modeSwitch button, .footer button { background: var(--ui-btn); color: var(--ui-btn-ink); border: var(--ui-btn-border); border-radius: var(--ui-btn-radius); box-shadow: var(--ui-btn-shadow); }
+.modeSwitch button { background: transparent; border-color: transparent; box-shadow: none; }
+.modeSwitch button[aria-pressed="true"], .footer button[aria-pressed="true"] { background: var(--ui-select); color: var(--ui-on-select); }
+.controls .primary { background: var(--ui-btn-go, var(--ui-select)); color: var(--ui-btn-go-ink, var(--ui-on-select)); }
+.progress { border-radius: 99px; }
+.progress span { background: var(--accent); }

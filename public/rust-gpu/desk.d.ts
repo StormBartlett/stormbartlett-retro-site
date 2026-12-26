@@ -5,11 +5,24 @@ export class Renderer {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    bitmap(id: number, source: ImageBitmap, flip: boolean): void;
+    /**
+     * The same for a canvas or a decoded picture, copied on the GPU. Reading the
+     * pixels back instead makes the page wait for everything the GPU still has to do.
+     */
+    canvas(id: number, source: HTMLCanvasElement, flip: boolean): void;
     draw(camera: Float32Array | number[], instances: Float32Array | number[]): void;
-    mesh(id: number, vertices: Float32Array | number[], indices: Uint32Array | number[]): void;
+    /**
+     * Empty indices keep the triangles already here. A recoloured mesh still
+     * casts the same shadow, so only `moved` ones can invalidate it.
+     */
+    mesh(id: number, vertices: Float32Array | number[], indices: Uint32Array | number[], moved: boolean): void;
     remove_mesh(id: number): void;
     remove_texture(id: number): void;
     resize(width: number, height: number): void;
+    /**
+     * Raw RGBA pixels, first row first.
+     */
     texture(id: number, width: number, height: number, pixels: Uint8Array | number[]): void;
 }
 
@@ -21,17 +34,19 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_renderer_free: (a: number, b: number) => void;
     readonly create_renderer: (a: any) => any;
+    readonly renderer_bitmap: (a: number, b: number, c: any, d: number) => void;
+    readonly renderer_canvas: (a: number, b: number, c: any, d: number) => void;
     readonly renderer_draw: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly renderer_mesh: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly renderer_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly renderer_remove_mesh: (a: number, b: number) => void;
     readonly renderer_remove_texture: (a: number, b: number) => void;
     readonly renderer_resize: (a: number, b: number, c: number) => void;
     readonly renderer_texture: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly __wasm_bindgen_func_elem_458: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_458_10: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_458_11: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_458_9: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_496: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_500: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_500_11: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_500_12: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_500_13: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_537: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
