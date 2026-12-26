@@ -35,7 +35,7 @@ const WINDOWS: Record<string, string> = { about: "about-portfolio", projects: "p
 const file = (text: string): VirtualFile => ({ kind: "file", text });
 const portfolio = (id: string) => file(INITIAL_FILES.find(node => node.id === id)?.content ?? "");
 const directory = (children: Record<string, VirtualNode>): VirtualDirectory => ({ kind: "directory", children });
-const PROJECTS = { "noteception.txt": portfolio("noteception-readme"), "falling-sand.txt": portfolio("sand-readme"), "portfolio.txt": portfolio("portfolio-readme") };
+const PROJECTS = { "notetime.txt": portfolio("noteception-readme"), "falling-sand.txt": portfolio("sand-readme"), "portfolio.txt": portfolio("portfolio-readme") };
 const FILES = {
   "about.txt": portfolio("about-file"),
   "skills.txt": portfolio("skills-file"),

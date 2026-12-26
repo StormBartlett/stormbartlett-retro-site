@@ -39,7 +39,7 @@ describe("what the voice control answers", () => {
   });
   it("understands what a speech engine writes", () => {
     expect(plain("Open skill dot MD")).toBe("open skill.md"); expect(answer("go back to nineteen eighty-four", site).acts).toEqual([{ do: "travel", to: "classic" }]);
-    expect(answer("what is note section", site).say).toContain("Noteception"); expect(opens("Open Terminal.")).toEqual(["terminal"]);
+    expect(answer("what is note section", site).say).toContain("NoteTime"); expect(opens("Open Terminal.")).toEqual(["terminal"]);
   });
   it("quotes the skill or the file that a word comes from", () => {
     expect(answer("Does Storm know Docker?", site).say).toContain(SKILLS.find(skill => skill.name === "engineering-practice")!.name);
