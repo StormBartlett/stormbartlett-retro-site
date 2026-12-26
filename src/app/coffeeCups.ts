@@ -253,58 +253,6 @@ export function lidGeometry(){
   return lathe(turned([[.262,.004],[.268,0,.003],[.271,.016,.005],[.262,.024,.005],[.258,.05,.012],[.236,.056,.008],[.226,.034,.01],[0,.03]]));
 }
 
-/**
- * Teaspoon, lofted from bowl to handle along x, or a flat wooden stick for the takeaway cup.
- * The origin is under the bowl, so stirring only has to put it where the spoon goes.
- */
-export function spoonGeometry(wooden=false){
-  const length=.66,stations=wooden?24:52,across=10,position:number[]=[],index:number[]=[];
-  const smooth=THREE.MathUtils.smoothstep;
-  for(let i=0;i<=stations;i++){
-    // Closer together at the two round ends.
-    const s=i/stations-.11*Math.sin(i/stations*Math.PI*2),x=s*length-.095;
-    let half:number,cup=0,lift=0,thick=.007,crown=0;
-    if(wooden)half=.019*Math.sqrt(Math.max(0,1-Math.abs(2*s-1)**24))+.0004;
-    else{
-      // An egg-shaped bowl a third of the length with a level rim, a narrow neck, and a handle that widens to its end.
-      const b=Math.min(1,s/.31),bowl=Math.sqrt(Math.max(0,1-(2*b**.86-1)**2));
-      const stem=smooth(s,.24,.33)*(.0125+.014*smooth(s,.42,.93))*Math.sqrt(Math.max(0,1-Math.max(0,(s-.94)/.06)**2));
-      half=Math.max(bowl*.062,stem,.0004);cup=bowl**1.4*.026;crown=.003*smooth(s,.28,.36);
-      lift=.026+.02*Math.sin(Math.PI*smooth(s,.22,1)**.8)-.012*smooth(s,.5,1);thick=.0055+.006*smooth(s,.24,.34)-.003*smooth(s,.5,1);
-    }
-    for(let side=0;side<2;side++)for(let j=0;j<=across;j++){
-      const q=(side?1-j/across:j/across)*2-1;
-      const top=lift-cup*(1-q*q)+crown*(1-q*q)+thick;
-      position.push(x,side?top-thick*Math.sqrt(Math.max(0,1-q*q*.96)):top,q*half);
-    }
-    const ring=(across+1)*2;
-    if(i<stations)for(let j=0;j<ring;j++){
-      const k=i*ring+j,n=i*ring+(j+1)%ring;index.push(k,k+ring,n,n,k+ring,n+ring);
-    }
-  }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute("position",new THREE.Float32BufferAttribute(position,3));
-  geometry.setAttribute("uv",new THREE.Float32BufferAttribute(new Float32Array(position.length/3*2),2));
-  geometry.setIndex(index);geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** Lays a spoon down where it would come to rest: the pitch that lets its middle sink lowest without
- * going through what is under it. `ground` is the height of that, by position around the cup. */
-export function restSpoon(spoon:THREE.BufferGeometry,x:number,z:number,yaw:number,ground:(x:number,z:number)=>number){
-  const p=spoon.getAttribute("position"),cos=Math.cos(yaw),sin=Math.sin(yaw),middle=.17,along:number[]=[],need:number[]=[];
-  for(let i=0;i<p.count;i++){
-    const h=ground(x+p.getX(i)*cos-p.getZ(i)*sin,z+p.getX(i)*sin+p.getZ(i)*cos);
-    if(h>-Infinity){along.push(p.getX(i));need.push(h-p.getY(i));}
-  }
-  const at=(slope:number)=>need.reduce((y,n,i)=>Math.max(y,n+slope*(middle-along[i])),-Infinity);
-  let low=-.4,high=.4;
-  for(let i=0;i<34;i++){const a=low+(high-low)/3,b=high-(high-low)/3;if(at(a)<at(b))high=b;else low=a;}
-  const slope=(low+high)/2;
-  return {position:new THREE.Vector3(x,at(slope)-slope*middle+.0006,z),
-    quaternion:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-yaw,Math.atan(slope),"YXZ"))};
-}
-
 /** Soft shade where something stands on the wood. */
 export function contactTexture(){
   const N=48,rgba=new Uint8Array(N*N*4);

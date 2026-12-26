@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 /**
- * The milk on top, as a small fluid: a velocity grid the spoon pushes around, carrying the foam at a
- * finer resolution. Stirring drags the drawing where the spoon went and nowhere else, thins it into
+ * The milk on top, as a small fluid: a velocity grid that stirring pushes around, carrying the foam at a
+ * finer resolution. Stirring drags the drawing where the pointer went and nowhere else, thins it into
  * streaks and finally mixes it in, which no texture warp does.
  * Everything is on the unit disc: x to the right, z towards the viewer.
  */
@@ -141,7 +141,7 @@ export function makeFoam(first:LatteArt="rosetta"){
     }
     const pace=Math.hypot(vx,vz);
     speed=Math.max(speed,pace);
-    // A spoon sheds eddies, one side and then the other. They are what tears a drawing apart.
+    // What stirs it sheds eddies, one side and then the other. They are what tears a drawing apart.
     wake+=pace;
     if(wake>9&&pace>1){wake=0;side=-side;eddy(x-vz/pace*size*side,z+vx/pace*size*side,side*Math.min(4.2,pace*.8),size*1.15);}
   }

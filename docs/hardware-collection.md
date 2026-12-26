@@ -3,7 +3,7 @@
 Four original Blender rigs share the same mounted portfolio desktop:
 
 - **Classic Mac:** angular ivory case, CRT recess, glass gasket, floppy drive, rainbow badge, vents, carry handle and feet. The earlier rounded asset is retained.
-- **Studio Laptop:** aluminium unibody, hinged 16:10 display, mesh key legends, clickable keycaps, search trackpad, speakers and ports.
+- **Studio Laptop:** aluminium unibody that lies level on the desk, hinged 16:10 display, mesh key legends, clickable keycaps, search trackpad, speakers and ports.
 - **RTX Workstation:** an unbranded curved ultrawide, a closed MacBook Pro lying flat with its logo lit, a Mac Studio, an unbranded mini PC, and a glass tower with a water-cooled RTX 5090. Each piece drags separately (`RIG_PARTS` in `hardwareProfiles.ts`).
 - **Glasses (2029):** smart glasses, 15.5 cm wide, on a small stand. The visitor arrives wearing them: the desktop floats a metre away, laid out at exactly its size on the page so that its text lands one to one on the display (`panelPixels` and `flatPin` in `glasses.ts`). `SpatialScene.tsx` flies the glasses and places the panel, `GlassesView.tsx` draws the frame and the button that takes them off (Esc). `AgentsPanel.tsx` hangs beside the panel; its lines come from the site's own files, the open windows, the cup and the visit (`agents.ts`). With no steam from the cup, the scene draws no frames while it is still.
 

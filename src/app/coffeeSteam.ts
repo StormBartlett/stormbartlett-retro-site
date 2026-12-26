@@ -1,17 +1,20 @@
 import * as THREE from "three";
 
 /**
- * Steam as one soft sheet that always faces the viewer. Its picture is a slice through a drifting
- * volume, cut where the sheet stands, so orbiting the cup moves through the vapour instead of
- * swinging a card. Every row left the cup a moment earlier than the one below it: move the cup and
- * the plume bends after it.
+ * Steam as one soft sheet that always faces the viewer. The picture on it does not depend on where the
+ * viewer stands: cut from the volume along the sheet, it changed shape with every step of the camera and
+ * seemed to boil. Every row left the cup a moment earlier than the one below it: move the cup and the
+ * plume bends after it.
  *
  * It scatters light and does not emit it, so it is painted with plain "over" alpha. Additive light
  * looked right on the oak and burnt to neon where the page shows through behind the desk.
  */
-const W=48,H=88,ROWS=26,LIFE=3.4,RISE=1.12,CELLS=32,MASK=CELLS-1;
+const W=84,H=150,ROWS=26,LIFE=3.4,RISE=1.12,CELLS=32,MASK=CELLS-1;
+/** Half width of the sheet, in cup radii: the same all the way up. Rows of different widths make trapezoids, and a
+ * picture stretched over those two triangles at a time gets a kink at every row. */
+const WIDE=2.5;
 /** The picture drifts slowly, so it needs fewer repaints than the sheet needs placements. */
-const PAINT=1/16;
+const PAINT=1/24;
 const smoothstep=THREE.MathUtils.smoothstep;
 
 /** Tiling random lattice, read with a soft interpolation. */
@@ -57,26 +60,23 @@ export function makeSteam(){
     const a=trail[i],b=trail[Math.min(trail.length-1,i+1)],s=b.t>a.t?THREE.MathUtils.clamp((at-a.t)/(b.t-a.t),0,1):0;
     spot.x=a.x+(b.x-a.x)*s;spot.z=a.z+(b.z-a.z)*s;
   }
-  /** Half width of the sheet, in cup radii. The vapour inside it is narrower and wanders. */
-  const spread=(h:number)=>1.15+1.5*h;
 
-  function paint(now:number,strength:number,right:THREE.Vector3){
+  function paint(now:number,strength:number){
     const slow=now*.06;
     for(let j=0,k=3;j<H;j++){
-      const h=(j+.5)/H,wide=spread(h),climb=h*2.5-now*.36;
+      const h=(j+.5)/H,climb=h*2.5-now*.36;
       // It lifts off the surface with no line, and thins until nothing is left to end. Some breaths are thinner.
       const fade=strength*smoothstep(h,0,.1)*(1-smoothstep(h,.12,1))**1.5*(.68+.5*noise(4.5,climb*.7,slow));
       // The whole plume leans one way and then the other, more the further it is from the cup.
       const centre=h*(1.7*(noise(20.5,climb*.7,slow)-.5)+1.1*(noise(9.5,climb*1.7,slow+5)-.5)),body=.58+.8*h;
       for(let i=0;i<W;i++,k+=4){
-        const u=(i+.5)*2/W-1,x=u*wide,off=(x-centre)/body;
+        const u=(i+.5)*2/W-1,x=u*WIDE,off=(x-centre)/body;
         // Most of the sheet is clear air.
         if(fade<.002||off*off>2){rgba[k]=0;continue;}
-        const px=x*right.x,pz=x*right.z;
-        // Slow air folds the vapour into sheets. Seen edge on they are the bright threads.
-        const bx=noise(px*1.3+7,climb*1.2,pz*1.3+slow)-.5,bz=noise(px*1.3+19,climb*1.2+4,pz*1.3-slow)-.5,bend=.5+1.7*h;
-        const ax=px+bx*bend,az=pz+bz*bend,ay=climb+bz*bend*.5;
-        const sheet=.76*noise(ax*2.1,ay*.95,az*2.1)+.24*noise(ax*4.2+5,ay*1.8,az*4.2)-.5,thread=Math.exp(-sheet*sheet*95);
+        // Slow air folds the vapour into sheets. Seen edge on they are the bright threads, never thinner than a texel or two.
+        const bx=noise(x*1.3+7,climb*1.2,slow)-.5,bz=noise(x*1.3+19,climb*1.2+4,-slow)-.5,bend=.5+1.7*h;
+        const ax=x+bx*bend,az=bz*bend,ay=climb+bz*bend*.5;
+        const sheet=.76*noise(ax*2.1,ay*.95,az*2.1)+.24*noise(ax*4.2+5,ay*1.8,az*4.2)-.5,thread=Math.exp(-sheet*sheet*62);
         const haze=smoothstep(noise(ax*1.6+3,ay*.8,az*1.6+slow),.25,.85);
         const edge=1-u*u;
         // Thick vapour hides itself, so a dense knot never glares.
@@ -93,14 +93,14 @@ export function makeSteam(){
     while(trail.length>2&&trail[1].t<now-LIFE)trail.shift();
     for(let i=0;i<ROWS;i++){
       const h=i/(ROWS-1);past(now,h*LIFE);
-      const loose=h*h*(3-2*h),left=now-h*LIFE,half=radius*spread(h);
+      const loose=h*h*(3-2*h),left=now-h*LIFE,half=radius*WIDE;
       const cx=spot.x+loose*(.07*Math.sin(left*.7)+.03*Math.sin(left*1.7+2)),cz=spot.z+loose*.05*Math.sin(left*.6+1);
       const y=base+RISE*h;
       position.setXYZ(i*2,cx-right.x*half,y,cz-right.z*half);
       position.setXYZ(i*2+1,cx+right.x*half,y,cz+right.z*half);
     }
     position.needsUpdate=true;
-    if(now-painted>=PAINT||now<painted){painted=now;paint(now,strength,right);}
+    if(now-painted>=PAINT||now<painted){painted=now;paint(now,strength);}
   }
   return {geometry,map,update,dispose(){geometry.dispose();map.dispose();}};
 }

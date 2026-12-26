@@ -443,7 +443,8 @@ def laptop():
     for x in (-1.94,1.94):
       for z in (-.35,.05):cube('USB C port',(x,-1.38,z),(.012,.037,.15),'black',.009)
     cyl('Continuous hinge',(0,-1.24,-.84),.065,3.3,'graphite',axis='x')
-    display=empty('Laptop display',(0,-.03,-1.01),rotation=(-.15,0,0))
+    # The live screen stands upright, so the lid does too: then the base lies level on the desk.
+    display=empty('Laptop display',(0,-.03,-.86))
     cube('Aluminium lid',(0,0,0),(3.86,2.42,.073),'graphite',.035,parent=display)
     cube('Lid back inlay',(0,0,-.043),(3.78,2.34,.016),'silver',.007,parent=display)
     ring('Thin display bezel',(0,0,.045),3.79,2.35,.10,.12,'black',.024,parent=display)
@@ -453,7 +454,7 @@ def laptop():
     text('Rear signature','S',(0,0,-.058),.3,'label',parent=display,rotation=(0,math.pi,0))
     for x in (-1.5,1.5):
       for z in (-.56,1.25):cube('Laptop rubber foot',(x,-1.493,z),(.31,.05,.20),'rubber',.025)
-    dz=.066;return dict(id='laptop',label='Studio Laptop',asset='/models/studio-laptop.glb',screen=dict(position=[0,-.03+math.sin(.15)*dz,-1.01+math.cos(.15)*dz],rotation=[-.15,0,0],width=3.45,height=2.15625,cssWidth=1000,cssHeight=625,radius=18),framing=dict(target=[.3,-.1,.30],width=6,height=3.8,distance=9.2),keyboard=False,mouse=[2.7,-1.54,1.4],bounds=[2.1,3.5,.6,2.2])
+    return dict(id='laptop',label='Studio Laptop',asset='/models/studio-laptop.glb',screen=dict(position=[0,-.03,-.794],rotation=[0,0,0],width=3.45,height=2.15625,cssWidth=1000,cssHeight=625,radius=18),framing=dict(target=[.3,-.1,.30],width=6,height=3.8,distance=9.2),keyboard=False,mouse=[2.7,-1.54,1.4],bounds=[2.1,3.5,.6,2.2])
 
 def pc():
     # The owner's desk. Everything here is in decimetres; 2.1 of them make one rig unit.

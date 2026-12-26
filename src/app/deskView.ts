@@ -16,7 +16,7 @@ export const DESK_COLORS: Record<HardwareId, string> = { classic: "#ffffff", lap
 export const CAMERA_FOV = 28;
 export const RIG_SCALE: Record<HardwareId, number> = { classic: 1, laptop: .7, rgb: .84, spatial: 1 };
 export const SCREEN_Z = hardwareProfile("classic").screen.position[2];
-export const localDeskY = (id: HardwareId) => id === "laptop" ? -1.94 : DESK_Y;
+export const localDeskY = (id: HardwareId) => id === "laptop" ? -1.518 : DESK_Y;
 
 // The glass is the pivot. Vary the camera distance to accommodate peripherals
 // instead of shifting the pivot to the middle of the desk.

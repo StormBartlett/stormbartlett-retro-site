@@ -5,7 +5,7 @@ are kept in assets/blender/baked and only need another run when the layout or th
 Neither of the site's renderers has reflections, refraction or normal maps. Everything those give a real
 block (nickel under polished acrylic, O-ring cord, microfins, contact shadows) is rendered here once, from
 close to the direction visitors look from, and projected onto light geometry. Coolant and lights stay live.
-Construction follows real full-cover blocks: EK Quantum Vector3 for the RTX 5090, Corsair Hydro X XG7.
+Construction follows real full-cover blocks: EK Quantum Vector3 for the RTX 5090.
 """
 import sys, numpy as np, random
 from pathlib import Path
@@ -180,7 +180,7 @@ slab('Plate backing',[tuple(p) for p in rounded(W-.03,Hh-.03,.07,6)],-.16,-.115,
 milled('Plate acrylic',[tuple(p) for p in rounded(W,Hh,.08,6)],-.113,.020,d['channels'],[],.075,dist,.020)
 cord('Plate cord',[(-1.19,-.335),(1.135,-.335),(1.135,.40),(-1.19,.40)],.012,-.103,dist)
 for x,y in d['screws']: hexscrew(x,y,.018,dist,.036)
-text('Plate name','HYDRO X SERIES',(.88,-.385,.0212),.045,'print',dist)
+
 
 # --- Motherboard ----------------------------------------------------------------------------------------------
 b=layer('board'); b.location=v3((0,0,-.48)); u0=-.24; cz=0
@@ -273,7 +273,7 @@ for x in RAM['u']:
     for i in range(16): box('Crown notch',(x,y-.62+i*.083,-.010),(.068,.010,.026),'acetal',ram,.001)
     for e in (-1,1): box('Crown end',(x,y+e*.655,.004),(.050,.022,.058),'brushed',ram,.006)
 
-# --- Radiator under the lid, edge on: rails, tubes and pleated fins, tanks, badge, and the fans it wears ----------------
+# --- Radiator under the lid, edge on: rails, tubes and pleated fins, tanks, and the fans it wears ----------------
 top=layer('top'); w0=LID['w']; rail=lambda y,h,n: box(n,(0,y,w0-.30),(3.72,h,.60),'painted',top,.010)
 rail(5.015,.040,'Upper rail'); rail(4.785,.040,'Lower rail'); box('Core shade',(0,4.90,w0-.34),(3.70,.20,.50),'cord',top,0)
 for y in (4.853,4.947): box('Water tube',(0,y,w0-.045),(3.70,.013,.06),'spreader',top,.003)
@@ -284,7 +284,6 @@ boxes('Pleated fins',pleat,'fins',top)
 for e in (-1,1):
     t_=box('Tank',(e*2.06,4.90,w0-.30),(.40,.27,.60),'painted',top,.045,5); box('Tank seam',(e*1.868,4.90,w0-.30),(.018,.282,.606),'anodised',top,.004); 
     cyl('Tank plug',(e*2.10,4.90,w0+.004),.062,.014,'screw',parent=top,verts=48); cyl('Tank plug socket',(e*2.10,4.90,w0+.0125),.026,.004,'cord',parent=top,verts=6)
-box('Badge',(0,4.90,w0-.004),(.98,.15,.022),'anodised',top,.008); text('Badge name','CORSAIR',(0,4.90,w0+.0078),.115,'print',top)
 for u in LID['fans']:
     box('Lid fan',(u,4.655,w0-.30),(1.19,.235,.60),'painted',top,.014,3); box('Lid fan recess',(u,4.655,w0+.0005),(1.02,.075,.004),'cord',top,.001); box('Lid light',(u,4.655,w0-.001),(1.00,.026,.022),'frost edge',top,.009,4)
     for e in (-1,1): 

@@ -9,7 +9,7 @@ export const CUP_BOTTOM=.068, RIM=.43, RADIUS=.236, FULL=.374;
 export const COOLING=80;
 /** Seconds for a puddle to dry to a stain, and for a pot to fill the cup. */
 export const DRYING=26, REFILL=2.6;
-/** Turns of the spoon that brew a storm, and how long it blows. */
+/** Turns of a stir that brew a storm, and how long it blows. */
 export const STORM_TURNS=10, STORM=6.5;
 const DROPS=420;
 
@@ -42,9 +42,9 @@ export function refillCoffee(c:Coffee){
   return true;
 }
 
-/** Counts the spoon's turns by how far its heading comes round, so a circle anywhere in the cup counts
+/** Counts the turns of a stir by how far its heading comes round, so a circle anywhere in the cup counts
  * and scrubbing back and forth does not. Returns true on the turn that brews a storm. */
-export function turnSpoon(c:Coffee,dx:number,dz:number){
+export function turnStir(c:Coffee,dx:number,dz:number){
   const length=Math.hypot(dx,dz);
   if(length<.004)return false;
   const x=dx/length,z=dz/length,{hx,hz}=c;

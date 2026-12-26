@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import {makeSpill} from "./coffeeSpill";
 import {describe,it,expect} from "vitest";
-import {freshCoffee,advanceCoffee,coolCoffee,countTurn,disturbCoffee,dryCoffee,isEmpty,refillCoffee,stirCoffee,turnSpoon,COOLING,CUP_BOTTOM,DRYING,FULL,STORM_TURNS} from "./coffee";
+import {freshCoffee,advanceCoffee,coolCoffee,countTurn,disturbCoffee,dryCoffee,isEmpty,refillCoffee,stirCoffee,turnStir,COOLING,CUP_BOTTOM,DRYING,FULL,STORM_TURNS} from "./coffee";
 import {artFor,LATTE_ARTS,makeFoam,pourArt} from "./coffeeFoam";
-import {CUPS,cupWalls,restSpoon,saucerTop,spoonGeometry,type CupKind} from "./coffeeCups";
+import {CUPS,cupWalls,type CupKind} from "./coffeeCups";
 import {makeSteam} from "./coffeeSteam";
 
 describe("coffee",()=>{
@@ -115,9 +115,9 @@ describe("coffee",()=>{
   });
   it("brews a storm after ten turns anywhere in the cup, and not from scrubbing",()=>{
     const c=freshCoffee();let brewed=0;
-    for(let i=0;i<4000;i++)if(turnSpoon(c,(i%20<10?1:-1)*.05,0))brewed++;
+    for(let i=0;i<4000;i++)if(turnStir(c,(i%20<10?1:-1)*.05,0))brewed++;
     expect(brewed).toBe(0);
-    for(let i=0;i<=(STORM_TURNS+1)*40;i++){const a=i/40*Math.PI*2;if(turnSpoon(c,.05*Math.cos(a),.05*Math.sin(a)))brewed++;}
+    for(let i=0;i<=(STORM_TURNS+1)*40;i++){const a=i/40*Math.PI*2;if(turnStir(c,.05*Math.cos(a),.05*Math.sin(a)))brewed++;}
     expect(brewed).toBe(1);expect(c.storm).toBeGreaterThan(0);
     // One storm at a time, and it blows itself out.
     expect(countTurn(c,99)).toBe(false);
@@ -140,7 +140,7 @@ describe("coffee",()=>{
     expect(Math.max(...Array.from({length:256},(_,x)=>alpha(x)))).toBeGreaterThan(alpha(128)*1.3);
     mesh.geometry.dispose();mesh.material.dispose();spill.map.dispose();
   });
-  it("moves the milk where the spoon went, keeps nearly all of it, then goes to sleep",()=>{
+  it("moves the milk where it was stirred, keeps nearly all of it, then goes to sleep",()=>{
     const foam=makeFoam("rosetta"),total=()=>{let sum=0;for(let z=-.95;z<.96;z+=.05)for(let x=-.95;x<.96;x+=.05)sum+=foam.thickness(x,z);return sum;};
     foam.shade({storm:0,flash:0,body:1});
     const before=total(),image=(foam.map.image.data as Uint8Array).slice();
@@ -183,15 +183,6 @@ describe("coffee",()=>{
       expect(across,kind).toBeGreaterThan(8);expect(across,kind).toBeLessThan(10.6);
       if(shape.saucer)expect(2*shape.saucer*size*cm[kind]).toBeCloseTo(kind==="mug"?16:14,0);
     }
-  });
-  it("lays the spoon on the saucer: touching it, and never through it",()=>{
-    const spoon=spoonGeometry(),ground=(x:number,z:number)=>saucerTop(Math.hypot(x,z)),rest=restSpoon(spoon,-.3,.195,.42,ground);
-    const p=spoon.getAttribute("position"),v=new THREE.Vector3();let least=Infinity;
-    for(let i=0;i<p.count;i++){
-      v.fromBufferAttribute(p,i).applyQuaternion(rest.quaternion).add(rest.position);
-      const under=ground(v.x,v.z);if(under>-Infinity)least=Math.min(least,v.y-under);
-    }
-    expect(least).toBeGreaterThan(-.002);expect(least).toBeLessThan(.004);spoon.dispose();
   });
   it("paints steam with plain alpha that is gone before any edge of its sheet",()=>{
     const steam=makeSteam(),right=new THREE.Vector3(1,0,0),{width,height}=steam.map.image,pixels=steam.map.image.data as Uint8Array;

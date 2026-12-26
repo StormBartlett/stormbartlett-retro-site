@@ -5,9 +5,9 @@ import { Html } from "@react-three/drei";
 import { useDeskDrag, type DeskBounds } from "./RetroHardware";
 import type { DeskWorld } from "./deskPhysics";
 import type { HardwareId } from "./hardwareProfiles";
-import { advanceCoffee, coolCoffee, CUP_BOTTOM, disturbCoffee, dryCoffee, FULL, freshCoffee, isEmpty, pourOffset, RADIUS, REFILL, refillCoffee, RIM, STORM, stirCoffee, turnSpoon, type Coffee } from "./coffee";
+import { advanceCoffee, coolCoffee, CUP_BOTTOM, disturbCoffee, dryCoffee, FULL, freshCoffee, isEmpty, pourOffset, RADIUS, REFILL, refillCoffee, RIM, STORM, stirCoffee, turnStir, type Coffee } from "./coffee";
 import { artFor, LATTE_ARTS, makeFoam } from "./coffeeFoam";
-import { COLUMN, columnGeometry, contactTexture, CUP_FOR, CUPS, cupFinish, cupGeometry, cupWalls, lidGeometry, makeGlass, mokaPot, restSpoon, saucerFinish, saucerGeometry, saucerTop, SPOUT, spoonGeometry, type CupKind } from "./coffeeCups";
+import { COLUMN, columnGeometry, contactTexture, CUP_FOR, CUPS, cupFinish, cupGeometry, cupWalls, lidGeometry, makeGlass, mokaPot, saucerFinish, saucerGeometry, saucerTop, SPOUT, type CupKind } from "./coffeeCups";
 import { filmGeometry, makeFilm } from "./coffeeFilm";
 import { makeSteam } from "./coffeeSteam";
 import { makeSpill } from "./coffeeSpill";
@@ -18,10 +18,9 @@ import { deskStatus } from "./deskStatus";
 const smooth=(t:number)=>THREE.MathUtils.smoothstep(t,0,1);
 const NO_RAYCAST=()=>null;
 /** Steam drifts slowly enough at this rate, and only while the coffee is hot and in view. */
-const STEAM_MS=1000/20;
-/** Where the takeaway cup's lid lies, and how the spoon lies next to a cup. */
+const STEAM_MS=1000/30;
+/** Where the takeaway cup's lid lies. */
 const LID={x:.16,z:.49};
-const LYING={spoon:[-.3,.195,.42],stick:[-.09,.44,.16],table:[-.4,.3,.3]} as const;
 /** Puddles dry in steps a second apart. */
 const DRY_MS=1000;
 
@@ -89,19 +88,13 @@ function fillColumn(geometry:THREE.BufferGeometry,c:Coffee,wall:Wall,mixed:numbe
 /** Everything a cup is made of, built when it is first poured and freed with it. */
 function lay(kind:CupKind){
   const surface=milkSurface(),foam=makeFoam(),film=makeFilm(),steam=makeSteam(),spill=makeSpill(),pot=mokaPot();
-  const paper=kind==="paper",glass=kind==="glass"?makeGlass(kind):null,spoon=spoonGeometry(paper);
+  const paper=kind==="paper",glass=kind==="glass"?makeGlass(kind):null;
   const parts={
-    cup:glass?null:cupGeometry(kind),finish:cupFinish(kind),spoon,film:filmGeometry(kind),lid:paper?lidGeometry():null,
+    cup:glass?null:cupGeometry(kind),finish:cupFinish(kind),film:filmGeometry(kind),lid:paper?lidGeometry():null,
     saucer:paper||glass?null:saucerGeometry(),saucerFinish:saucerFinish(kind),column:glass?columnGeometry():null,shade:contactTexture(),
   };
-  const [x,z,yaw]=LYING[paper?"stick":glass?"table":"spoon"];
-  const rest=restSpoon(spoon,x,z,yaw,(px,pz)=>{
-    if(glass)return 0;
-    if(!paper)return saucerTop(Math.hypot(px,pz));
-    const r=Math.hypot(px-LID.x,pz-LID.z);return r>.262?0:r>.226?.056:.03;
-  });
   film.reset();
-  return {...parts,glass,rest,surface,foam,filmPaint:film,steam,spill,pot,wall:innerWall(kind),dispose(){
+  return {...parts,glass,surface,foam,filmPaint:film,steam,spill,pot,wall:innerWall(kind),dispose(){
     for(const part of Object.values(parts))part?.dispose();
     glass?.dispose();surface.geometry.dispose();foam.map.dispose();film.map.dispose();steam.dispose();spill.map.dispose();pot.metal.dispose();pot.dark.dispose();
   }};
@@ -119,14 +112,14 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
   /** Built and painted once, but asleep: mounted ahead of its reveal, which is no time to be building it. */
   waiting?:boolean;
 }){
-  const kind=CUP_FOR[rig],design=CUPS[kind],wooden=kind==="paper";
+  const kind=CUP_FOR[rig],design=CUPS[kind];
   // Everything below is in cup units, the spill and its puddle too.
   const scale=deskScale/design.size;
   const {groupRef,begin,hover,leave}=useDeskDrag(desk,{width:design.footprint.width/scale,depth:design.footprint.depth/scale,angle:0},physics,interaction);
   const {invalidate,gl,camera,viewport}=useThree();
   const gesture=useSurfaceGesture(interaction);
   const cup=React.useRef<THREE.Group>(null!),drops=React.useRef<THREE.InstancedMesh>(null!),puddle=React.useRef<THREE.Mesh>(null!);
-  const spoon=React.useRef<THREE.Mesh>(null!),slop=React.useRef<THREE.Mesh>(null),vapour=React.useRef<THREE.Mesh>(null!);
+  const slop=React.useRef<THREE.Mesh>(null),vapour=React.useRef<THREE.Mesh>(null!);
   const shell=React.useRef<THREE.Mesh>(null!);
   const pot=React.useRef<THREE.Group>(null!),stream=React.useRef<THREE.Mesh>(null!),milk=React.useRef<THREE.MeshStandardMaterial>(null!);
   const set=React.useMemo(()=>lay(kind),[kind]);
@@ -135,16 +128,16 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
   if(!sim.current)sim.current=freshCoffee(design.shape);
   const last=React.useRef({x:origin[0],z:origin[2],vx:0,vz:0,awake:true,painted:false,level:-1,wall:0,filled:0});
   const hand=React.useRef({
-    /** 0 lying by the cup, 1 in the coffee. */
-    hold:0,x:.3,z:.2,toX:.3,toZ:.2,busy:0,circle:0,
-    rattle:0,rattling:0,strike:0,flash:0,seed:91,
+    /** Whether something is going round in the coffee now. */
+    held:false,x:.3,z:.2,toX:.3,toZ:.2,busy:0,circle:0,
+    strike:0,flash:0,seed:91,
   });
   const steaming=React.useRef<ReturnType<typeof setTimeout>|undefined>(undefined),drying=React.useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   React.useEffect(()=>()=>{deskStatus.cup=null;clearTimeout(steaming.current);clearTimeout(drying.current);},[]);
   React.useEffect(()=>{invalidate();},[moving,waiting,invalidate]);
   const [empty,setEmpty]=React.useState(false);
   const probe=React.useMemo(()=>new THREE.Object3D(),[]);
-  const pose=React.useMemo(()=>({matrix:new THREE.Matrix4(),stand:new THREE.Quaternion(),held:new THREE.Quaternion(),a:new THREE.Vector3(),b:new THREE.Vector3(),x:new THREE.Vector3(),y:new THREE.Vector3(),z:new THREE.Vector3(),right:new THREE.Vector3()}),[]);
+  const pose=React.useMemo(()=>({b:new THREE.Vector3(),right:new THREE.Vector3()}),[]);
   const random=()=>{const h=hand.current;h.seed=(Math.imul(1664525,h.seed)+1013904223)>>>0;return h.seed/4294967296;};
 
   /** Whether the cup or its steam is on screen, with a margin: nothing repeats while it is not. */
@@ -155,42 +148,27 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
     return Math.abs(sx)<1.25&&Math.abs(sy)<1.5&&sz<1;
   };
 
-  /** Spoon first towards the pointer, then the milk along with the spoon. Returns true while it moves. */
-  const moveSpoon=(c:Coffee,dt:number)=>{
+  /** The coffee follows the pointer. Returns true while it does. */
+  const swirl=(c:Coffee,dt:number)=>{
     const h=hand.current;
     if(h.circle>0){
-      // A tap winds the spoon in from the wall, right through the drawing.
+      // A tap winds in from the wall, right through the drawing.
       h.circle=Math.max(0,h.circle-dt);h.busy=.35;
       const a=(1-h.circle/.95)*Math.PI*3.2+.6,r=.3+.32*h.circle/.95;h.toX=r*Math.cos(a);h.toZ=r*Math.sin(a);
     }
     h.busy=Math.max(0,h.busy-dt);
-    const goal=h.busy>0&&!c.pour&&!c.filling?1:0,follow=1-Math.exp(-26*dt);
-    const x=h.x,z=h.z;
-    h.hold=goal?Math.min(1,h.hold+dt*5.5):Math.max(0,h.hold-dt*3.4);
-    if(h.hold>.35&&goal){
+    const stirring=h.busy>0&&!c.pour&&!c.filling,x=h.x,z=h.z;
+    if(stirring&&h.held){
+      const follow=1-Math.exp(-26*dt);
       h.x+=(h.toX-h.x)*follow;h.z+=(h.toZ-h.z)*follow;
       const vx=(h.x-x)/dt,vz=(h.z-z)/dt,speed=Math.hypot(vx,vz),limit=Math.min(1,7/(speed||1));
       if(speed>.05){
         set.foam.stir(h.x,h.z,vx*limit,vz*limit,.2);
-        if(turnSpoon(c,h.x-x,h.z-z))brew(c);
+        if(turnStir(c,h.x-x,h.z-z))brew(c);
       }
-    }else if(goal){h.x=h.toX;h.z=h.toZ;}
-    const accel=(c.vx*6+c.vz*3);
-    h.rattling+=(-420*h.rattle-13*h.rattling+(h.hold?0:accel*9))*dt;h.rattle=THREE.MathUtils.clamp(h.rattle+h.rattling*dt,-.16,.16);
-    const {matrix,stand,held,a,b,x:ax,y:ay,z:az}=pose,{width,height}=design.shape;
-    cup.current.updateMatrix();matrix.copy(cup.current.matrix);
-    // Lying where it was put down. A knock makes it chatter there.
-    a.copy(set.rest.position);a.y+=Math.abs(h.rattle)*.05;
-    stand.setFromEuler(probe.rotation.set(h.rattle*.8,h.rattle*.6,0)).multiply(set.rest.quaternion);
-    const depth=Math.max(CUP_BOTTOM+.03,c.level-.12);
-    b.set(h.x*RADIUS*.74*width,depth*height,h.z*RADIUS*.74*width).applyMatrix4(matrix);
-    ax.set(.34+h.x*.2,1,-.2+h.z*.16).normalize();ay.set(-h.z,.2,h.x+.001).normalize();az.crossVectors(ax,ay).normalize();ay.crossVectors(az,ax);
-    held.setFromRotationMatrix(probe.matrix.makeBasis(ax,ay,az));
-    const t=smooth(h.hold);
-    // Up and over the lip, never through the wall.
-    spoon.current.position.lerpVectors(a,b,t);spoon.current.position.y+=Math.sin(Math.PI*t)*.36;
-    spoon.current.quaternion.slerpQuaternions(stand,held,smooth(Math.min(1,t*1.5)));
-    return h.hold>0||h.circle>0||Math.abs(h.rattle)+Math.abs(h.rattling)*.05>.0012;
+    }else if(stirring){h.x=h.toX;h.z=h.toZ;}
+    h.held=stirring;
+    return stirring||h.circle>0;
   };
 
   const brew=(c:Coffee)=>{set.foam.churn();hand.current.strike=.7;hand.current.busy=0;c.vx+=.3;findEgg("tempest");};
@@ -257,7 +235,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
       prev.filled=c.fills;set.foam.reset(artFor(c.fills));set.filmPaint.reset(CUP_BOTTOM);
     }
     serve(c);
-    const spooning=moveSpoon(c,dt);
+    const swirling=swirl(c,dt);
 
     // Slops shake the milk about: it mixes itself a little whenever the sim says it has.
     const agitation=Math.hypot(c.x,c.z)*.9+Math.abs(c.tilt)*.7;
@@ -300,7 +278,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
       probe.updateMatrix();drops.current.setMatrixAt(n++,probe.matrix);
     }
     drops.current.count=n;drops.current.instanceMatrix.needsUpdate=true;
-    const active=flowing||spooning||stirred||h.flash>0||h.busy>0||set.filmPaint.running;
+    const active=flowing||swirling||stirred||h.flash>0||h.busy>0||set.filmPaint.running;
     if(c.dirty&&(!active||c.time-spilled.current>=1/30)){
       set.spill.paint(c.drops,desk,scale,puddle.current);spilled.current=c.time;c.dirty=false;
     }
@@ -369,9 +347,6 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
             }}><meshStandardMaterial ref={milk} map={set.foam.map} roughness={.46} emissive="#a9c4ff" emissiveIntensity={0} transparent depthWrite={false} side={THREE.DoubleSide}/></mesh>
           </group>
         </group>
-        <mesh ref={spoon} castShadow geometry={set.spoon} raycast={NO_RAYCAST} name="spoon">
-          <meshStandardMaterial color={wooden?"#cfa774":"#d6d9dc"} metalness={wooden?0:.94} roughness={wooden?.75:.3} side={THREE.DoubleSide}/>
-        </mesh>
         <group ref={pot} visible={false} name="moka-pot">
           <mesh castShadow geometry={set.pot.metal} raycast={NO_RAYCAST}><meshStandardMaterial color="#c6cace" metalness={.9} roughness={.3}/></mesh>
           <mesh castShadow geometry={set.pot.dark} raycast={NO_RAYCAST}><meshStandardMaterial color="#17181b" roughness={.38}/></mesh>
