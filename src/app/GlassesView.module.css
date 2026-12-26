@@ -1,15 +1,11 @@
 /* What is seen through the glasses. The scene writes --worn, 0 to 1, while they go on or come off. */
-.view{--worn:0;position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:var(--font-albert),system-ui,sans-serif;color:#fff}
-/* Behind the agent's words, under its cord, the rain is held back. No edge shows. */
-.hush{position:absolute;left:0;top:0;transform-origin:0 0;width:calc(var(--agent-w) + 170px);height:calc(var(--agent-h) + 70px);opacity:0;pointer-events:none;background:linear-gradient(90deg,#05060800,#050608f2 64px 66%,#05060800);-webkit-mask:linear-gradient(transparent,#000 40px calc(100% - 40px),transparent);mask:linear-gradient(transparent,#000 40px calc(100% - 40px),transparent)}
-/* The cord lies over the desk and under the windows (HardwareGallery.module.css lifts those). */
-.cord{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.view{--worn:0;position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:var(--font-albert),system-ui,sans-serif;color:#fff}
 .lens{position:absolute;inset:0;opacity:var(--worn);transform:scale(calc(1.16 - .16*var(--worn)))}
 .rim{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-/* The one button: on the desk it stands beside the glasses, worn it is over the nose of the frame. */
-.chip{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:9px;height:44px;padding:0 20px 0 16px;border:0;border-radius:99px;background:#14171ff5;color:#fff;font:600 14px/1 var(--font-albert),system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff3d,0 12px 28px -10px #000;transition:background-color .15s}
-.chip:hover{background:#2a2f3b}
-.chip:active{background:#ffc93d;color:#1d1300}
+/* The one button: on the desk it stands beside the glasses, worn it is under the panel. */
+.chip{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:9px;height:44px;padding:0 20px 0 16px;border:0;border-radius:99px;background:#151b3deb;color:#fff;font:600 14px/1 var(--font-albert),system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff3d,0 12px 28px -10px #030a1fa6;transition:background-color .15s}
+.chip:hover{background:#2a3266}
+.chip:active{background:#fff;color:#0f1a30}
 .chip:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .chip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .chip kbd{font:inherit;font-size:12px;padding:5px 8px;border-radius:7px;background:#ffffff2b}

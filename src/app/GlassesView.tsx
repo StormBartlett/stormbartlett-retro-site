@@ -1,24 +1,23 @@
 import * as React from "react";
-import { airDesk } from "./airDesk";
-import { ARRIVE_AFTER_MS, arriveWorn, glassesOverlay, REMOVE_MS, setWorn, toggleWorn, useWorn } from "./glasses";
+import { agentsBox, ARRIVE_AFTER_MS, arriveWorn, glassesOverlay, setWorn, toggleWorn, useWorn } from "./glasses";
 import LensRim from "./LensRim";
 import styles from "./GlassesView.module.css";
 import "./glasses.css";
 
-const Agent = React.lazy(() => import("./Agent"));
+const AgentsPanel = React.lazy(() => import("./AgentsPanel"));
+const watchSize = (listener: () => void) => { window.addEventListener("resize", listener); return () => window.removeEventListener("resize", listener); };
+/** Size of the agents' pane as "width,height", or "" where there is no room for it. */
+const agentsSize = () => { const box = agentsBox(window.innerWidth, window.innerHeight); return box ? `${box.width},${box.height}` : ""; };
 
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest("input,textarea,select,[contenteditable=true],[role=dialog]");
 const register = (name: "root" | "chip") => (node: HTMLElement | null) => { glassesOverlay[name] = node; if (node) glassesOverlay.place(); };
 
 /**
- * The glasses' DOM half: the frame round the view, the cord behind the windows, the agent in front of them,
- * and one button to take the glasses off or put them on. The scene moves them all (SpatialScene, airDesk),
- * so this only renders when the state changes.
+ * The glasses' DOM half: the frame round the view, and one button to take them off or put them on.
+ * The scene places both (SpatialScene), so this only renders when the state changes.
  */
 export function GlassesView({ active, shown }: { active: boolean; shown: boolean }) {
-  const worn = useWorn(), [there, setThere] = React.useState(false);
-  // The agent stays until its cord has run back to the sword.
-  React.useEffect(() => { if (worn) return setThere(true); const timer = setTimeout(() => setThere(false), REMOVE_MS); return () => clearTimeout(timer); }, [worn]);
+  const worn = useWorn(), [agentsWidth, agentsHeight] = React.useSyncExternalStore(watchSize, agentsSize, () => "").split(",");
   React.useEffect(() => { if (!active) setWorn(false); }, [active]);
   React.useEffect(() => {
     if (!active || !shown) return;
@@ -38,15 +37,14 @@ export function GlassesView({ active, shown }: { active: boolean; shown: boolean
     document.documentElement.toggleAttribute("data-worn", worn);
     return () => document.documentElement.removeAttribute("data-worn");
   }, [worn]);
-  if (!shown && !worn && !there) return null;
-  return <><div ref={airDesk.hush} className={styles.hush} aria-hidden/><canvas ref={airDesk.canvas} className={styles.cord} aria-hidden/>
-  <div ref={register("root")} className={styles.view} data-glasses={worn ? "worn" : "stand"}>
+  if (!shown && !worn) return null;
+  return <div ref={register("root")} className={styles.view} data-glasses={worn ? "worn" : "stand"} style={{ "--agents-w": `${agentsWidth}px`, "--agents-h": `${agentsHeight}px` } as React.CSSProperties}>
     <div className={styles.lens} aria-hidden><LensRim/></div>
-    {(worn || there) && <React.Suspense fallback={null}><Agent worn={worn}/></React.Suspense>}
+    {worn && active && agentsWidth && <React.Suspense fallback={null}><AgentsPanel/></React.Suspense>}
     <button ref={register("chip")} type="button" className={styles.chip} onClick={toggleWorn}>
       <svg viewBox="0 0 24 24" aria-hidden><path d="M2 9h20M3 9v4a4 4 0 0 0 8 0v-1h2v1a4 4 0 0 0 8 0V9"/></svg>
       {worn ? <>Take off glasses<kbd>Esc</kbd></> : "Put on glasses"}
     </button>
     <span className={styles.status} role="status">{worn ? "You are wearing the glasses. Press Escape to take them off." : ""}</span>
-  </div></>;
+  </div>;
 }

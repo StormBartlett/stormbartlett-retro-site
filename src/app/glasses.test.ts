@@ -19,15 +19,17 @@ describe("the glasses", () => {
     for (let t = 0; t < 1; t += .01) for (const key of ["flight", "lens", "windows", "camera"] as const) { const step = glasses.wearPose(t + .01)[key] - glasses.wearPose(t)[key]; expect(step).toBeGreaterThanOrEqual(0); expect(step).toBeLessThan(.09); }
     expect(glasses.wearPose(.5).flight).toBeGreaterThan(glasses.wearPose(.5).lens);
   });
-  it("sees one pixel of the page as one unit of air, with room for the bar and the button", () => {
+  it("shows the panel at exactly the size its desktop is laid out at, with room for the bar and the button", () => {
     const tan = 2 * Math.tan(14 * Math.PI / 180);
     for (const [w, h] of PAGES) {
-      const shown = glasses.wornSize(w, h);
+      const shown = glasses.wornSize(w, h), { cssWidth, cssHeight } = glasses.panelPixels(w, h);
       expect(glasses.PANEL.width / (glasses.wornDistance(w, h) * tan) * h).toBeCloseTo(shown.width, 6);
       expect(shown.width).toBeLessThan(w); expect((h - shown.height) / 2).toBeGreaterThan(110);
+      if (cssWidth === shown.width) expect(cssHeight).toBe(shown.height); else expect(cssWidth).toBeGreaterThan(shown.width);
       // Never closer than the orbit allows (OrbitControls minDistance).
       expect(glasses.wornDistance(w, h)).toBeGreaterThan(3);
     }
+    expect(glasses.panelPixels(1512, 860).cssWidth).toBe(glasses.wornSize(1512, 860).width);
   });
   it("matches the panel that Blender exported", () => { const { width, height } = manifest.find(entry => entry.id === "spatial")!.screen; expect(glasses.PANEL).toEqual({ width, height }); });
   it("places a panel seen square on by whole pixels, and leaves every other view to the matrix", () => {

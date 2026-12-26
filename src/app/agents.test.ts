@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { advance, AGENTS, answered, firstRows, pause, refresh, type Site } from "./agents";
 import { INITIAL_FILES } from "./apps/finderModel";
 
-const site: Site = { windows: [{ id: "about-portfolio", title: "About Storm Bartlett" }], front: "About Storm Bartlett", tidied: false, found: 2, total: 22, hints: [{ id: "tempest", hint: "Keep stirring the coffee." }, { id: "overclock", hint: "Press the pump in the tall case." }], minutes: 3, time: "14:02", cup: { level: .8, heat: .9, stirred: false }, opened: [] };
+const site: Site = { windows: [{ id: "about-portfolio", title: "About Storm Bartlett" }], front: "About Storm Bartlett", tidied: false, found: 2, total: 22, hints: ["Keep stirring the coffee.", "Press the pump in the tall case."], minutes: 3, time: "14:02", cup: { level: .8, heat: .9, stirred: false }, opened: [] };
 const three = { ...site, windows: ["a", "b", "c"].map(id => ({ id, title: id })) };
 const line = (rows: ReturnType<typeof firstRows>, id: string) => rows.find(row => row.id === id)!;
 
@@ -38,11 +38,6 @@ describe("the agents", () => {
   it("report what is really in the cup", () => {
     const said = (now: Site) => { let rows = firstRows(now); return Array.from({ length: 8 }, () => line(rows = advance(rows, "desk", now), "desk").line).join("\n"); };
     expect(said(site)).toContain("Coffee: 80% left, hot"); expect(said({ ...site, cup: { level: 0, heat: 1, stirred: true } })).toContain("The cup is empty"); expect(said({ ...site, cup: null })).toContain("No coffee on the desk yet");
-  });
-  it("go to the real thing that their line is about", () => {
-    let rows = firstRows(site); expect(rows.map(row => row.at)).toEqual(["projects", "sword", "about-portfolio", "cup"]);
-    rows = advance(rows, "scout", site); expect(line(rows, "scout").at).toBe("cup"); rows = advance(advance(rows, "scout", site), "scout", site); expect(line(rows, "scout").at).toBe("knot");
-    expect(line(advance(firstRows(site), "windows", site), "windows").at).toBe("projects");
   });
   it("change a line every 4 to 7 seconds", () => { for (let i = 0; i < 50; i++) { expect(pause(i)).toBeGreaterThanOrEqual(4000); expect(pause(i)).toBeLessThanOrEqual(7000); expect(pause(i)).not.toBe(pause(i + 1)); } });
 });

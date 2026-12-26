@@ -75,8 +75,7 @@ function freeze(element: HTMLElement, from: string, dark: boolean) {
 }
 
 function wipe(element: HTMLElement, change: EraChange, dark: boolean, rect: DOMRect) {
-  // The desktop of the glasses hangs in the air, page wide, so it is wiped like the rest of the page.
-  const desktop = element.classList.contains("storm-desktop") && !element.dataset.air, parent = desktop ? element.parentElement : document.querySelector(".crt .content");
+  const desktop = element.classList.contains("storm-desktop"), parent = desktop ? element.parentElement : document.querySelector(".crt .content");
   if (!parent || !rect.width || !rect.height) return;
   const { copy, restoreScroll } = freeze(element, change.from, dark);
   const ghost = box(`era-ghost${desktop ? "" : " era-ghost-hud"}`), clip = box("era-ghost-clip"), hold = box("era-ghost-hold"), line = box("era-ghost-line");

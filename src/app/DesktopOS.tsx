@@ -8,8 +8,7 @@ import { AppGlyph, AppLauncher, appComponents, PixelGlass, portfolioApps } from 
 import { ERA_EVENT, era as eraInfo, useEra, type EraChange } from "./eras";
 import type { HardwareId } from "./hardwareProfiles";
 import EraArt, { EraGlyph } from "./eras/EraArt";
-import { OPEN_APP_EVENT, TIDY_WINDOWS_EVENT, tidyWindows } from "./openDesktopApp";
-import { isWorn } from "./glasses";
+import { OPEN_APP_EVENT, TIDY_WINDOWS_EVENT } from "./openDesktopApp";
 import { findEgg } from "./eggs";
 import { openingMotion } from "./eras/windowMotion";
 import { setDark, useDarkMode } from "./eras/theme";
@@ -1010,8 +1009,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   useEffect(() => { openWinRef.current = openWin; tiledRef.current = tiled; });
   useEffect(() => {
     const open = (event: Event) => openWinRef.current((event as CustomEvent<{ id: string }>).detail.id);
-    // Through the glasses the agent arranges them in the room (Agent.tsx), and their places here stay as they are.
-    const tidy = () => { if (!isWorn()) setWindows(list => tiledRef.current(list)); };
+    const tidy = () => setWindows(list => tiledRef.current(list));
     window.addEventListener(OPEN_APP_EVENT, open); window.addEventListener(TIDY_WINDOWS_EVENT, tidy);
     return () => { window.removeEventListener(OPEN_APP_EVENT, open); window.removeEventListener(TIDY_WINDOWS_EVENT, tidy); };
   }, []);
@@ -1441,7 +1439,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           </>)}
           {!isMobile && menu("window", "Window", <>
             {generation !== "classic" && item("Minimize", () => frontWindow && minimizeWin(frontWindow), !frontWindow)}
-            {item("Tile Windows", tidyWindows, !frontWindow)}
+            {item("Tile Windows", () => setWindows(list => tiled(list)), !frontWindow)}
             {item("Close All", closeAllWindows, !openWindows.length)}
           </>)}
         </nav>

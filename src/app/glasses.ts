@@ -46,32 +46,46 @@ export function useWorn() {
 }
 
 /** Nodes of the overlay that the scene moves during a flight or an orbit, without a React render. */
-export const glassesOverlay: { root: HTMLElement | null; chip: HTMLElement | null; /** Asks the scene to place them again. */ place: () => void } = { root: null, chip: null, place: () => {} };
+export const glassesOverlay: { root: HTMLElement | null; chip: HTMLElement | null; agents: HTMLElement | null; /** Asks the scene to place them again. */ place: () => void } = { root: null, chip: null, agents: null, place: () => {} };
 
-/** The middle of the view in world units (build_hardware.py: spatial): 1 unit is 25 cm, so it is 60 cm wide. The windows hang round it. */
+/** The panel in world units (build_hardware.py: spatial). 1 unit is 25 cm, so it is a 60 cm window. */
 export const PANEL = { width: 2.4, height: 1.284 };
 const RATIO = PANEL.width / PANEL.height, TAN = 2 * Math.tan(CAMERA_FOV * Math.PI / 360);
 /** Worn, this much stays free above the panel for the page's bar and below it for the button. */
 const MARGIN = 128;
 /** Widest panel, as a share of the page's height, that leaves the sword and the cup in sight on either side. */
 const BESIDE = 1.1;
-/** Kept free on either side of the desk. */
-const SIDE = 280;
+/** Below this the desktop's bar and two windows no longer fit, so a small page shows it scaled down. */
+const MIN_CSS_WIDTH = 800;
+/** The agents' pane, and with its gap to the panel and the frame what it takes from either side. */
+const AGENTS_WIDTH = 236, AGENTS_GAP = 16, SIDE = AGENTS_WIDTH + AGENTS_GAP + 28;
 
 /** Size of the worn panel on the page, in CSS pixels. */
 export function wornSize(width: number, height: number) {
   const upright = width / Math.max(1, height) < 1;
+  // Even, so that centred things inside it land on whole pixels too.
   const w = 2 * Math.round((upright ? width * .92 : Math.max(width * .4, Math.min(height * BESIDE, width - 2 * SIDE, (height - 2 * (height < 760 ? 108 : MARGIN)) * RATIO))) / 2);
   return { width: w, height: Math.round(w / RATIO) };
 }
-const watchSize = (listener: () => void) => { window.addEventListener("resize", listener); return () => window.removeEventListener("resize", listener); };
+/** Where the agents hang on the page: left of the panel, or above it on an upright phone. Null when there is no room. */
+export function agentsBox(width: number, height: number) {
+  const panel = wornSize(width, height), left = (width - panel.width) / 2, top = (height - panel.height) / 2;
+  if (width < height) return width < 700 && top > 304 ? { x: left, y: top - 172, width: panel.width, height: 160 } : null;
+  return left < SIDE ? null : { x: Math.round(left) - AGENTS_GAP - AGENTS_WIDTH, y: Math.round(top), width: AGENTS_WIDTH, height: height < 820 ? 230 : 292 };
+}
 /**
- * There is no screen in 2029: the desktop is as large as the page, and airDesk.ts hangs its parts in the
- * room. The same object until the page changes size.
+ * The desktop is laid out at exactly the size it has through the glasses, so its text lands one to
+ * one on the display's pixels. Anything else would be scaled, and scaled text is soft text.
  */
-export function useAirPixels() {
-  const key = useSyncExternalStore(watchSize, () => `${window.innerWidth}x${window.innerHeight}`, () => "1512x860");
-  return useMemo(() => { const [cssWidth, cssHeight] = key.split("x").map(Number); return { cssWidth, cssHeight, loose: true }; }, [key]);
+export function panelPixels(width: number, height: number) {
+  const size = wornSize(width, height), cssWidth = Math.max(MIN_CSS_WIDTH, size.width);
+  return { cssWidth, cssHeight: cssWidth === size.width ? size.height : Math.round(cssWidth / RATIO) };
+}
+const watchSize = (listener: () => void) => { window.addEventListener("resize", listener); return () => window.removeEventListener("resize", listener); };
+/** The same object until the page changes size. */
+export function usePanelPixels() {
+  const key = useSyncExternalStore(watchSize, () => { const { cssWidth, cssHeight } = panelPixels(window.innerWidth, window.innerHeight); return `${cssWidth}x${cssHeight}`; }, () => "1122x600");
+  return useMemo(() => { const [cssWidth, cssHeight] = key.split("x").map(Number); return { cssWidth, cssHeight }; }, [key]);
 }
 
 /** How far the eye is from the panel for it to be that size: about a metre on a laptop. */
