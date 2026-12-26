@@ -1,10 +1,101 @@
-/* Worn, the page's name, links and button sit in one row above the panel, inside the frame. */
+/*
+ * 2029 through the glasses. Three materials and one accent: ink sheets by night or paper by day, type in
+ * the open air, and a yellow cord. The desktop's own parts are dressed here as sheets and tags;
+ * airDesk.ts hangs them in the room. Nothing is see-through, so nothing has to be blurred.
+ */
+:root[data-era=spatial]{
+  --cord:#ffc93d;
+  /* Type in the open air is white by day as well: the room behind it is always dark. */
+  --air-open:#fff;--air-halo:0 0 3px #050608,0 0 10px #050608;--air-field:#ffffff1f;
+  --air-sheet:#14171f;--air-sheet-far:#191d27;--air-ink:#fff;--air-soft:#cfd3dc;
+  --air-edge:inset 0 0 0 1px #ffffff38;--air-shadow:0 1px 2px #0009,0 26px 46px -18px #000;
+}
+:root[data-era=spatial]:not(.dark-mode){
+  --air-sheet:#fbf8f0;--air-sheet-far:#ece8dc;--air-ink:#14161c;--air-soft:#4a4e58;
+  --air-edge:inset 0 0 0 1px #14161c24;
+}
+
+/* The containers are as large as the page and take no clicks: between two windows is the room. */
+.model-screen-html[data-glass=spatial],[data-glass=spatial] :is(.embedded-screen,.storm-desktop[data-air]){transform:none;border-radius:0!important}
+.model-screen-html[data-glass=spatial],[data-glass=spatial] .embedded-screen,.storm-desktop[data-air],.storm-desktop[data-air] :is(.desktop,.menubar){pointer-events:none!important}
+:root:root:root .storm-desktop[data-air]{
+  --orn:0px;--menu-h:0px;--glass-pane:var(--air-sheet);--glass-pane-solid:var(--air-sheet);--glass-filter:none;--glass-radius:14px;--glass-radius-inner:10px;--glass-edge:var(--air-edge);--glass-shadow:var(--air-shadow);
+  --glass-ink:var(--air-ink);--glass-ink-soft:var(--air-soft);--glass-capsule:var(--cord);--glass-capsule-ink:#1d1300;--ui-radius:9px;--ui-line-strong:color-mix(in srgb,var(--air-ink) 22%,transparent);
+  & .desktop{inset:0;background:none}
+  background:none;
+  & .desktop>:not(.dock-hotzone,.dock-handle,.desktop-dock){pointer-events:auto}
+  & :is(.window,.menubar,.app-launcher,.menu.is-open .menu-dropdown){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+  /* Chrome draws SVG strokes as hairlines on a turned sheet. A mask is a picture, so it keeps its width (as in globals.css). */
+  & svg[data-gl]{background:currentColor;-webkit-mask:var(--gl) center/contain no-repeat;mask:var(--gl) center/contain no-repeat}
+  & svg[data-gl]>use{display:none}
+
+  /* ---- Windows: sheets ---- */
+  & .window{left:0!important;top:0!important;transform-origin:0 0;max-width:var(--stage-w)!important;max-height:var(--stage-h)!important;background:var(--air-sheet)}
+  & .window[data-min]{transition:none}
+  & .window:not([data-front]){background:var(--air-sheet-far);box-shadow:var(--air-edge),var(--air-shadow)}
+  & .window[data-zoomed]{width:var(--stage-w)!important;height:var(--stage-h)!important}
+  & .window-resize-handle{display:none}
+  & .titlebar{height:44px;cursor:grab;padding-left:108px}
+  & .titlebar:active{cursor:grabbing}
+  & .window-controls{top:10px;left:12px;gap:4px}
+  & .window-controls button{border-radius:7px;background:none}
+  & .window-controls button:hover{background:var(--cord);color:#1d1300}
+
+  /* ---- Apps: tags on the cord ---- */
+  & :is(.desktop-icon,.desktop-dock>button[data-tag]){
+    left:0!important;top:0!important;position:absolute!important;z-index:1;transform-origin:0 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;
+    width:var(--tag-w);min-width:0;max-width:none;height:var(--tag-h);margin:0;padding:10px 2px 3px;border-radius:9px;background:var(--air-sheet);color:var(--air-ink);box-shadow:var(--air-edge),var(--air-shadow);cursor:pointer;touch-action:manipulation;scale:none
+  }
+  /* The hole the thread goes through. */
+  & :is(.desktop-icon,.desktop-dock>button[data-tag])::before{content:"";position:absolute;top:3px;left:50%;width:5px;height:5px;margin-left:-2.500px;border-radius:50%;background:var(--cord)}
+  & :is(.desktop-icon,.desktop-dock>button[data-tag])::after{content:none!important}
+  & :is(.desktop-icon,.desktop-dock>button[data-tag]):is(:hover,.is-selected:focus-visible){background:var(--cord);color:#1d1300}
+  & :is(.desktop-icon,.desktop-dock>button[data-tag]):hover::before{background:#1d1300}
+  & .desktop-icon .icon{width:20px;height:20px;margin:0}
+  & :is(.desktop-icon,.desktop-dock>button[data-tag]) .art{width:20px;height:20px;transform:none!important}
+  & :is(.desktop-icon,.desktop-dock>button[data-tag]) .art::before{content:none}
+  & :is(.desktop-icon,.desktop-dock>button[data-tag]) .art-glyph{width:20px;height:20px;--gl-fill:transparent;color:inherit}
+  & :is(.icon-label,.desktop-dock>button[data-tag]>span:last-child){position:static;transform:none!important;opacity:1;max-width:100%;padding:0;background:none!important;box-shadow:none;color:inherit!important;font:600 var(--tag-type)/13px var(--ui-font);text-align:center;text-shadow:none!important;white-space:normal;overflow-wrap:normal}
+  /* The dock itself is not needed: only an open window without a tag of its own borrows one from it. */
+  & .desktop-dock{display:contents}
+  & .desktop-dock::before,& .desktop-dock>:not([data-tag]),& .dock-hotzone,& .dock-handle{display:none!important}
+
+  /* ---- Menus: in the page's own row at the top ---- */
+  & .menubar{inset:40px auto auto auto;right:216px;width:auto;height:44px;padding:0 10px 0 4px;transform:none;gap:6px;z-index:39000}
+  & .menubar::before{border-radius:12px;background:var(--air-sheet);box-shadow:var(--air-edge)}
+  & :is(.menubar-left,.menubar-right){pointer-events:auto}
+  & .menu-trigger{padding:0 9px}
+  & .menubar-right{gap:2px}
+  & .menu-clock{padding:0 4px 0 6px}
+  & .menu-dropdown{top:48px;bottom:auto;left:0;padding:6px;border-radius:12px}
+  & .menu-entry{padding:8px 14px;border-radius:8px}
+  & .context-menu{border-radius:12px;padding:6px}
+  & .launcher-backdrop{align-items:center;padding:96px 12px}
+  & .app-launcher{max-height:min(560px,100%)}
+}
+.storm-desktop[data-air=off]{visibility:hidden}
+/* The bar belongs to the glasses, not to the room: it goes as soon as they come off. */
+.storm-desktop[data-air]:not([data-ghost]) .menubar{transition:opacity .25s}
+:root:not([data-worn]) .storm-desktop[data-air]:not([data-ghost]) .menubar{opacity:0}
+
+/* Worn, the page's name, links and button sit in one row at the top, inside the frame. */
 @media(min-width:901px){
   html[data-worn]:root:root{
-    & .hud.hud-id{top:40px;left:48px;height:44px;display:flex;align-items:center;gap:22px}
+    & .hud.hud-id{top:40px;left:54px;height:44px;display:flex;align-items:center;gap:20px}
     & .hud.hud-id strong{font-size:24px;font-weight:400;letter-spacing:-.01em}
     & .hud.hud-id>span{display:none}
     & .hud.hud-id nav{margin:0}
     & .hud.hud-enter{top:40px;right:48px}
   }
 }
+html[data-worn]:root:root{
+  & .hud.hud-id{color:var(--air-open)}
+  & .hud.hud-id nav{border-radius:12px;background:var(--air-sheet);color:var(--air-ink);box-shadow:var(--air-edge)}
+  & .hud.hud-id nav>:is(a,button){border-radius:9px}
+  & .hud.hud-enter button{border-radius:12px;background:var(--cord);color:#1d1300}
+}
+/* Phones: the menus have a row of their own under the links. */
+@media(max-width:900px){:root:root:root .storm-desktop[data-air] .menubar{top:146px;left:9px;right:9px;height:42px}}
+/* No room for the menus beside the links: the links are in the menus and on the cord as well. */
+@media(min-width:901px) and (max-width:1339px){html[data-worn]:root:root .hud.hud-id nav{display:none}}

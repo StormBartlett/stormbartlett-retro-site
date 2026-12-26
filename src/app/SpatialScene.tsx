@@ -1,14 +1,17 @@
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
-import { agentsBox, flatPin, glassesOverlay, isWorn, PANEL, REMOVE_MS, setWorn, toggleWorn, useWorn, WEAR_MS, wearPose, wornCamera, wornOffset, wornSize } from "./glasses";
-import { quadMatrix3d, roundedRect, transitionAmount } from "./hardwareScene";
+import { COASTER, GRIP, POMMEL, reach, STAND_TOP, type AirView, type Point } from "./air";
+import { airDesk, type Anchors } from "./airDesk";
+import { deskStatus } from "./deskStatus";
+import { glassesOverlay, isWorn, PANEL, REMOVE_MS, setWorn, toggleWorn, useWorn, WEAR_MS, wearPose, wornCamera, wornDistance, wornOffset, wornSize } from "./glasses";
+import { transitionAmount } from "./hardwareScene";
 import type { SwitchTransition } from "./SwordPedestal";
 
 type Props = {
   active: boolean; leaving: boolean; transition: React.RefObject<SwitchTransition | null>; reduced: boolean;
-  /** The glasses' own panel, also while it is on its way out. `offset` is how far the rig has been dragged. */
-  screen: { position: [number, number, number]; width: number; height: number; offset: THREE.Vector3; radius: number; cssWidth: number };
+  /** The middle of the view. `offset` is how far the rig has been dragged, and worn, how far that is from the stand. */
+  screen: { position: [number, number, number]; offset: THREE.Vector3 };
   /** Changes when the desk is put back in order. */
   home: number;
 };
@@ -20,15 +23,9 @@ const LEVEL = Math.PI / 2, DESK_LIMIT = Math.PI / 2.02;
 const ignore = () => {};
 const smooth = (x: number) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 
-function useDisposable<T extends { dispose(): void }>(make: () => T, deps: React.DependencyList): T {
-  const value = React.useMemo(make, deps); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/use-memo
-  React.useEffect(() => () => value.dispose(), [value]);
-  return value;
-}
-
 /**
- * The glasses generation (inside the Canvas). The glasses are a GLB and the panel is the live desktop;
- * here are the panel's glass edge and back, and the flight to the visitor's face.
+ * The glasses generation (inside the Canvas). The glasses are a GLB; here is their flight to the visitor's
+ * face, and the view from there that airDesk.ts needs to hang the windows and the cord in the room.
  * Nothing moves by itself: once the glasses are on or off the scene asks for no more frames.
  */
 export function SpatialScene(props: Props) {
@@ -38,16 +35,7 @@ export function SpatialScene(props: Props) {
 
 function Projection({ active, transition, reduced, screen, home }: Props) {
   const { scene, gl, camera, size, controls, events, invalidate } = useThree();
-  const worn = useWorn(), { width, height } = screen, radius = screen.radius * width / screen.cssWidth;
-  const back = useDisposable(() => new THREE.ShapeGeometry(roundedRect(new THREE.Shape(), width / 2, height / 2, radius) as THREE.Shape, 8), [width, height, radius]);
-  const edge = useDisposable(() => {
-    const shape = roundedRect(new THREE.Shape(), width / 2 + .004, height / 2 + .004, radius + .004) as THREE.Shape;
-    shape.holes.push(roundedRect(new THREE.Path(), width / 2, height / 2, radius, true));
-    return new THREE.ExtrudeGeometry(shape, { depth: .022, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -.022);
-  }, [width, height, radius]);
-
-  const desk = React.useRef<THREE.Group>(null!), panel = React.useRef<THREE.Group>(null!);
-  const rear = React.useRef<THREE.MeshBasicMaterial>(null!), rim = React.useRef<THREE.MeshBasicMaterial>(null!);
+  const worn = useWorn(), desk = React.useRef<THREE.Group>(null!);
 
   /* ---------- Putting them on ---------- */
   const wear = React.useRef({ value: 0, from: 0, to: 0, start: 0, base: new THREE.Vector3(), glasses: null as THREE.Object3D | null });
@@ -56,6 +44,7 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
   const v = React.useMemo(() => ({
     home: new THREE.Matrix4(), position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(), rise: new THREE.Vector3(), eye: new THREE.Vector3(), a: new THREE.Vector3(),
     forward: new THREE.Vector3(), face: new THREE.Quaternion(), turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), spherical: new THREE.Spherical(), other: new THREE.Spherical(), hover: false,
+    air: new THREE.Matrix4(), look: new THREE.Matrix4(), cup: null as THREE.Object3D | null,
   }), []);
   React.useEffect(() => {
     const state = wear.current;
@@ -94,6 +83,9 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     return () => { setWorn(false); restore(state.glasses); if (orbit) orbit.maxPolarAngle = DESK_LIMIT; if (input?.style) input.style.cursor = ""; };
   }, [events, orbit]);
 
+  // The next computer gets the desktop back, whole, before its first frame.
+  React.useLayoutEffect(() => { airDesk.attach(active); return () => airDesk.attach(false); }, [active]);
+
   /** Before SceneFraming (-.5), which keeps the camera locked to the panel this moves. */
   useFrame(() => {
     const state = wear.current;
@@ -126,11 +118,9 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     let rig = state.glasses?.parent ?? null;
     while (rig?.parent && rig.parent !== scene) rig = rig.parent;
     const lit = !rig?.visible ? 0 : active ? smooth((t - .35) / .65) : 1 - smooth(t / .5), still = state.value === 0;
-    desk.current.visible = panel.current.visible = lit > .002;
+    desk.current.visible = lit > .002;
     if (still) base.copy(screen.offset);
     desk.current.position.copy(base);
-    panel.current.position.set(...screen.position).add(screen.offset);
-    rear.current.opacity = lit * .82; rim.current.opacity = lit * .35;
 
     /* The flight: off the stand, round to face away, then past the camera. */
     const glasses = state.glasses, rest = glasses?.userData.rest as Rest | undefined;
@@ -154,27 +144,27 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     }
 
     /* The overlay is plain DOM; move it with the frame it belongs to. */
-    const { root, chip, agents } = glassesOverlay;
+    const { root, chip } = glassesOverlay;
     root?.style.setProperty("--worn", pose.lens.toFixed(3));
-    if (agents) {
-      // Pinned in the room beside the panel, so it turns with it. Behind the panel there is nothing to read.
-      const box = agentsBox(size.width, size.height), unit = PANEL.width / wornSize(size.width, size.height).width, ahead = box && v.a.copy(camera.position).sub(panel.current.position).normalize().z > .15;
-      if (box && ahead) {
-        const quad = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([right, down]) => {
-          v.a.set((box.x + right * box.width - size.width / 2) * unit, (size.height / 2 - box.y - down * box.height) * unit, 0).add(panel.current.position).project(camera);
-          return [(v.a.x + 1) / 2 * size.width, (1 - v.a.y) / 2 * size.height] as [number, number];
-        });
-        agents.style.transform = flatPin(box.width, box.height, quad) ?? quadMatrix3d(box.width, box.height, quad);
-      }
-      agents.style.visibility = ahead ? "" : "hidden";
-    }
+    /* The same frame, as the air sees it: its middle is the point the view turns about. */
+    const unit = PANEL.width / wornSize(size.width, size.height).width, center = v.rise.set(...screen.position).add(screen.offset), upright = size.width < size.height * .9 || size.width < 700;
+    const toAir = ([x, y, z]: Point, from = center): Point => [(x - from.x) / unit, (from.y - y) / unit, (z - from.z) / unit];
+    camera.updateMatrixWorld();
+    v.look.makeScale(unit, -unit, unit).setPosition(center).premultiply(v.air.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const air: AirView = { matrix: v.look.elements, eye: toAir(camera.position.toArray() as Point), focal: wornDistance(size.width, size.height), width: size.width, height: size.height };
+    if (!deskStatus.cup) v.cup = null; else if (!v.cup?.parent) v.cup = standingCup(scene);
+    const pommel = toAir(POMMEL, v.a.set(...screen.position).add(v.eye.set(...wornOffset(size.width, size.height)))), far = reach(size.height);
+    const anchors: Anchors = {
+      tie: toAir(upright ? [STAND_TOP[0] + base.x, STAND_TOP[1], STAND_TOP[2] + base.z] : GRIP), cup: toAir(v.cup ? v.cup.getWorldPosition(v.a).toArray() as Point : COASTER),
+      standing: !!v.cup, pommel: size.height / 2 + pommel[1] * far / (far - pommel[2]), spread: 1 / unit,
+    };
+    airDesk.frame(air, active || state.value > 0 ? pose.windows : 0, anchors);
     if (!chip) return;
     v.a.set(.36, STAND.y, STAND.z).add(base).project(camera);
-    const wide = chip.offsetWidth, k = pose.lens, dock = (size.height + wornSize(size.width, size.height).height) / 2;
-    // Beside the glasses, or on an upright phone, where that would cover the desk, below it.
-    const upright = size.width < size.height;
+    const wide = chip.offsetWidth, k = pose.lens;
+    // Beside the glasses, or on an upright phone, where that would cover the desk, below it. Worn, over the nose of the frame.
     const x = upright ? (size.width - wide) / 2 : THREE.MathUtils.clamp((v.a.x + 1) / 2 * size.width + 14, 8, size.width - wide - 8), y = THREE.MathUtils.clamp((1 - v.a.y) / 2 * size.height + (upright ? 110 : -22), 64, size.height - 64);
-    const place = `translate(${Math.round(THREE.MathUtils.lerp(x, (size.width - wide) / 2, k))}px,${Math.round(THREE.MathUtils.lerp(y, Math.min(dock + 20, size.height - 64), k))}px)`;
+    const place = `translate(${Math.round(THREE.MathUtils.lerp(x, (size.width - wide) / 2, k))}px,${Math.round(THREE.MathUtils.lerp(y, size.height - (upright ? 82 : size.height < 760 ? 92 : 118), k))}px)`;
     chip.style.transform = place;
     chip.style.opacity = String(lit * (1 - Math.sin(Math.PI * k)));
   });
@@ -184,20 +174,20 @@ function Projection({ active, transition, reduced, screen, home }: Props) {
     const input = events.connected as HTMLElement | undefined;
     if (input?.style) input.style.cursor = on ? "pointer" : "";
   };
-  const glass = { transparent: true, depthWrite: false, toneMapped: false, opacity: 0 } as const;
-  return <>
-    <group ref={desk} visible={false} name="spatial-stand">
+  return <group ref={desk} visible={false} name="spatial-stand">
       {/* A generous target round the glasses; the stand underneath still handles a drag. */}
       <mesh visible={false} position={STAND} onPointerOver={() => { if (!isWorn()) look(true); }} onPointerOut={() => { if (v.hover) look(false); }}
         onClick={(event: ThreeEvent<MouseEvent>) => { if (event.delta < 7 && active && !transition.current && !isWorn()) { event.stopPropagation(); look(false); toggleWorn(); } }}>
         <boxGeometry args={[.8, .34, .5]}/><meshBasicMaterial/>
       </mesh>
-    </group>
-    <group ref={panel} visible={false} name="spatial-panel">
-      <mesh geometry={back} raycast={ignore} position={[0, 0, -.018]} rotation={[0, Math.PI, 0]} renderOrder={6}><meshBasicMaterial ref={rear} color="#1a2150" {...glass}/></mesh>
-      <mesh geometry={edge} raycast={ignore} renderOrder={7}><meshBasicMaterial ref={rim} color="#cfdcf5" {...glass}/></mesh>
-    </group>
-  </>;
+    </group>;
+}
+
+/** The cup that is on the desk now: every computer has its own, and the others are hidden. */
+function standingCup(scene: THREE.Object3D) {
+  let cup: THREE.Object3D | null = null;
+  scene.traverseVisible(object => { if (object.name === "cappuccino") cup = object; });
+  return cup;
 }
 
 type Rest = { position: THREE.Vector3; quaternion: THREE.Quaternion };

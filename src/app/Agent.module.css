@@ -1,0 +1,55 @@
+/* The agent has no panel. What it says stands in the air next to its cord; airDesk.ts places it and sizes it to its column. */
+.agent{position:absolute;left:0;top:0;transform-origin:0 0;width:var(--agent-w);height:var(--agent-h);display:flex;flex-direction:column;justify-content:flex-end;color:var(--air-open);font-family:var(--font-albert),system-ui,sans-serif;pointer-events:none}
+.agent :is(button,a,input){pointer-events:auto}
+.answer{flex:0 1 auto;margin-bottom:auto;padding-top:var(--agent-figure);text-shadow:var(--air-halo)}
+.answer p{margin:0;font-size:var(--agent-type);line-height:1.36;font-weight:500;text-wrap:pretty;animation:say .5s ease-out}
+.answer[data-long] p{font-size:max(14px,calc(var(--agent-type) - 3px))}
+.answer a{display:inline-block;margin:8px 18px 0 0;color:inherit;font-weight:600;text-decoration:underline var(--cord) 2px;text-underline-offset:5px}
+.suggest{margin:10px 0 8px;padding:0;list-style:none;text-shadow:var(--air-halo)}
+.suggest button{appearance:none;padding:3px 0;border:0;background:none;color:inherit;font-family:inherit;font-size:15px;font-weight:500;line-height:20px;text-align:left;cursor:pointer;text-shadow:inherit;text-decoration:underline transparent 2px;text-underline-offset:5px;transition:text-decoration-color .15s}
+.suggest button:hover{text-decoration-color:var(--cord)}
+/* The line under the field is the cord. */
+.field{flex:none;display:flex;align-items:center;height:42px;margin:0;border-radius:8px 8px 0 0;transition:background-color .15s}
+.field:focus-within{background:var(--air-field)}
+.field:has(input:focus-visible){box-shadow:inset 0 0 0 2px var(--air-open)}
+.field input{flex:1;min-width:0;height:100%;padding:0 4px;border:0;outline:none;background:none;color:inherit;font:500 17px/1 var(--font-albert),system-ui,sans-serif;caret-color:var(--cord);text-shadow:var(--air-halo)}
+.field input::placeholder{color:inherit;opacity:.86}
+.field button{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.field svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.agent :is(button,a):focus-visible,.bead button:focus-visible{outline:2px solid var(--air-open);outline-offset:2px;border-radius:6px}
+
+/* Lower pages: fewer suggestions, so that the words end above the sword. */
+@media(max-height:819px) and (orientation:landscape){.suggest li:nth-child(n+4){display:none}}
+@media(max-height:759px) and (orientation:landscape){.suggest li:nth-child(n+3),.answer[data-long]+.suggest li:nth-child(2){display:none}}
+
+/* Four beads on the cord. The one that has something new says it; the others say theirs when asked. */
+.workers{position:absolute;inset:0;margin:0;padding:0;list-style:none;pointer-events:none;font-family:var(--font-albert),system-ui,sans-serif}
+.bead{position:absolute;left:0;top:0;width:0;height:0}
+.dot{appearance:none;position:absolute;left:-14px;top:-14px;width:28px;height:28px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto}
+.dot::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2.5px #0b0d12,0 2px 5px #000c}
+/* A hole while it works, filled when it is done, and the cord's own colour when it wants an answer. */
+.bead[data-state=running] .dot::after{content:"";position:absolute;inset:11.500px;border-radius:50%;background:#0b0d12}
+.bead[data-state=waiting] .dot::before{background:var(--cord)}
+.note{position:absolute;left:13px;top:-15px;display:flex;align-items:center;gap:8px;width:max-content;max-width:min(330px,var(--note-room,330px));min-height:30px;padding:5px 12px 5px 10px;border-radius:9px;background:var(--air-sheet);color:var(--air-ink);box-shadow:var(--air-edge),var(--air-shadow);font-size:13px;line-height:17px;pointer-events:auto;opacity:0;visibility:hidden;translate:-6px 0;transition:opacity .2s,translate .2s,visibility 0s .2s}
+.bead[data-left] .note{left:auto;right:13px;translate:6px 0}
+.bead[data-drop] .note{top:-37px}
+.bead[data-above] .note{top:-40px;left:-12px;translate:0 5px}
+.bead[data-above][data-left] .note{left:auto;right:-12px}
+.bead:is([data-open]:not([data-quiet]),:hover,:focus-within) .note{opacity:1;visibility:visible;translate:none;transition:opacity .25s .1s,translate .35s .1s}
+.bead:is(:hover,:focus-within){z-index:2}
+.note b{font-weight:650}
+.note span{animation:say .4s ease-out}
+.note button{flex:none;height:24px;margin-right:-6px;padding:0 11px;border:0;border-radius:6px;background:var(--cord);color:#1d1300;font:650 13px/1 var(--font-albert),system-ui,sans-serif;cursor:pointer}
+.note button:hover{filter:brightness(1.1)}
+@keyframes say{from{opacity:0}}
+:global(:root:has(.storm-desktop[data-air] :is(.launcher-backdrop,.menu.is-open))) .workers,:global(:root:has(.storm-desktop[data-air] .launcher-backdrop)) .agent{opacity:0!important;pointer-events:none}
+:global(:root:has(.storm-desktop[data-air] .launcher-backdrop)) .workers *{pointer-events:none}
+@media(max-width:900px){:global(:root:has(.storm-desktop[data-air] .menu.is-open)) .agent{opacity:0!important}}
+@media(orientation:portrait) and (max-width:699px){
+  .answer{min-height:64px;margin-bottom:0;padding:0 14px 0 84px}
+  .agent{justify-content:flex-start}
+  .field{order:1;margin-top:4px;height:40px}
+  .suggest{order:2;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin:12px 0 0}
+  .suggest button{padding:5px 0}
+  .agent[data-under] .suggest{display:none}
+}

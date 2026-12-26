@@ -61,17 +61,14 @@
 
 /* 2029: the page's own controls are the same glass as the windows (tokens: spatial.css). */
 :is(:root[data-era="spatial"] .hud:not([data-ghost]),.hud[data-ghost="spatial"]){
-  --hud-ink:#fff;--hud-shadow:0 1px 10px #0a123099;--hud-link-gap:0;
+  --hud-ink:#fff;--hud-shadow:0 1px 10px #000c;--hud-link-gap:0;
   &.hud-id strong{font-size:clamp(26px,2.7vw,40px)}
   &.hud-id nav{margin:12px 0 0 -6px;padding:4px;color:var(--glass-ink);text-shadow:none;border-radius:99px;background:var(--glass-pane);box-shadow:var(--glass-edge)}
   &.hud-id nav>:is(a,button){min-height:34px;padding:0 14px;border-radius:99px;font-size:14px;font-weight:550;transition:background .15s}
   &.hud-id nav>*:hover{background:var(--glass-control-hover)}
-  &.hud-enter button{color:#0f1a30;background:#fff;min-height:44px;padding:0 24px;font-size:15px;font-weight:600;box-shadow:0 10px 26px -8px #050d2499}
-  &.hud-enter button:hover{background:#e6ecfa}
+  &.hud-enter button{color:#1d1300;background:#ffc93d;min-height:44px;padding:0 24px;font-size:15px;font-weight:600;box-shadow:none}
+  &.hud-enter button:hover{background:#ffd76e}
 }
-
-/* By day and not worn, the name stands against a bright sky. */
-:root:not([data-worn],.dark-mode)[data-era="spatial"] .hud-id.hud:not([data-ghost]){--hud-ink:#0f1a30;--hud-shadow:0 0 14px #ffffffb3}
 
 /* Phones: one row of links under the name, sized to fit 360 px. */
 @media(max-width:760px){

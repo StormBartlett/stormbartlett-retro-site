@@ -33,17 +33,16 @@
 .toast[data-era-toast=laptop] .text>span{color:#3c4856}
 .toast[data-era-toast=laptop] .count i{height:7px;background:linear-gradient(#d9ecff,#58a6f5 45%,#2b7bd9 50%,#8fd0ff)}
 
-/* IV: a pane of glass that was always there. */
-.toast[data-era-toast=spatial]{padding:15px 20px 15px 15px;color:#f1fbff;background:linear-gradient(140deg,#27465fe8,#0b1a2aeb);border:1px solid #c7edff80;border-radius:26px;box-shadow:0 20px 60px #0009,inset 0 1px #ffffff40;font:14px/1.4 var(--ui-font,system-ui,sans-serif);animation:focus .7s ease-out both}
-.toast[data-era-toast=spatial]::after{height:1px;opacity:.7}
-.toast[data-era-toast=spatial] .art{border-radius:16px;background:#ffffff1c}
-.toast[data-era-toast=spatial] .text small{color:#9eeaff}
-.toast[data-era-toast=spatial] .text>span{color:#cbe4ef}
+/* IV: a sheet like the others in the room, with the cord's yellow. */
+.toast[data-era-toast=spatial]{padding:13px 18px 13px 13px;color:#fff;background:#14171f;border:1px solid #ffffff38;border-radius:14px;box-shadow:0 26px 46px -18px #000;font:14px/1.4 var(--ui-font,system-ui,sans-serif);animation:arrive .5s ease-out both}
+.toast[data-era-toast=spatial]::after{height:2px;background:#ffc93d}
+.toast[data-era-toast=spatial] .art{border-radius:10px;background:#ffffff14}
+.toast[data-era-toast=spatial] .text small{color:#ffc93d}
+.toast[data-era-toast=spatial] .text>span{color:#cfd3dc}
 
 @keyframes arrive{from{transform:translateY(-26px) scale(.96);opacity:0}}
 @keyframes snap{from{transform:scale(.3);opacity:0}}
 @keyframes genie{from{transform:translateY(-60px) scaleY(.2);opacity:0}}
-@keyframes focus{from{transform:scale(1.08);opacity:0;filter:blur(12px)}}
 @keyframes run{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.toast,.toast::after{animation:none!important}}
 :global(html[data-reduce-effects=true]) .toast{animation:none}

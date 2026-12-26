@@ -20,7 +20,7 @@ import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, keyboardStart
 import { bendDesktop, bentRect, glassOutline, type Panel, type View } from "./curvedScreen";
 import { addPixelDissolve, alignedDeskObstacles, disposeMergedGeometry, glassDepth, mergeStaticMeshes, seamlessCrtBezel, seatSideVents, addMouldedPlastic, DESK_COLORS, DESK_Y, HARDWARE_FX, prepareFanRotors, quadMatrix3d, rigAlignment, rigReveal, roundedRect, screenFor, switchObstacle, transitionAmount, TRANSITION_MS, WARP_MS, type TransitionMode } from "./hardwareScene";
 import { PULL_RISE_MS, SwordPedestal, TimeWarpFX, type SwitchTransition, type SwordCue } from "./SwordPedestal";
-import { flatPin, isWorn, usePanelPixels, wornCamera } from "./glasses";
+import { flatPin, isWorn, useAirPixels, wornCamera } from "./glasses";
 import { ERA_REQUEST_EVENT } from "./eras/eraSwitch";
 import { dressWorkstation, pressWorkstationControl, WorkstationScene } from "./WorkstationScene";
 import { OAK_URL } from "./modelUrl";
@@ -210,7 +210,9 @@ function HardwareModel({model:prepared,onInteractionChange,enabled,spin,shown}:{
   return <primitive object={scene} dispose={null} onPointerDown={enabled?down:undefined}/>;
 }
 
-type ScreenRect=ReturnType<typeof screenFor> & {offset:THREE.Vector3};
+type ScreenRect=ReturnType<typeof screenFor> & {offset:THREE.Vector3;
+  /** No glass at all: airDesk.ts hangs every window in the room by itself. */
+  loose?:boolean};
 /** Cosine between the glass normal and the view direction below which the screen counts as edge-on (about 86°). */
 const FACING_MIN=.07;
 
@@ -221,7 +223,7 @@ function ScreenSlot({onSlot,onResized,tapRef,screen,reduced,fx,glass}: {onSlot:(
   React.useLayoutEffect(()=>{const slot=slotRef.current;onSlot(slot);return()=>onSlot(slot,false);},[onSlot]);
   React.useEffect(()=>{
     const slot=slotRef.current;
-    const click=(event:MouseEvent)=>{if(tapRef.current){event.preventDefault();event.stopPropagation();tapRef.current();}};
+    const click=(event:MouseEvent)=>{if(tapRef.current&&!isWorn()){event.preventDefault();event.stopPropagation();tapRef.current();}};
     slot.addEventListener("click",click,true);return()=>slot.removeEventListener("click",click,true);
   },[tapRef]);
   const duration=fx?.duration??TRANSITION_MS;
@@ -301,6 +303,15 @@ function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,inval
       corner.project(camera);
       return [(corner.x+1)/2*size.width,(1-corner.y)/2*size.height] as [number,number];
     });
+    if(screen.loose){
+      // The page itself is the frame. Only the old screen's last picture still lies where the glass was.
+      bend.current?.release();bend.current=null;delete pin.parentElement!.dataset.bent;pin.parentElement!.style.clipPath="";scratch.outline="";outlined.current=null;
+      hole.current.visible=false;scratch.last="";scratch.clip="none";pin.style.visibility="";scratch.facing=true;if(hitRef.current)hitRef.current.style.clipPath="none";
+      pin.style.transform="";frame.style.width=`${cssWidth}px`;frame.style.height=`${cssHeight}px`;
+      if(cssWidth!==scratch.settled){frame.style.setProperty("--ghost-x",String(cssWidth/(scratch.settled||cssWidth)));frame.style.setProperty("--ghost-y",String(cssHeight/(scratch.tall||cssHeight)));scratch.settled=cssWidth;scratch.tall=cssHeight;queueMicrotask(onSettled);}
+      const ghost=change&&facing?frame.querySelector<HTMLElement>(".era-ghost"):null;if(ghost){ghost.style.transformOrigin="0 0";ghost.style.transform=quadMatrix3d(cssWidth,cssHeight,quad);}
+      return;
+    }
     hole.current.visible=facing&&on.current.since!==Infinity;
     if(facing!==scratch.facing){scratch.facing=facing;pin.style.visibility=facing?"":"hidden";pin.dataset.facing=facing?"1":"0";scratch.last="";}
     if(!facing){if(scratch.clip!=="none"&&hitRef.current){scratch.clip="none";hitRef.current.style.clipPath="none";}return;}
@@ -674,6 +685,7 @@ function ScreenAlignmentGuard({overlayRef,screen,transition,outlined}:{outlined:
   const check=React.useCallback(()=>{
     const overlay=overlayRef.current,frame=overlay?.querySelector<HTMLElement>(".model-screen-html");
     if(!overlay||!frame)return;
+    if(screen.loose){overlay.style.transform="";return;}
     // Nothing to align while the glass faces away; a stale correction must not linger either.
     if(frame.parentElement?.dataset.facing==="0"){overlay.style.transform="";return;}
     // A correction measured for the previous computer is wrong for the next one:
@@ -757,7 +769,8 @@ function CaseBody({body,desk,physics,interaction,offset,scale,enabled,reset,chil
 }){
   const drag=useDeskDrag(desk,{width:body.halfX*2,depth:body.halfZ*2,angle:0},physics,interaction,true,true);
   const down=(event:ThreeEvent<PointerEvent>)=>{
-    if(!enabled)return;
+    // Through the glasses the stand is out of reach: dragging it would carry the whole view along.
+    if(!enabled||isWorn())return;
     // A tap can land on a control inside the case: look through the glass, but not through metal.
     const solid=event.intersections.find(({object})=>object instanceof THREE.Mesh&&!(object.material as THREE.Material).transparent)?.object;
     drag.begin(event,{
@@ -1135,8 +1148,8 @@ export default function OldMac3D({onScreenSlot,onScreenTap,onFirstFrame,active=t
   React.useLayoutEffect(()=>{
     placements.forEach(parts=>parts.forEach(offset=>offset.set(0,0,0)));
   },[placements,home,canvasVersion]);
-  const glassPixels=usePanelPixels();
-  const screenOf=React.useCallback((profile:HardwareProfile)=>({...screenFor(profile),...(profile.id==="spatial"?glassPixels:null),offset:placements.get(profile.id)![0]}),[placements,glassPixels]);
+  const airPixels=useAirPixels();
+  const screenOf=React.useCallback((profile:HardwareProfile)=>({...screenFor(profile),...(profile.id==="spatial"?airPixels:null),offset:placements.get(profile.id)![0]}),[placements,airPixels]);
   const screen=React.useMemo(()=>screenOf(current),[current,screenOf]);
   const fromScreen=React.useMemo(()=>previous?screenOf(previous):screen,[previous,screen,screenOf]);
   if(contextFailed)throw new Error("The 3D desk could not be drawn.");

@@ -33,6 +33,8 @@ export function openingMotion(element: HTMLElement) {
     return;
   }
   if (era === "spatial") {
+    // In the room a window comes off its tag on the cord (airDesk.ts).
+    if (desktop.closest("[data-air]")) return;
     // Condenses out of light: a bright haze where it was asked for gathers into a pane.
     const dx = recent ? (recent.x - element.offsetLeft - element.offsetWidth / 2) * .3 : 0, dy = recent ? (recent.y - element.offsetTop - element.offsetHeight / 2) * .3 : 40;
     element.animate([

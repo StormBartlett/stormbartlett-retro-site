@@ -6,10 +6,10 @@
 /* Corner-pinned live screen: ScreenPin writes a projective matrix3d each rendered frame. */
 .screenPin{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none;background:#000}
 [data-bent] .screenPin{background:none;will-change:auto}
-/* The glasses have no panel: whatever is behind the glass is the room itself. */
-:global(:root[data-era=spatial]) .screenPin{background:transparent}
-/* The glasses have no case behind the panel, so black would show at its rounded corners. */
-[data-hardware=spatial] .screenPin{background:none}
+/* The glasses have no screen: every window hangs in the room by itself, in front of the desk and the pointer layer. */
+[data-hardware=spatial] .screenPin{background:none;will-change:auto}
+[data-hardware=spatial] .screenLayer{z-index:1}
+[data-hardware=spatial] .screenOverlay{z-index:2}
 /* Transparent hit areas over the pedestal's real button and the sword's grip. */
 .switchHit,.swordHit{display:block;pointer-events:auto;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .switchHit{width:48px;height:48px;border-radius:50%}
