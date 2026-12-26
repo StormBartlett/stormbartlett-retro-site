@@ -265,6 +265,9 @@ const aboutPortfolioRows = [
   { icon: "/about-portfolio-icons/bulb.png", glyph: "bulb", label: "Product Thinker" },
 ];
 
+/** Where an icon stood before a smaller screen pushed it. A move by the visitor makes a new icon object, which has none. */
+const iconHomes = new WeakMap<object, { x: number; y: number }>();
+
 export default function DesktopOS({ embedded = false, modelScreen = false, mobileVariant, viewMode, onViewModeChange }: DesktopOSProps) {
   const { isFullscreen, setFullscreen } = useFullscreen();
   const isMobile = !!mobileVariant;
@@ -1228,7 +1231,13 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     const area = getDesktopSize();
     if (area.width < 120 || area.height < 120) return list;
     const binSpot = binPos ?? getDefaultBinPosition();
-    if (!isMobile) return settleIcons(list, area, binSpot ? [binSpot] : [], DESKTOP_ICON_SIZE);
+    if (!isMobile) {
+      // An icon that only sits where a smaller screen pushed it starts again from its own place.
+      const own = list.map(icon => { const home = iconHomes.get(icon); return home ? { ...icon, ...home } : icon; });
+      const settled = settleIcons(own, area, binSpot ? [binSpot] : [], DESKTOP_ICON_SIZE);
+      settled.forEach((icon, i) => { if (icon !== own[i]) iconHomes.set(icon, { x: own[i].x, y: own[i].y }); });
+      return settled.every((icon, i) => icon.x === list[i].x && icon.y === list[i].y) ? list : settled;
+    }
     // Icons the phone does not show must not claim grid cells and push the visible ones around.
     const settled = settleIcons(list.filter(shownOnMobile), area, binSpot ? [binSpot] : [], MOBILE_ICON_SIZE);
     const moved = new Map(settled.map(icon => [icon.id, icon]));
@@ -1824,6 +1833,8 @@ function useMenuInside(menu: React.RefObject<HTMLElement | null>, at: { x: numbe
 /** Height the current skin's dock or status bar keeps clear at the foot of the desktop. */
 const dockReserve = (desktop: HTMLElement | null) => (desktop && parseFloat(window.getComputedStyle(desktop).getPropertyValue("--dock-reserve"))) || 0;
 
+const planeSize = (desktop: HTMLElement | null) => `${desktop?.clientWidth}x${desktop?.clientHeight}`;
+
 /** The widest a window gets on curved glass: any wider and a flat pane stands clear of the curve. */
 const BENT_WINDOW = 760;
 const widestWindow = (desktop: HTMLElement) => desktop.closest("[data-bent]") ? Math.min(BENT_WINDOW, desktop.clientWidth) : desktop.clientWidth;
@@ -1832,10 +1843,13 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
   const divRef = useRef<HTMLDivElement | null>(null);
   /** Position and size to go back to; null while the window is not zoomed. */
   const restoreRef = useRef<{ left: string; top: string; width: string; height: string } | null>(null);
+  /** Where the window was put last. A smaller screen may push it in, but the next larger one gives the place back. */
+  const homeRef = useRef<{ x: number; y: number; on: string } | null>(null);
   const w = windows[id];
   useEffect(() => {
     if (!w?.open || w.x === undefined || w.y === undefined || !divRef.current) return;
     restoreRef.current = null; delete divRef.current.dataset.zoomed;
+    homeRef.current = { x: w.x, y: w.y, on: "" };
     divRef.current.style.left = `${w.x}px`;
     divRef.current.style.top = `${w.y}px`;
     if (w.w) divRef.current.style.width = `${w.w}px`;
@@ -1858,10 +1872,13 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
     const fit = () => {
       if (!desktop.clientWidth || !desktop.clientHeight) return;
       if (restoreRef.current) fill(el, desktop);
+      const home = restoreRef.current ? null : homeRef.current;
+      // On the screen it was arranged on it goes back exactly, even where it hung over an edge.
+      if (home && home.on === planeSize(desktop)) { el.style.left = `${home.x}px`; el.style.top = `${home.y}px`; return; }
       const maxX = Math.max(0, desktop.clientWidth - el.offsetWidth - 4);
       const maxY = Math.max(0, desktop.clientHeight - dockReserve(desktop) - el.offsetHeight - 8);
-      const x = Math.max(0, Math.min(maxX, parseFloat(el.style.left) || 0));
-      const y = Math.max(0, Math.min(maxY, parseFloat(el.style.top) || 0));
+      const x = Math.max(0, Math.min(maxX, home?.x ?? (parseFloat(el.style.left) || 0)));
+      const y = Math.max(0, Math.min(maxY, home?.y ?? (parseFloat(el.style.top) || 0)));
       if (parseFloat(el.style.left) !== x) el.style.left = `${x}px`;
       if (parseFloat(el.style.top) !== y) el.style.top = `${y}px`;
     };
@@ -1914,6 +1931,7 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
         // The title bar always stays in reach.
         divRef.current.style.left = `${Math.max(0, Math.min((dragPlane?.clientWidth ?? innerWidth) - Math.min(divRef.current.offsetWidth, 120), windowStartX + dx))}px`;
         divRef.current.style.top = `${Math.max(0, Math.min((dragPlane?.clientHeight ?? innerHeight) - Math.max(70, dockReserve(dragPlane) + 30), windowStartY + dy))}px`;
+        homeRef.current = { x: parseFloat(divRef.current.style.left), y: parseFloat(divRef.current.style.top), on: planeSize(dragPlane) };
       }
     };
     const up = () => {
@@ -1982,6 +2000,7 @@ function Window({ id, title, windows, frontWin, closeWin, minimizeWin, floatWin,
         el.style.top = `${newTop}px`;
         el.style.width = `${newWidth}px`;
         el.style.height = `${newHeight}px`;
+        homeRef.current = { x: newLeft, y: newTop, on: planeSize(resizePlane) };
       }
     };
     

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, type HardwareId } from "./hardwareProfiles";
+import { DEFAULT_HARDWARE, HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, hardwareProfile, type HardwareId } from "./hardwareProfiles";
 import { readStoredSetting } from "./FullscreenContext";
 
 /**
@@ -22,7 +22,7 @@ export const era = (id: HardwareId) => ERAS.find(entry => entry.id === id) ?? ER
 export const ERA_EVENT = "storm-era";
 export type EraChange = { from: HardwareId; to: HardwareId; mode: "scan" | "warp" | "boot"; duration: number };
 
-/** The generation a visit starts on: a `?rig=` link, then the saved computer, then the Mac. */
+/** The generation a visit starts on: a `?rig=` link, then the saved computer, then the workstation. */
 export function initialEra(): HardwareId {
   const linked = new URLSearchParams(window.location.search).get("rig");
   return HARDWARE_PROFILES.find(profile => profile.id === linked)?.id ?? hardwareProfile(readStoredSetting(HARDWARE_STORAGE_KEY)).id;
@@ -42,7 +42,7 @@ export function setEra(id: HardwareId, mode: EraChange["mode"] = "boot", duratio
   if (from !== id) listeners.forEach(listener => listener());
 }
 
-/** The current generation. "classic" on the server and during hydration. */
+/** The current generation. The default one on the server and during hydration. */
 export function useEra(): HardwareId {
-  return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, snapshot, () => "classic");
+  return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, snapshot, () => DEFAULT_HARDWARE);
 }

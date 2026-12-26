@@ -22,7 +22,7 @@ export default function EraArt({ id, type, label = "", size = 48, children }: { 
   return <span className="art" data-plate={plate} data-plain={ART[id] ? undefined : ""} style={{ "--art": `${size}px`, "--hue": hue } as CSSProperties}>
     <span className="art-pixel">{children}</span>
     {plate !== "app" && <svg className="art-plate" viewBox="0 0 48 48" aria-hidden="true"><use href={`#pl-${plate}`}/></svg>}
-    <svg className="art-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href={`#gl-${glyph}`}/></svg>
+    <svg className="art-glyph" data-gl={glyph} viewBox="0 0 24 24" aria-hidden="true"><use href={`#gl-${glyph}`}/></svg>
   </span>;
 }
 
@@ -30,6 +30,6 @@ export default function EraArt({ id, type, label = "", size = 48, children }: { 
 export function EraGlyph({ glyph, size, children }: { glyph: string; size: number; children: ReactNode }) {
   return <span className="era-glyph" style={{ width: size, height: size }}>
     <span className="era-glyph-pixel">{children}</span>
-    <svg className="era-glyph-line" viewBox="0 0 24 24" aria-hidden="true"><use href={`#gl-${glyph}`}/></svg>
+    <svg className="era-glyph-line" data-gl={glyph} viewBox="0 0 24 24" aria-hidden="true"><use href={`#gl-${glyph}`}/></svg>
   </span>;
 }

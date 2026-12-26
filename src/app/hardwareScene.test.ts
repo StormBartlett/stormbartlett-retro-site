@@ -89,7 +89,7 @@ describe("fixed hardware stage",()=>{
     });
 
     it("splits every model root onto its own part",()=>{
-      const roots=["Studio_monitor","Custom_RTX_workstation","MacBook_Pro_in_stand","Mini_PC","Mac_Studio"];
+      const roots=["Studio_monitor","Custom_RTX_workstation","MacBook_Pro_closed","Mini_PC","Mac_Studio"];
       expect(roots.map(name=>rigPartIndex("rgb",name))).toEqual([0,1,2,3,4]);
       const data=readFileSync(resolve(process.cwd(),"public/models/studio-pc.glb")),gltf=JSON.parse(data.toString("utf8",20,20+data.readUInt32LE(12)));
       const names=gltf.scenes[0].nodes.map((index:number)=>gltf.nodes[index].name.replace(/ /g,"_"));

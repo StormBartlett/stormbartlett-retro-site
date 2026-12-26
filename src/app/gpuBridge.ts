@@ -39,7 +39,7 @@ export async function createGpuBridge(canvas: HTMLCanvasElement) {
 
 // Must match the Rust vertex layout, instance storage buffer and WGSL flags.
 const VERTEX = 11, INSTANCE = 32;
-const BLEND = 1, SCREEN = 2, UNLIT = 4, ADDITIVE = 8, NO_SHADOW = 16, BEAM = 32, RING = 64;
+const BLEND = 1, SCREEN = 2, UNLIT = 4, ADDITIVE = 8, NO_SHADOW = 16, RING = 64;
 type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 type DeskMaterial = THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | THREE.ShaderMaterial;
 
@@ -146,7 +146,7 @@ class WarpSprites {
       texels.set([89 + 166 * core ** 2, 184 + 71 * core ** 2, 255, core * 255], i * 4);
     }
     const map = new THREE.DataTexture(texels, 16, 16);
-    const material = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending });
+    const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
     this.object = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, count);
     this.alpha = new Float32Array(count);
   }
@@ -240,7 +240,7 @@ export class GpuBridge {
     let flags = object.castShadow ? 0 : NO_SHADOW;
     if ("isShaderMaterial" in material) {
       if (object.parent?.name !== "time-warp-fx") return;
-      flags |= UNLIT | ("phase" in material.uniforms ? RING : BEAM);
+      flags |= UNLIT | RING;
     } else if ("isMeshBasicMaterial" in material) {
       flags |= UNLIT;
       if (material.blending === THREE.NoBlending) flags |= SCREEN;

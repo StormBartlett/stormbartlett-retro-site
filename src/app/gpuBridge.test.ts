@@ -124,7 +124,7 @@ describe("Rust WebGPU desk packets", () => {
     expect(api.free).toHaveBeenCalledTimes(1);
   });
 
-  it("renders the warp motes in one reusable additive billboard batch", () => {
+  it("renders the warp motes in one reusable billboard batch that covers the page and the desk alike", () => {
     const { scene, render, api } = fixture();
     const group = new THREE.Group();
     group.name = "time-warp-fx";
@@ -134,7 +134,8 @@ describe("Rust WebGPU desk packets", () => {
     group.add(new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms })));
     scene.add(group);
     const frame = render();
-    expect(frame[27] & 8).toBe(8);
+    // Blended (1), never added light (8).
+    expect(frame[27] & 9).toBe(1);
     expect(frame.length).toBe(64);
     expect(frame[25]).toBe(frame[57]);
     const y = frame[13];

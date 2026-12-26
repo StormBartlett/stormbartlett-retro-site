@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { DESK_SLAB } from "./deskView";
 import { stoneGeometry, STONE_TOP, swordBladeGeometry } from "./peripheralGeometry";
 import { addPixelDissolve, boxProjectUVs, HARDWARE_FX, SWITCH_POSITION, transitionAmount, type TransitionMode } from "./hardwareScene";
 import { crackGeometry, dialAngle, dialTexture, DIAL_RADIUS, DIAL_TOP, numeralGeometry, numeralGlow, pointerGeometry, seeded, stoneTexture } from "./pedestalDial";
@@ -138,7 +139,7 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
   const halo=React.useMemo(()=>{
     const canvas=document.createElement("canvas");canvas.width=canvas.height=128;
     const ctx=canvas.getContext("2d")!,light=ctx.createRadialGradient(64,64,0,64,64,64);
-    light.addColorStop(0,"#ffffff");light.addColorStop(.26,"#489cffb0");light.addColorStop(1,"#0045ff00");
+    light.addColorStop(0,"#ffffff");light.addColorStop(.26,"#6db8ffa0");light.addColorStop(.6,"#5aa8ff2e");light.addColorStop(1,"#5aa8ff00");
     ctx.fillStyle=light;ctx.fillRect(0,0,128,128);
     const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;return map;
   },[]);
@@ -237,14 +238,11 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
   return <group position={[SWITCH_POSITION[0], deskY, SWITCH_POSITION[2]]} ref={root}>
     {/* Stone: one stepped octagonal plinth with carved marks on every face but the plaque's. */}
     <group ref={vortex} position={[0,STONE_TOP,0]} visible={false}>
-      <mesh geometry={spiral}><meshBasicMaterial color="#54d6ff" transparent opacity={.83} blending={THREE.AdditiveBlending} depthWrite={false}/></mesh>
+      <mesh geometry={spiral}><meshBasicMaterial color="#54d6ff" transparent opacity={.83} depthWrite={false}/></mesh>
       <mesh position={[0,.007,0]} rotation={[-Math.PI/2,0,0]}><torusGeometry args={[.26,.012,6,48]}/><meshBasicMaterial color="#b9ffff"/></mesh>
-      {[0,Math.PI/2].map(angle=><mesh key={angle} position={[0,.67,0]} rotation={[0,angle,0]}>
-        <planeGeometry args={[1.15,2.58]}/><meshBasicMaterial map={halo} side={THREE.DoubleSide} transparent opacity={.69} depthWrite={false} blending={THREE.AdditiveBlending}/>
-      </mesh>)}
     </group>
     <mesh position={[0,.026,0]} rotation={[-Math.PI/2,0,0]}>
-      <planeGeometry args={[2.8,2.8]}/><meshBasicMaterial ref={aura} map={halo} transparent depthWrite={false} blending={THREE.AdditiveBlending}/>
+      <planeGeometry args={[2.8,2.8]}/><meshBasicMaterial ref={aura} map={halo} transparent depthWrite={false}/>
     </mesh>
     <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial map={skins.stone} vertexColors roughness={.94} /></mesh>
     {/* The sundial: generations I to IV cut into the ring, with a pointer at the current one. */}
@@ -291,7 +289,24 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
   </group>;
 }
 
-/** Blue time-warp: rising motes, a light column from the sword and a ring across the desk. */
+/** The light column: a white-hot core in a wide blue haze, fading upwards. */
+function beamTexture() {
+  const width = 64, height = 128, texels = new Uint8Array(width * height * 4);
+  for (let j = 0, k = 0; j < height; j++) for (let i = 0; i < width; i++, k += 4) {
+    const x = Math.abs((i + .5) * 2 / width - 1), v = (j + .5) / height, core = Math.exp(-((x / .11) ** 2)), haze = Math.exp(-((x / .4) ** 2)) - Math.exp(-6.25);
+    const alpha = Math.max(0, .88 * core + .5 * haze * (1 - .88 * core)) * smooth(v / .05) * (1 - v) ** 1.25;
+    texels.set([118 + 130 * core, 194 + 58 * core, 255, 255 * alpha], k);
+  }
+  const map = new THREE.DataTexture(texels, width, height);
+  map.colorSpace = THREE.SRGBColorSpace; map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return map;
+}
+
+/**
+ * Blue time-warp: rising motes, a light column from the sword and a ring across the desk.
+ * Painted with ordinary "over" alpha, not added light: half of it stands in front of the page, not
+ * the desk, and added light burns there and comes out weaker or stronger than it does on the oak.
+ */
 export function TimeWarpFX({ transition, cue, reduced, deskY: targetDeskY, oldDeskY, forming = false }: {
   transition: React.RefObject<SwitchTransition | null>; cue: React.RefObject<SwordCue | null>; reduced: boolean; deskY: number; oldDeskY: number;
   /** First load, model still arriving: hold a soft version of the warp (motes, column, slow rings) until it lands. */
@@ -308,7 +323,7 @@ export function TimeWarpFX({ transition, cue, reduced, deskY: targetDeskY, oldDe
     geometry.setAttribute("seed", new THREE.BufferAttribute(seeds, 4));
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 20);
     const material = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false,
       uniforms: { time: { value: 0 }, glow: { value: 0 }, origin: { value: new THREE.Vector3() }, pixel: { value: 1 } },
       vertexShader: `attribute vec4 seed; uniform float time; uniform float glow; uniform vec3 origin; uniform float pixel; varying float vAlpha;
         void main(){ float h = fract(seed.z + time * .32 * seed.w); vec3 p = origin + vec3(seed.x * (1. + h * .25), h * 3.6 - .2, seed.y * (1. + h * .25));
@@ -320,24 +335,24 @@ export function TimeWarpFX({ transition, cue, reduced, deskY: targetDeskY, oldDe
     });
     return { geometry, material };
   }, []);
-  const beam = React.useMemo(() => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { glow: { value: 0 }, time: { value: 0 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float glow; uniform float time; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main(){ float facing = pow(abs(dot(vN, vV)), 1.6); float fade = (1. - vUv.y) * smoothstep(0., .08, vUv.y);
-        float ripple = .75 + .25 * sin(vUv.y * 40. - time * 14.); gl_FragColor = vec4(vec3(.45,.8,1.) * ripple, glow * facing * fade * .8); }`,
-  }), []);
+  const beam = React.useMemo(() => new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
+  // Cut to the desk top: the wave runs over the oak and stops at its edge.
+  const wash = React.useMemo(() => {
+    const { center: [x, , z], size: [width, , depth] } = DESK_SLAB, geometry = new THREE.PlaneGeometry(width, depth).translate(x - SWITCH_POSITION[0], SWITCH_POSITION[2] - z, 0);
+    const at = geometry.getAttribute("position"), uv = geometry.getAttribute("uv");
+    for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / 9 + .5, at.getY(i) / 9 + .5);
+    return geometry;
+  }, []);
   const ring = React.useMemo(() => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false,
     uniforms: { glow: { value: 0 }, phase: { value: 0 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `uniform float glow; uniform float phase; varying vec2 vUv; void main(){ float r = length(vUv - .5) * 2.;
       float band = smoothstep(.12, 0., abs(r - phase)) + .35 * smoothstep(.08, 0., abs(r - phase * .62)); gl_FragColor = vec4(vec3(.4,.78,1.), band * glow * (1. - phase * .7)); }`,
   }), []);
-  React.useEffect(() => () => { motes.geometry.dispose(); motes.material.dispose(); beam.dispose(); ring.dispose(); }, [motes, beam, ring]);
+  React.useEffect(() => () => { motes.geometry.dispose(); motes.material.dispose(); beam.map!.dispose(); beam.dispose(); ring.dispose(); wash.dispose(); }, [motes, beam, ring, wash]);
   const group = React.useRef<THREE.Group>(null!), column = React.useRef<THREE.Mesh>(null!), wave = React.useRef<THREE.Mesh>(null!), light = React.useRef<THREE.PointLight>(null!);
-  const { gl } = useThree();
+  const { gl, camera } = useThree();
   const idle = React.useRef(0);
   useFrame((_, delta) => {
     const now = performance.now(), change = transition.current, warp = change?.mode === "warp" ? change : null;
@@ -353,9 +368,10 @@ export function TimeWarpFX({ transition, cue, reduced, deskY: targetDeskY, oldDe
     const time = now / 1000, deskY = THREE.MathUtils.lerp(oldDeskY, targetDeskY, change ? transitionAmount(now, change.start, reduced, change.duration) : 1);
     motes.material.uniforms.time.value = time; motes.material.uniforms.glow.value = glow; motes.material.uniforms.pixel.value = gl.getPixelRatio();
     motes.material.uniforms.origin.value.set(cue.current?.kind==="pull"?SWITCH_POSITION[0]:.25, deskY, .2);
-    beam.uniforms.glow.value = glow; beam.uniforms.time.value = time;
+    beam.opacity = Math.min(1, glow * (1.08 + .05 * Math.sin(time * 14)));
     column.current.position.set(SWITCH_POSITION[0], deskY + STONE_TOP + 2.6, SWITCH_POSITION[2]);
-    column.current.scale.set(.6 + glow * 1.2, 1, .6 + glow * 1.2);
+    column.current.rotation.y = Math.atan2(camera.position.x - SWITCH_POSITION[0], camera.position.z - SWITCH_POSITION[2]);
+    column.current.scale.x = .55 + glow * .75;
     ring.uniforms.glow.value = glow; ring.uniforms.phase.value = warp ? Math.min(1, t * 1.25) : idle.current ? (time * .4) % 1 : 0;
     wave.current.position.set(SWITCH_POSITION[0], deskY + .012, SWITCH_POSITION[2]);
     light.current.position.set(SWITCH_POSITION[0], deskY + 1.2, SWITCH_POSITION[2] + .3);
@@ -366,8 +382,8 @@ export function TimeWarpFX({ transition, cue, reduced, deskY: targetDeskY, oldDe
     <pointLight ref={light} color="#66c8ff" intensity={0} distance={7} decay={1.4} />
     <group ref={group} visible={false} name="time-warp-fx">
       <points geometry={motes.geometry} material={motes.material} frustumCulled={false} renderOrder={20} />
-      <mesh ref={column} material={beam} renderOrder={21}><cylinderGeometry args={[.12, .12, 5.2, 24, 1, true]} /></mesh>
-      <mesh ref={wave} material={ring} rotation={[-Math.PI / 2, 0, 0]} renderOrder={19}><planeGeometry args={[9, 9]} /></mesh>
+      <mesh ref={column} material={beam} renderOrder={21}><planeGeometry args={[1.5, 5.2]} /></mesh>
+      <mesh ref={wave} geometry={wash} material={ring} rotation={[-Math.PI / 2, 0, 0]} renderOrder={19} />
     </group>
   </>;
 }

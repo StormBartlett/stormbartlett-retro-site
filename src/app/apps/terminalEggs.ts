@@ -20,7 +20,7 @@ export function fastfetch(era: Era, visitor: Visitor) {
     "Cooling  Hardline loop, two 360 mm radiators",
     "Laptop   MacBook Pro, M1 Max",
     "Homelab  Mac Studio and a mini PC",
-    "Display  Kogan 1000R ultrawide, 5120 x 2160",
+    "Display  Curved ultrawide",
     "Shell    storm-terminal (simulated)",
     `You      ${visitor.width} x ${visitor.height}${visitor.threads ? `, ${visitor.threads} threads` : ""}`,
     `Uptime   ${minutes ? `${minutes} min` : "less than a minute"} on this page`,

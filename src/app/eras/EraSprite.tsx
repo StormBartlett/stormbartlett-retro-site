@@ -35,8 +35,11 @@ const GLYPHS: Record<string, string> = {
   linkedin: "M4 4h16v16H4zM8 11v5.500M8 7.700h.01M12 16.500V11M12 13.500c0-3.200 4.300-3.500 4.300 0v3",
 };
 
+/** The same drawings as masks, for the 3D screens (globals.css). */
+const MASKS = Object.entries(GLYPHS).map(([id, path]) => `[data-gl=${id}]{--gl:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='${path}'/></svg>`)}")}`).join("");
+
 export default function EraSprite() {
-  return <svg width="0" height="0" style={{ position: "absolute", left: -9999, visibility: "hidden" }} aria-hidden="true" focusable="false">
+  return <><style dangerouslySetInnerHTML={{ __html: MASKS }} /><svg width="0" height="0" style={{ position: "absolute", left: -9999, visibility: "hidden" }} aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="aq-folder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c6e4fc"/><stop offset=".46" stopColor="#7fbcf0"/><stop offset=".5" stopColor="#5ba5e6"/><stop offset="1" stopColor="#8fcdf8"/></linearGradient>
       <linearGradient id="aq-folder-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6fb1ea"/><stop offset="1" stopColor="#3a7fc4"/></linearGradient>
@@ -58,5 +61,5 @@ export default function EraSprite() {
       </symbol>
       {Object.entries(GLYPHS).map(([id, path]) => <symbol key={id} id={`gl-${id}`} viewBox="0 0 24 24"><path d={path} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" style={{ strokeWidth: "var(--gl-line,1.6)", fill: "var(--gl-fill,none)" }}/></symbol>)}
     </defs>
-  </svg>;
+  </svg></>;
 }

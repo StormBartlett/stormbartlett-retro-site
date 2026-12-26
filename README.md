@@ -63,7 +63,7 @@ The default desktop and phone view is 3D. The flat desktop preference is remembe
 
 ## Hardware collection
 
-There are four computers: Classic Mac (1984), Studio Laptop (2001), RTX Workstation (2026) and Glasses (2029). Changing between them is hidden: see [On the desk](#on-the-desk). These are original Blender models, with their screen placement and framing exported alongside the glTF assets. The desktop stays mounted while hardware changes, so open apps and in-memory work survive. The laptop's baked keycaps carry key metadata and can type into desktop inputs; the other machines retain draggable external peripherals.
+There are four computers: Classic Mac (1984), Studio Laptop (2001), RTX Workstation (2026) and Glasses (2029). A first visit opens on the workstation; after that the site remembers the last one. Open windows and icons keep their places when the computer changes, and go back exactly on the screen they were arranged on. Changing between them is hidden: see [On the desk](#on-the-desk). These are original Blender models, with their screen placement and framing exported alongside the glTF assets. The desktop stays mounted while hardware changes, so open apps and in-memory work survive. The laptop's baked keycaps carry key metadata and can type into desktop inputs; the other machines retain draggable external peripherals.
 
 Regenerate geometry and the manifest with Blender 4.1 or later:
 

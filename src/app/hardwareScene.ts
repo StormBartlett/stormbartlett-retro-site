@@ -344,7 +344,7 @@ export function addPixelDissolve(material: THREE.Material, reveal: {value:number
         if (hardwareOutgoing > .5 ? th <= progress : th > progress) discard;
         float edge = (1. - smoothstep(0., .1, abs(th - progress))) * liveEdge;
         vec3 blue = vec3(.36, .74, 1.);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * .35 + blue * .75, hardwareGlow * .6) + blue * edge * 1.3;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * .35 + blue * .75, hardwareGlow * .1) + blue * edge * 1.3;
       }
     `);
   };

@@ -465,7 +465,7 @@ def pc():
       'logo':('f7faff',.3,0,1.8),
     }.items(): M[name]=mat(name,*spec)
 
-    # Kogan 40-inch 5K2K ultrawide, 94.6 x 41.8 cm, 1000R. z=0 is the chord through the two side edges:
+    # Unbranded 21:9 ultrawide, 94.6 x 41.8 cm, 1000R. z=0 is the chord through the two side edges:
     # the glass falls 12 cm away behind it, and the live desktop is bent to match (curvedScreen.ts).
     monitor=empty('Studio monitor',(0,-1.54,.295/.84)); monitor.scale=(DM,)*3
     R,hw=10,4.73; chord=math.sqrt(R*R-hw*hw)
@@ -477,7 +477,6 @@ def pc():
     arc('Curved top lip',[(top-.062,-.01),(top,-.01),(top,.012),(top-.012,.022),(top-.062,.022)],-hw,hw,curve,'keys',monitor,48)
     lean=math.asin(hw/R)
     for s in (-1,1): cube('Side lip',(s*(hw-.030),(top+bottom)/2,-.006),(.062,top-bottom,.060),'keys',.012,monitor,(0,-s*lean,0))
-    mark('KOGAN',(-hw+.66,(bottom+chin)/2,curve(-hw+.66)+.034),.135,'label',monitor,(0,math.asin((hw-.66)/R),0))
     cyl('Power light',(hw-.40,(bottom+chin)/2,curve(hw-.40)+.024),.016,.02,'led',parent=monitor,verts=12)
     # Rear: electronics bulge, exhaust slots, port bay, joystick, the arm and its lift.
     back=curve(0)
@@ -487,8 +486,6 @@ def pc():
     boxes('Rear ports',[((-1.42+i*.20,2.69,back-.475),(.145,.06,.012)) for i in range(4)]+[((-.60,2.69,back-.475),(.09,.035,.012)),((-.44,2.69,back-.475),(.12,.10,.012))],'steel',monitor)
     plate('Rear power inlet',(1.10,2.70,back-.465),.30,.22,.03,.03,'black',monitor,None,.004,3)
     cyl('Menu joystick',(1.52,3.05,back-.47),.045,.05,'steel',parent=monitor,verts=16)
-    mark('KOGAN',(0,5.10,back-.305),.34,'steel',monitor,BACK)
-    mark('40" 5K2K 1000R',(.92,3.05,back-.463),.11,'steel',monitor,BACK)
     plate('Stand mount',(0,3.55,back-.49),1.02,1.02,.08,.10,'steel',monitor)
     plate('Stand column',(0,2.12,back-.60),.52,4.0,.15,.07,'silver',monitor,None,.03)
     plate('Stand lift rail',(0,2.55,back-.69),.20,2.9,.04,.05,'black',monitor,None,.008)
@@ -498,21 +495,16 @@ def pc():
     plate('Stand base',(0,.07,back+.10),3.0,2.2,.10,.26,'silver',monitor,FLAT,.02,8)
     boxes('Stand base pads',[((x,.01,back+.10+z),(.34,.02,.20)) for x in (-1.1,1.1) for z in (-.8,.8)],'rubber',monitor)
 
-    macbook_stand(); mini_pc(); mac_studio(); tower()
+    macbook(); mini_pc(); mac_studio(); tower()
     return dict(id='rgb',label='RTX Workstation',asset='/models/studio-pc.glb',
         screen=dict(position=[0,-1.54+cy*DM,.295/.84],rotation=[0,0,0],width=aw*DM,height=ah*DM,cssWidth=600*2*R*math.asin(aw/2/R)/ah,cssHeight=600,radius=4,
             curve=dict(radius=R*DM)),
         framing=dict(target=[.2,-.1,.30],width=10.6,height=4.3,distance=12),keyboard=True,mouse=[1.45,-1.54,1.95],bounds=[.95,2.75,1.35,2.75])
 
-def macbook_stand():
-    # MacBook Pro 16 (M1 Max), shut and standing on its hinge in a slim aluminium dock, lid to the room.
-    root=empty('MacBook Pro in stand'); W,H,T=3.557,2.481,.168; y=.13+H/2
-    plate('Dock foot',(0,.045,0),2.5,1.02,.09,.16,'aluminum',root,FLAT,.022,8)
-    boxes('Dock foot pads',[((x,.006,z),(.3,.012,.14)) for x in (-.95,.95) for z in (-.34,.34)],'rubber',root)
-    for s in (-1,1):
-        plate('Dock cheek',(0,.23,s*.150),2.3,.36,.085,.10,'aluminum',root,None,.022,6)
-        boxes('Dock felt',[((0,.24,s*.100),(2.1,.28,.014))],'rubber',root)
-    book=empty('MacBook Pro 16',(0,y,0),None,root)
+def macbook():
+    # MacBook Pro 16 (M1 Max), shut and flat on the desk on its four feet. The logo reads from the chair.
+    root=empty('MacBook Pro closed'); W,H=3.557,2.481
+    book=empty('MacBook Pro 16',(0,.095,0),FLAT,root)
     plate('MacBook Pro base',(0,0,-.026),W,H,.112,.12,'space',book,None,.022,8)
     plate('MacBook Pro seam',(0,.002,.034),W-.03,H-.03,.014,.11,'black',book,None,.002,8)
     plate('MacBook Pro lid',(0,0,.0625),W,H,.045,.12,'space',book,None,.016,8)
@@ -521,7 +513,7 @@ def macbook_stand():
     mark('MacBook Pro',(0,-.55,-.0845),.13,'steel',book,BACK)
     for x in (-1,1):
         for z in (-1,1): cyl('MacBook Pro foot',(x*1.5,z*1.0,-.088),.085,.014,'rubber',parent=book,verts=16)
-    # Ports sit on the short edges once it stands up: MagSafe, USB-C and audio left, HDMI, USB-C and SD right.
+    # Ports on the short edges: MagSafe, USB-C and audio left, HDMI, USB-C and SD right.
     for s,items in ((-1,[(-.90,.19),(-.64,.09),(-.44,.09),(-.24,.045)]),(1,[(-.88,.16),(-.62,.09),(-.34,.26)])):
         boxes('MacBook Pro ports',[((s*(W/2-.003),py,-.026),(.012,w,.034)) for py,w in items],'black',book)
 

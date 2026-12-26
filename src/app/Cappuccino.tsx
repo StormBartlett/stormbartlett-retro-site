@@ -159,9 +159,9 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
   const moveSpoon=(c:Coffee,dt:number)=>{
     const h=hand.current;
     if(h.circle>0){
-      // A tap takes the spoon once round.
+      // A tap winds the spoon in from the wall, right through the drawing.
       h.circle=Math.max(0,h.circle-dt);h.busy=.35;
-      const a=(1-h.circle/.95)*Math.PI*2.3+.6;h.toX=.5*Math.cos(a);h.toZ=.5*Math.sin(a);
+      const a=(1-h.circle/.95)*Math.PI*3.2+.6,r=.3+.32*h.circle/.95;h.toX=r*Math.cos(a);h.toZ=r*Math.sin(a);
     }
     h.busy=Math.max(0,h.busy-dt);
     const goal=h.busy>0&&!c.pour&&!c.filling?1:0,follow=1-Math.exp(-26*dt);
@@ -171,7 +171,7 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
       h.x+=(h.toX-h.x)*follow;h.z+=(h.toZ-h.z)*follow;
       const vx=(h.x-x)/dt,vz=(h.z-z)/dt,speed=Math.hypot(vx,vz),limit=Math.min(1,7/(speed||1));
       if(speed>.05){
-        set.foam.stir(h.x,h.z,vx*limit,vz*limit,.17);
+        set.foam.stir(h.x,h.z,vx*limit,vz*limit,.2);
         if(turnSpoon(c,h.x-x,h.z-z))brew(c);
       }
     }else if(goal){h.x=h.toX;h.z=h.toZ;}
@@ -261,9 +261,9 @@ export function Cappuccino({desk,physics,interaction,origin,scale:deskScale,rig,
 
     // Slops shake the milk about: it mixes itself a little whenever the sim says it has.
     const agitation=Math.hypot(c.x,c.z)*.9+Math.abs(c.tilt)*.7;
-    if(agitation>.16&&!c.filling){
+    if(agitation>.09&&!c.filling){
       const a=c.time*2.1;
-      set.foam.stir(.45*Math.cos(a),.45*Math.sin(a),1.6*agitation*Math.sin(a*1.7)+c.vx*.12,1.6*agitation*Math.cos(a*1.3)+c.vz*.12,.34);
+      set.foam.stir(.45*Math.cos(a),.45*Math.sin(a),2.8*agitation*Math.sin(a*1.7)+c.vx*.3,2.8*agitation*Math.cos(a*1.3)+c.vz*.3,.34);
     }
     const storm=smooth(Math.min(c.storm,STORM-c.storm)/.9);
     if(storm>0){

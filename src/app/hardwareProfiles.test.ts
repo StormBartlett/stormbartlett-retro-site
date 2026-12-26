@@ -7,7 +7,7 @@ import {moveOnDesk,rotatedFootprint,type DeskBody} from "./deskPhysics";
 describe("hardware collection",()=>{
   it("restores only valid hardware choices",()=>{
     expect(hardwareProfile("laptop").id).toBe("laptop");expect(hardwareProfile("rgb").id).toBe("rgb");
-    for(const value of [null,undefined,"__proto__","../other",12,{}])expect(hardwareProfile(value).id).toBe("classic");
+    for(const value of [null,undefined,"__proto__","../other",12,{}])expect(hardwareProfile(value).id).toBe("rgb");
     expect(new Set(HARDWARE_PROFILES.map(p=>p.id)).size).toBe(4);
   });
   it("keeps the rounded Mac case available and swappable with the same screen fit",()=>{

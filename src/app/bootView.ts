@@ -1,4 +1,4 @@
-import { HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, ROUNDED_MAC_ASSET } from "./hardwareProfiles";
+import { DEFAULT_HARDWARE, HARDWARE_PROFILES, HARDWARE_STORAGE_KEY, ROUNDED_MAC_ASSET } from "./hardwareProfiles";
 import { OAK_URL, rendererUrl } from "./modelUrl";
 
 /**
@@ -27,7 +27,7 @@ export function opensInModel(): boolean {
 }
 
 /** Inline, pre-paint copy of `initialEra` (eras.ts) for the document head. */
-export const ERA_BOOT_SCRIPT = `try{var e=new URLSearchParams(location.search).get("rig"),i=${JSON.stringify(HARDWARE_PROFILES.map(profile => profile.id))};if(i.indexOf(e)<0)e=localStorage.getItem(${JSON.stringify(HARDWARE_STORAGE_KEY)});document.documentElement.dataset.era=i.indexOf(e)<0?"classic":e}catch(e){document.documentElement.dataset.era="classic"}`;
+export const ERA_BOOT_SCRIPT = `try{var e=new URLSearchParams(location.search).get("rig"),i=${JSON.stringify(HARDWARE_PROFILES.map(profile => profile.id))};if(i.indexOf(e)<0)e=localStorage.getItem(${JSON.stringify(HARDWARE_STORAGE_KEY)});document.documentElement.dataset.era=i.indexOf(e)<0?"${DEFAULT_HARDWARE}":e}catch(e){document.documentElement.dataset.era="${DEFAULT_HARDWARE}"}`;
 
 /**
  * Everything the first 3D frame waits for, asked for from the document head instead of one after

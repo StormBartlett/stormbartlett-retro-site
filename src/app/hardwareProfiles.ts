@@ -22,9 +22,12 @@ export type HardwareProfile = {
 export const HARDWARE_PROFILES = (manifest as HardwareProfile[]).map(profile => ({ ...profile, asset: modelUrl(profile.asset) }));
 /** The optional soft-case Mac (not in the manifest; the build script cannot rebuild it). */
 export const ROUNDED_MAC_ASSET = modelUrl("/models/studio-mac-rounded.glb");
-export const HARDWARE_STORAGE_KEY = "storm-hardware-profile-v1";
+/** What a first visit opens on. */
+export const DEFAULT_HARDWARE: HardwareId = "rgb";
+// v2: the default became the workstation, so computers remembered before that are forgotten once.
+export const HARDWARE_STORAGE_KEY = "storm-hardware-profile-v2";
 export function hardwareProfile(value: unknown): HardwareProfile {
-  return HARDWARE_PROFILES.find(profile => profile.id === value) ?? HARDWARE_PROFILES[0];
+  return HARDWARE_PROFILES.find(profile => profile.id === value) ?? HARDWARE_PROFILES.find(profile => profile.id === DEFAULT_HARDWARE)!;
 }
 /**
  * One separately draggable piece of a computer. Part 0 carries the live screen and every GLB root
@@ -55,7 +58,7 @@ const RIG_PARTS: Record<HardwareId, RigPart[]> = {
     // The curved ultrawide: 94.6 cm across, as deep as its stand and its own curve.
     { body: { x: 0, z: -.155, halfX: 2.253, halfZ: .535 } },
     TOWER,
-    device(/MacBook[ _]Pro/i, -4.17, -.62, .24, 3.56, 1.02),
+    device(/MacBook[ _]Pro/i, -3.95, -.95, .16, 3.56, 2.48),
     device(/Mini[ _]PC/i, 3.0, .86, -.2, 1.3, 1.3),
     device(/Mac[ _]Studio/i, -4.0, 1.2, .22, 1.97, 1.97),
   ],

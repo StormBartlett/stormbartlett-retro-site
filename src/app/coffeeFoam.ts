@@ -125,7 +125,8 @@ export function makeFoam(first:LatteArt="rosetta"){
   const map=new THREE.DataTexture(rgba,N,N);
   map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;
   map.generateMipmaps=true;map.anisotropy=8;
-  let speed=0,milk=0,short=0;
+  let speed=0,milk=0,short=0,wake=0,side=1;
+  const curl=new Float32Array(V*V);
   const amount=()=>{let sum=0;for(let q=0;q<disc.length;q++)sum+=foam[disc[q]];return sum/disc.length;};
   const reset=(art:LatteArt)=>{pourArt(art,foam);milk=amount();short=0;u.fill(0);w.fill(0);speed=0;};
   reset(first);
@@ -138,7 +139,18 @@ export function makeFoam(first:LatteArt="rosetta"){
       if(a<.01)continue;
       u[k]+=(vx-u[k])*a;w[k]+=(vz-w[k])*a;
     }
-    speed=Math.max(speed,Math.hypot(vx,vz));
+    const pace=Math.hypot(vx,vz);
+    speed=Math.max(speed,pace);
+    // A spoon sheds eddies, one side and then the other. They are what tears a drawing apart.
+    wake+=pace;
+    if(wake>9&&pace>1){wake=0;side=-side;eddy(x-vz/pace*size*side,z+vx/pace*size*side,side*Math.min(4.2,pace*.8),size*1.15);}
+  }
+  function eddy(x:number,z:number,turn:number,size:number){
+    for(let j=0,k=0;j<V;j++)for(let i=0;i<V;i++,k++){
+      if(!cup[k])continue;
+      const dx=((i+.5)*2/V-1-x)/size,dz=((j+.5)*2/V-1-z)/size,a=turn*Math.exp(-dx*dx-dz*dz);
+      u[k]-=a*dz;w[k]+=a*dx;
+    }
   }
   /** Bands of thick and thin milk, for the storm to wind up: ten turns have mixed the drawing away. */
   function churn(){
@@ -159,7 +171,8 @@ export function makeFoam(first:LatteArt="rosetta"){
 
   function flow(dt:number){
     // Carry the current along itself, then let the milk's own thickness slow it.
-    const fade=Math.exp(-1.9*dt),step=dt*V/2;
+    // Slow milk sets sooner, so a stir coasts for a while and still comes to rest.
+    const fade=Math.exp(-(.7+.3/(speed+.15))*dt),grip=4.5*dt*Math.min(1,speed*1.5),step=dt*V/2;
     speed=0;
     for(let j=0,k=0;j<V;j++)for(let i=0;i<V;i++,k++){
       if(!cup[k]){u2[k]=w2[k]=0;continue;}
@@ -169,6 +182,13 @@ export function makeFoam(first:LatteArt="rosetta"){
       w2[k]=((w[n]*(1-s)+w[n+1]*s)*(1-t)+(w[n+V]*(1-s)+w[n+V+1]*s)*t)*fade;
     }
     [u,u2]=[u2,u];[w,w2]=[w2,w];
+    // The coarse grid wipes small eddies out. Push back along their edges, so they keep curling.
+    for(let j=1;j<V-1;j++)for(let i=1;i<V-1;i++){const k=j*V+i;curl[k]=cup[k]?.5*(w[k+1]-w[k-1]-u[k+V]+u[k-V]):0;}
+    for(let j=2;j<V-2;j++)for(let i=2;i<V-2;i++){
+      const k=j*V+i;if(!cup[k])continue;
+      const gx=Math.abs(curl[k+1])-Math.abs(curl[k-1]),gz=Math.abs(curl[k+V])-Math.abs(curl[k-V]),push=grip*curl[k]/(Math.hypot(gx,gz)+.02);
+      u[k]+=gz*push;w[k]-=gx*push;
+    }
     // Milk cannot pile up: push the current back to one that only swirls.
     p.fill(0);
     for(let j=1;j<V-1;j++)for(let i=1;i<V-1;i++){const k=j*V+i;div[k]=cup[k]?-.5*(u[k+1]-u[k-1]+w[k+V]-w[k-V]):0;}
