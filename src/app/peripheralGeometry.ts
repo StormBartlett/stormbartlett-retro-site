@@ -212,7 +212,8 @@ export function swordBladeGeometry() {
 
 /** Outline of the stone, bottom to top, as [radius, height]. The last point is the rim of the flat top. */
 export const STONE_PROFILE: [number, number][] = [
-  [.34, 0], [.325, .1], [.305, .12], [.268, .125], [.228, .315], [.24, .325], [.258, .365], [.246, .38],
+  // The lowest step is tall enough to carry the whole button above the dial.
+  [.34, 0], [.325, .165], [.305, .185], [.268, .19], [.228, .38], [.24, .39], [.258, .43], [.246, .445],
 ];
 export const STONE_TOP = STONE_PROFILE[STONE_PROFILE.length - 1][1];
 

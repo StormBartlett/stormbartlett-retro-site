@@ -51,6 +51,8 @@ describe("the desktop on curved glass", () => {
     const side = viewFrom(1.35, .1, 7);
     expect(pieceMatrix({ x: 1380, y: 0, w: 90, h: 90 }, panel, side)).toBeNull(); expect(pieceMatrix({ x: 10, y: 0, w: 90, h: 90 }, panel, side)).not.toBeNull();
     expect(glassOutline(panel, side).length).toBeLessThan(66); expect(glassOutline(panel, viewFrom(0, .2, 9))).toHaveLength(66);
+    // The far half can still be seen from beside the monitor, and nothing of it from the back.
+    expect(glassOutline(panel, viewFrom(-1.62, .3, 7)).length).toBeGreaterThan(10); expect(glassOutline(panel, viewFrom(Math.PI, .1, 7))).toEqual([]);
   });
 
   describe("in the page", () => {

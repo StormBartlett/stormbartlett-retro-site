@@ -16,7 +16,7 @@ export type SwitchTransition = { from: string; to: string; start: number; mode: 
 export type SwordCue = { kind: "rattle" | "hum" | "pull"; start: number };
 
 /** Guard height above the desk; .55 of blade shows above the stone, .35 stays buried. */
-const GUARD_Y = .93;
+const GUARD_Y = .995;
 const PULL_LIFT = .94;
 export const PULL_RISE_MS = 300;
 const CUE_MS = { rattle: 420, hum: 1300 };
@@ -70,7 +70,7 @@ function plaqueTexture(index: number) {
 }
 
 /** Stone face: centre height, distance from the axis and backward lean of the body tier's flats. */
-const FACE = { y: .22, apothem: .248 * Math.cos(Math.PI / 8), tilt: -Math.atan(.04 * Math.cos(Math.PI / 8) / .19) };
+const FACE = { y: .285, apothem: .248 * Math.cos(Math.PI / 8), tilt: -Math.atan(.04 * Math.cos(Math.PI / 8) / .19) };
 /** Three carved marks, each a few strokes as [x, y, length, angle]. */
 const RUNES: [number, number, number, number][][] = [
   [[0, 0, .07, 0], [.012, .014, .034, -.8], [.012, -.012, .034, .8]],
@@ -257,7 +257,7 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
     <mesh position={[0, STONE_TOP + .001, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[.12, .036]} /><meshBasicMaterial color="#151614" /></mesh>
     {/* Plaque and the forward button, set into the front faces. */}
     <mesh position={[0, FACE.y, FACE.apothem + .002]} rotation={[FACE.tilt, 0, 0]}><planeGeometry args={[.15, .075]} /><meshBasicMaterial map={plaque} toneMapped={false} /></mesh>
-    <group position={[0, .058, .312]} rotation={[-.14, 0, 0]}>
+    <group position={[0, .1, .307]} rotation={[-.085, 0, 0]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[.066, .074, .024, 24]} />{gold}</mesh>
       <mesh ref={cap} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, .008]} scale={[1, .55, 1]}><sphereGeometry args={[.052, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial ref={button} color="#b23a26" emissive={busy ? "#ffb347" : "#ff6a3d"} emissiveIntensity={.45} roughness={.35} /></mesh>
     </group>
@@ -277,7 +277,7 @@ export function SwordPedestal({ index, canPull, busy, onForward, onPull, onWarm,
           onClick={event => { stop(event); if (!drag.current?.done) pull(); }} />
       </Html>
     </group>
-    <Html center portal={portalRef} position={[0, .06, .32]} zIndexRange={[150, 101]}>
+    <Html center portal={portalRef} position={[0, .1, .32]} zIndexRange={[150, 101]}>
       {/* Its click is left to bubble: that is what gives it a sound when sounds are on. */}
       <button ref={buttonHit} type="button" className={styles.switchHit} aria-disabled={busy} aria-label="Red button on the stone"
         onFocus={onWarm} onPointerEnter={() => { onWarm(); hover(true); }} onPointerDown={event => { stop(event); holdOn(); }} onPointerUp={holdOff} onPointerLeave={() => { hover(false); holdOff(); }} onPointerCancel={holdOff} onContextMenu={event => event.preventDefault()}

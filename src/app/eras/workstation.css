@@ -60,14 +60,15 @@
   & .window[data-front]{border-color:var(--ui-line-strong);box-shadow:0 16px 46px #00000080}
   & .window::before{content:"";position:absolute;inset:-1px -1px auto;height:2px;z-index:22;opacity:0;overflow:hidden;background:var(--rgb);border-radius:4px 4px 0 0}
   & .window[data-front]::before{opacity:1}
-  & .titlebar{height:27px;padding:0 84px 0 10px;border-bottom:1px solid var(--ui-line-soft);font-size:11px;color:var(--ui-ink-soft);overflow:hidden}
+  & .titlebar{height:27px;padding:0 108px 0 10px;border-bottom:1px solid var(--ui-line-soft);font-size:11px;color:var(--ui-ink-soft);overflow:hidden}
   & .window[data-front] .titlebar{color:var(--ui-ink)}
-  & .window-controls{right:4px;top:50%;gap:0;transform:translateY(-50%)}
-  & .window-controls button{width:24px;height:22px;color:var(--ui-ink-soft);border-radius:2px}
-  & .window-controls button::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 1.200px}
-  & .window-controls button::after{inset:-2px 0}
-  & .btn-zoom::before{border-width:1.200px!important}
-  & .btn-close::before{border:0!important;background:linear-gradient(currentColor,currentColor) center/10px 1.200px no-repeat,linear-gradient(currentColor,currentColor) center/1.200px 10px no-repeat;width:10px!important;height:10px!important;transform:rotate(45deg)}
+  /* The three fill the bar to its corner, as on a real desktop, so that no strip is left round a lit one. */
+  & .window-controls{inset:0 0 0 auto;gap:0;align-items:stretch}
+  & .window-controls button{width:34px;color:var(--ui-ink-soft);align-content:center}
+  & .window-controls button::before{content:"";box-sizing:border-box;width:10px;border-top:1.2px solid currentColor}
+  & .window-controls button::after{inset:0}
+  & .btn-zoom::before{height:10px;border:1.2px solid currentColor}
+  & .btn-close::before{border:0!important;background:linear-gradient(currentColor,currentColor) center/13px 1.2px no-repeat,linear-gradient(currentColor,currentColor) center/1.2px 13px no-repeat;width:13px!important;height:13px;transform:rotate(45deg)}
   & .btn-min{order:0}& .btn-zoom{order:1}& .btn-close{order:2}
   & .window-controls button:hover{background:var(--ui-hover);color:var(--ui-ink)}
   & .btn-close:hover{background:#c3304a!important;color:#fff!important}

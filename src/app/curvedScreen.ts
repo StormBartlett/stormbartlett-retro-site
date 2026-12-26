@@ -55,12 +55,14 @@ export function deskToView(x: number, y: number, panel: Panel, view: View): [num
   return [((m[0] * at.x + m[4] * wy + m[8] * at.z + m[12]) / w + 1) * view.width / 2, (1 - (m[1] * at.x + m[5] * wy + m[9] * at.z + m[13]) / w) * view.height / 2];
 }
 
-/** The edge of the glass in viewport pixels: only the part whose face can be seen from here. */
+/** The edge of the glass in viewport pixels: only the part whose face can be seen from here, and is in front of the lens. Empty when there is none. */
 export function glassOutline(panel: Panel, view: View, steps = 32) {
   const seen = Array.from({ length: steps + 1 }, (_, i) => i / steps).filter(u => {
-    const at = glassAt(panel, (u - .5) * panel.arc);
-    return (at.x - view.eye[0]) * at.sin - (at.z - view.eye[2]) * at.cos > 0;
+    const at = glassAt(panel, (u - .5) * panel.arc), m = view.matrix, w = m[3] * at.x + m[11] * at.z + m[15];
+    return (at.x - view.eye[0]) * at.sin - (at.z - view.eye[2]) * at.cos > 0 && [-.5, .5].every(v => w + m[7] * (panel.center[1] + v * panel.height) > .05);
   });
+  // A single column has no width.
+  if (seen.length < 2) return [];
   return [...seen.map(u => deskToView(u * panel.cssWidth, 0, panel, view)), ...seen.reverse().map(u => deskToView(u * panel.cssWidth, panel.cssHeight, panel, view))];
 }
 

@@ -300,19 +300,21 @@ function ScreenPin({screen,from,transition,pinRef,hitRef,reduced,introDone,inval
       corner.project(camera);
       return [(corner.x+1)/2*size.width,(1-corner.y)/2*size.height] as [number,number];
     });
+    // Curved glass is hollow: from the side, or a little behind it, the far half still faces the viewer.
+    let edge:[number,number][]=[];const eye=camera.position;
+    const panel:Panel={center:[center.x,center.y,center.z],arc,height:h*2,curvature,cssWidth,cssHeight};
+    const view:View|null=curve?{matrix:scratch.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,inverse:scratch.inverse.copy(scratch.projection).invert().elements,eye:[eye.x,eye.y,eye.z],width:size.width,height:size.height}:null;
+    if(view){edge=glassOutline(panel,view);if(curvature)facing=edge.length>0;else if(!edge.length)facing=false;}
     hole.current.visible=facing&&on.current.since!==Infinity;
     if(facing!==scratch.facing){scratch.facing=facing;pin.style.visibility=facing?"":"hidden";pin.dataset.facing=facing?"1":"0";scratch.last="";}
     if(!facing){if(scratch.clip!=="none"&&hitRef.current){scratch.clip="none";hitRef.current.style.clipPath="none";}return;}
     let outline="",box:Outline|null=null;
     const layer=pin.parentElement!;
-    if(curve){
-      const eye=camera.position;
-      const panel:Panel={center:[center.x,center.y,center.z],arc,height:h*2,curvature,cssWidth,cssHeight};
-      const view:View={matrix:scratch.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,inverse:scratch.inverse.copy(scratch.projection).invert().elements,eye:[eye.x,eye.y,eye.z],width:size.width,height:size.height};
+    if(view){
       if(!bend.current){bend.current=bendDesktop(frame);layer.dataset.bent="";pin.style.transform="";}
       frame.style.width=`${cssWidth}px`;frame.style.height=`${cssHeight}px`;
       bend.current.draw(panel,view,gl.domElement);
-      const edge=glassOutline(panel,view),px=edge.map(p=>p[0]),py=edge.map(p=>p[1]);
+      const px=edge.map(p=>p[0]),py=edge.map(p=>p[1]);
       box={l:Math.min(...px),r:Math.max(...px),t:Math.min(...py),b:Math.max(...py)};
       quad.splice(0,4,...edge);
       outline=`polygon(${edge.map(([x,y])=>`${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")})`;
