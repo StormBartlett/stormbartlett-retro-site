@@ -1,0 +1,134 @@
+/* The blog wears the skin of the desktop round it: boot.js copies the --ui-* variables of the year in here. */
+@import url("../continuous-ui/css/stage.css");
+
+:root{
+  --ui-solid:#0c0e11;--ui-paper-2:#12151a;--ui-ink:#dde3ea;--ui-ink-soft:#8c97a5;--ui-line-soft:#1f242c;--ui-line-strong:#2d343f;--ui-accent:#4fe6ff;--ui-on-accent:#031418;--ui-radius:3px;--ui-font:system-ui,sans-serif;--ui-font-text:var(--ui-font);--ui-hover:#1a1f27;--ui-cursor:default;
+  --fg:var(--ui-ink);--fg-secondary:var(--ui-ink);--fg-muted:var(--ui-ink-soft);--surface:var(--ui-solid);--surface-focus:var(--ui-solid);--surface-muted:var(--ui-paper-2);--canvas-bg:transparent;
+  --border:var(--ui-line-soft);--border-strong:var(--ui-line-strong);--accent:var(--ui-accent);--tension:var(--ui-accent);--inflow:#ff7ad9;--edge-dim:var(--ui-line-strong);--rail:var(--ui-paper-2);
+  --font:var(--ui-font);--radius:max(var(--ui-radius),2px);--radius-sm:var(--radius);--cam-opacity:.22;--line:1px;--type:1;
+}
+:root[data-era="classic"]{--inflow:var(--ui-ink);--line:2px;--type:1.2;--radius:0px;--edge-dim:var(--ui-ink)}
+:root[data-era="laptop"]{--inflow:#c2459a;--radius:8px}
+:root[data-era="laptop"].dark-mode{--inflow:#ff8fd2}
+:root[data-era="rgb"]{--type:.92}
+:root[data-era="rgb"]:not(.dark-mode){--inflow:#a3157f}
+:root[data-era="spatial"]{--inflow:#ffc4ec;--radius:22px;--type:1.06;--border:transparent;--border-strong:#ffffff4d;--edge-dim:#ffffff52;--rail:#000}
+:root[data-era="spatial"]:not(.dark-mode){--inflow:#8f2a76;--border-strong:#10141c4d;--edge-dim:#10141c4d;--rail:#fff}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:transparent;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;color:var(--fg);font:calc(13px*var(--type))/1.4 var(--ui-font-text);cursor:var(--ui-cursor)}
+/* Alone in a tab there is no window behind it. */
+:root[data-alone] body{background:#08090b}
+button{appearance:none;font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+:root[data-era="classic"]{font-synthesis:none;-webkit-font-smoothing:none}
+
+.sim-viewport{flex:1;min-height:0;cursor:var(--ui-cursor);background:transparent}
+.domain-anchor{font:600 calc(12px*var(--type))/1.2 var(--ui-font);letter-spacing:0;color:var(--fg);opacity:.62}
+
+/* ---- One card ---- */
+.sem-node{position:absolute;top:0;left:0;overflow:hidden;contain:layout style size;container:concept/size;border:var(--line) solid var(--border-strong);border-radius:var(--radius);background:var(--surface);cursor:grab;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--att:0;--surge:0;--seen:1}
+.sem-node.is-dragging{cursor:grabbing}
+.sem-node:is(.is-neighbor,.is-primary){border-color:var(--accent)}
+.sem-node.is-fullscreen-panel{border-radius:0;border-color:transparent;cursor:default}
+.kind-term{border-style:dashed}
+.kind-term:is(.is-primary,.is-fullscreen-panel){border-style:solid}
+.surge-ring{position:absolute;inset:0;border:2px solid var(--accent);border-radius:inherit;opacity:var(--surge);pointer-events:none}
+.kind-glyph{display:block;flex:none;width:12px;height:12px;color:var(--fg-muted)}
+:is(.is-neighbor,.is-primary) .kind-glyph{color:var(--accent)}
+.pr-head{color:var(--accent)}.pr-hide{color:transparent}
+
+.layer-tag{display:flex;align-items:center;gap:7px;height:100%;min-width:0;padding:0 11px;opacity:var(--seen)}
+.layer-tag>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag-short{font:500 calc(12px*var(--type))/1.2 var(--ui-font)}
+.tag-full-title,.tag-when{display:none}
+.tag-full-title{font:500 calc(12.5px*var(--type))/1.2 var(--ui-font)}
+.tag-when{margin-left:auto;flex:none;color:var(--fg-muted);font-size:calc(11.5px*var(--type));line-height:1.2}
+
+.layer-card{display:none;flex-direction:column;gap:7px;height:100%;padding:12px 14px;overflow:hidden;opacity:var(--seen)}
+.c-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;color:var(--fg-muted);font-size:calc(11.5px*var(--type));line-height:1.3}
+.c-nav{display:none;gap:6px}
+.c-title{margin:0;flex:none;font:600 calc(15px*var(--type))/1.25 var(--ui-font-title,var(--ui-font));text-wrap:balance}
+.c-claim{margin:0;flex:none;line-height:1.4}
+.c-conduits-mid{display:none;flex-direction:column;gap:1px;margin:2px -8px 0;min-height:0;overflow:hidden}
+.cm-row{padding:4px 8px;border-radius:min(var(--radius),12px);line-height:1.3;flex:none}
+.cm-left{display:flex;gap:7px;white-space:nowrap;overflow:hidden}
+.arrow{color:var(--accent);flex:none}
+:is(.cm-row,.conduit-jump):is(:hover,.is-gesture-hover){background:var(--ui-hover)}
+.c-foot{display:none;align-items:center;padding-top:6px;justify-content:space-between;margin-top:auto;flex:none;color:var(--fg-muted);font-size:calc(11.5px*var(--type))}
+.go,.c-nav button{padding:5px 14px;border-radius:min(var(--radius),99px);font:500 calc(12.5px*var(--type))/1.3 var(--ui-font);color:var(--ui-btn-go-ink,var(--ui-on-accent));background:var(--ui-btn-go,var(--accent));box-shadow:var(--ui-btn-shadow,none);border:var(--ui-btn-border,0)}
+.c-nav button{color:var(--ui-btn-ink,var(--fg));background:var(--ui-btn,var(--surface-muted))}
+
+.c-full{display:none;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;outline:0;touch-action:pan-y;user-select:text;-webkit-user-select:text;cursor:auto;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent;margin-right:-10px;padding-right:10px}
+.post{max-width:62ch;font-size:calc(15px*var(--type));line-height:1.6}
+.post p{margin:0 0 1em;text-wrap:pretty}
+.link{display:inline;color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.held{white-space:nowrap}
+.link:hover{text-decoration-thickness:2px}
+.post .dummy{color:var(--fg-muted);font-size:calc(12.5px*var(--type))}
+aside{display:flex;flex-direction:column;gap:18px;padding-bottom:20px}
+aside h4{margin:0 0 6px;font:600 calc(12.5px*var(--type))/1.3 var(--ui-font);color:var(--fg-muted)}
+.conduit-list{display:flex;flex-direction:column;gap:2px;margin:0 -10px}
+.conduit-jump{display:block;width:100%;padding:7px 10px;border-radius:min(var(--radius),14px)}
+.cj-title{display:flex;align-items:center;gap:7px;font-weight:500;line-height:1.35}
+.cj-mech{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:2px 0 0 19px;color:var(--fg-muted);font-size:calc(12px*var(--type));line-height:1.4}
+
+@container concept (min-width:330px) and (max-height:53px){.tag-short{display:none}.tag-full-title,.tag-when{display:block}.layer-tag{max-height:30px}}
+@container concept (max-height:22px){.layer-tag{padding:0 10px}.layer-tag .kind-glyph{width:10px;height:10px}}
+@container concept (min-width:150px) and (min-height:62px){.layer-tag{display:none}.layer-card{display:flex}.c-claim{display:none}}
+@container concept (min-width:200px) and (min-height:124px){.c-claim{display:block}}
+@container concept (min-width:230px) and (min-height:190px){.c-conduits-mid,.c-foot{display:flex}}
+@container concept (min-width:230px) and (min-height:140px){.c-foot{display:flex}}
+/* The text itself: boot.js says when a card has the stage. */
+.sem-node[data-text]{
+  & .layer-tag{display:none}
+  & .layer-card{display:flex;padding:20px 24px 0;gap:10px}
+  & :is(.c-conduits-mid,.c-foot){display:none}
+  & .c-nav{display:flex}
+  & .c-title{font-size:calc(24px*var(--type));line-height:1.15;letter-spacing:-.01em}
+  & .c-claim{display:block;font-size:calc(15px*var(--type));color:var(--fg-muted);max-width:62ch;padding-bottom:4px}
+  & .c-full{display:block}
+}
+.sem-node[data-text="wide"]{
+  & .layer-card{padding:24px 34px 0}
+  & .c-title{font-size:calc(30px*var(--type))}
+  & .c-full{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(210px,1fr);gap:44px;align-content:start}
+}
+/* A low screen keeps its height for the text. */
+@media(max-height:400px){.sem-node[data-text]{& .layer-card{padding:14px 26px 0;gap:4px}& .c-title{font-size:calc(21px*var(--type))}& .c-claim{display:none}}}
+
+/* ---- The line between two posts says why it is there ---- */
+.rel-pill{max-width:240px;padding:4px 10px;font:calc(11.5px*var(--type))/1.35 var(--ui-font);color:var(--fg);border:var(--line) solid var(--border-strong)!important;border-radius:min(var(--radius),12px);background:var(--ui-solid);white-space:normal}
+.rel-pill .r-top{font-size:inherit;line-height:inherit;letter-spacing:0;color:var(--fg-muted)!important}
+.rel-pill .r-note{font:inherit;letter-spacing:0;color:inherit}
+.rel-pill :is(.r-wt,.r-cos){display:none}
+/* From far away it would only say "mentions". Closer, it has the sentence. */
+.rel-pill:not(:has(.r-note)){display:none!important}
+
+/* ---- The bar ---- */
+.bar{align-self:center;flex:none;display:flex;align-items:center;gap:10px;max-width:calc(100% - 20px);margin:6px 0 10px;padding:4px;border:var(--line) solid var(--border-strong);border-radius:min(calc(var(--radius) + 4px),99px);background:var(--ui-solid)}
+.set{display:flex;align-items:center;gap:2px}
+.bar button{padding:5px 11px;border-radius:min(var(--radius),99px);font:500 calc(12.5px*var(--type))/1.35 var(--ui-font);white-space:nowrap}
+.bar button:hover{background:var(--ui-hover)}
+.bar button:is([aria-pressed="true"],.is-live,.is-pinched){background:var(--ui-btn-go,var(--accent));color:var(--ui-btn-go-ink,var(--ui-on-accent))}
+.tools button{padding:6px 7px}
+.tools svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.hands{display:none;padding-right:10px;color:var(--fg-muted);font-size:calc(11.5px*var(--type));white-space:nowrap}
+body:has(#gesture-telemetry:is(.is-live,.is-error)) .hands{display:inline}
+@media(max-width:760px){.bar{flex-wrap:wrap;justify-content:center}.sort{order:-1;flex-wrap:wrap;justify-content:center}.bar button{padding:5px 9px}}
+
+/* ---- 2029: cards are glass. The desktop draws it under this page; without that they are pale sheets. ---- */
+:root[data-era="spatial"]{
+  & .sem-node,& .bar{border-color:transparent;background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff2e}
+  & .sem-node{border-radius:22px}
+  & .sem-node:is(.is-primary,.is-bloom){background:#2a2f3a}
+  & .sem-node.is-fullscreen-panel{border-radius:22px;background:#1a1e26}
+  & .kind-term .layer-tag{font-style:normal}
+  & .rel-pill{border-color:transparent!important;background:#0d1016c7}
+  &:not(.dark-mode) .rel-pill{background:#ffffffd9}
+  &:not(.dark-mode) :is(.sem-node,.bar){background:#ffffffb8}
+  &:not(.dark-mode) .sem-node:is(.is-primary,.is-bloom,.is-fullscreen-panel){background:#fff}
+}
+:root[data-liquid]{& .sem-node,& .sem-node.is-primary,& .sem-node.is-bloom,& .sem-node.is-fullscreen-panel,& .bar{background:none!important;box-shadow:none}}

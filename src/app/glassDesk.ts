@@ -1,5 +1,6 @@
 import { createGlass, type Glass, type GlassView, type Pane, type Source } from "../../vendor/meniscus";
 import { uncovered, type Box } from "./glassCut";
+import { glassGuests, type Guest } from "./glassGuests";
 import { glassesOverlay } from "./glasses";
 
 /**
@@ -37,7 +38,14 @@ const DAY: Record<Exclude<Kind["look"], "text">, Look> = {
   bar: { depth: 8, frost: .5, tint: [.95, .96, .975, .8], ink: "dark" },
 };
 
-type Piece = { el: HTMLElement; id: string; kind: Kind; box: Box; r: number };
+/** Cards inside an app. A small one is clear, a large one is as calm as a window, because it is for reading. */
+const CARDS = 3;
+function card({ h, opacity, linked }: Guest, dark: boolean): Partial<Pane> {
+  const large = Math.min(1, Math.max(0, (h - 40) / 260)), white = dark ? .1 : .5 + .4 * large;
+  return { depth: 9 + 9 * large, frost: .12 + .5 * large, tint: dark ? [.5 - .4 * large, .52 - .41 * large, .58 - .44 * large, .12 + .46 * large] : [.98, .98, .99, white], ink: dark ? "light" : "dark", shadow: .5 + .3 * large, opacity, group: linked ? CARDS : undefined };
+}
+
+type Piece = { el: HTMLElement; id: string; kind: Kind; box: Box; r: number; frame?: { box: Box; el: HTMLElement } };
 const STYLE: MutationObserverInit = { attributes: true, attributeFilter: ["style"] };
 let serial = 0;
 const ids = new WeakMap<Element, string>();
@@ -113,7 +121,7 @@ export function installGlass(root: HTMLElement, model: boolean): GlassDesk | nul
     for (const kind of KINDS) {
       const found = Array.from(root.querySelectorAll<HTMLElement>(kind.select)).filter(el => el.offsetWidth && !el.closest("[data-ghost]"));
       if (kind.look === "sheet" && found.length > 1) found.sort((a, b) => (+a.style.zIndex || 0) - (+b.style.zIndex || 0));
-      for (const el of found) { const box = boxIn(root, el), r = el.classList.contains("art") ? box.w * .32 : parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0; list.push({ el, id: idOf(el), kind, box, r: Math.min(r, box.w / 2, box.h / 2) }); }
+      for (const el of found) { const box = boxIn(root, el), r = el.classList.contains("art") ? box.w * .32 : parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0; const inside = kind.look === "sheet" && glassGuests.list.size ? el.querySelector("iframe") : null; list.push({ el, id: idOf(el), kind, box, r: Math.min(r, box.w / 2, box.h / 2), ...(inside && glassGuests.list.has(inside) && { frame: { el: inside, box: boxIn(root, inside) } }) }); }
     }
     return list;
   }
@@ -132,7 +140,8 @@ export function installGlass(root: HTMLElement, model: boolean): GlassDesk | nul
     const looks = document.documentElement.classList.contains("dark-mode") ? NIGHT : DAY, { x, y, matrix } = place(pin), hidden = pin?.style.visibility === "hidden";
     const at = (box: Box, r: number, look: Look, rest: Partial<Pane>): Pane => ({ x: box.x + x, y: box.y + y, w: box.w, h: box.h, r, ...look, ...(!model && looks === DAY && ON_WALL), ...rest, ...(matrix && { matrix }) });
     const panel: Pane[] = model ? [at({ x: 0, y: 0, w: root.offsetWidth, h: root.offsetHeight }, parseFloat(getComputedStyle(root.closest(".model-screen-html")!).borderTopLeftRadius) || 0, looks.panel, { id: "panel" })] : [];
-    surface.panes(hidden ? [] : [...panel, ...pieces.flatMap(({ kind, box, r, id }) => kind.look === "text" ? [] : [at(box, r, looks[kind.look], { id, group: kind.group })])]);
+    surface.panes(hidden ? [] : [...panel, ...pieces.flatMap(({ kind, box, r, id, frame }) => kind.look === "text" ? [] : [at(box, r, looks[kind.look], { id, group: kind.group }),
+      ...(frame ? glassGuests.list.get(frame.el) ?? [] : []).map(guest => at({ x: guest.x + frame!.box.x, y: guest.y + frame!.box.y, w: guest.w, h: guest.h }, guest.r, looks.sheet, { id: `${id}-${guest.id}`, ...card(guest, looks === NIGHT) }))])]);
     if (model) overlay();
     const busy = surface.render();
     text();
@@ -203,11 +212,12 @@ export function installGlass(root: HTMLElement, model: boolean): GlassDesk | nul
   };
   window.addEventListener("pointermove", pointer, { passive: true }); window.addEventListener("pointerdown", pointer, { passive: true });
   root.toggleAttribute("data-liquid", true);
+  glassGuests.draw = () => { if (glassGuests.list.size && !pieces.some(piece => piece.frame)) stale = true; draw(); };
   beat();
   return {
     voice(level) { surface.voice(level, BAR); if (!frame) frame = requestAnimationFrame(draw); },
     destroy() {
-      over = true; cancelAnimationFrame(frame); clearTimeout(rain); watch.disconnect(); turned.disconnect(); themed.disconnect(); resized.disconnect();
+      over = true; glassGuests.draw = null; cancelAnimationFrame(frame); clearTimeout(rain); watch.disconnect(); turned.disconnect(); themed.disconnect(); resized.disconnect();
       window.removeEventListener("pointermove", pointer); window.removeEventListener("pointerdown", pointer);
       if (model) { glassesOverlay.painted = null; glassesOverlay.changed = null; }
       front?.canvas.remove(); front?.root.removeAttribute("data-liquid"); document.querySelector(".hud-id nav")?.removeAttribute("data-liquid");

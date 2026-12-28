@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { createContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import EraArt, { EraGlyph } from "./eras/EraArt";
 
 const loading = () => <div className="app-loading" role="status">Loading…</div>;
@@ -11,12 +11,21 @@ export const portfolioApps = [
   { id: "terminal", name: "Terminal", description: "Commands about Storm", glyph: "terminal" },
   { id: "preferences", name: "Control Panel", description: "Wallpaper and motion", glyph: "settings" },
 ] as const;
+/** Experiments. They are apps on every computer, but only at /debug. */
+export const debugApps = [
+  { id: "blog", name: "Blog", description: "Posts on a map, with dummy text", glyph: "icon-file-txt" },
+  { id: "continuous-ui", name: "Continuous UI", description: "The original by Sun Chuánqí", glyph: "link" },
+] as const;
+export const DebugContext = createContext(false);
+export const DebugApps = ({ children }: { children: ReactNode }) => <DebugContext.Provider value={true}>{children}</DebugContext.Provider>;
 
 export const appComponents: Record<string, ComponentType<{ onOpenApp?: (id: string) => void }>> = {
   finder: dynamic(() => import("./apps/FinderApp"), { loading }),
   "project-tasks": dynamic(() => import("./apps/ProjectTasks"), { loading }),
   terminal: dynamic(() => import("./apps/TerminalApp"), { loading }),
   preferences: dynamic(() => import("./apps/ControlPanel"), { loading }),
+  blog: dynamic(() => import("./apps/FrameApp").then(module => module.BlogApp), { loading }),
+  "continuous-ui": dynamic(() => import("./apps/FrameApp").then(module => module.ContinuousApp), { loading }),
 };
 
 /** The 1984 drawing of an app. Names with `icon-` are in the sprite (layout.tsx). */
@@ -53,12 +62,12 @@ const LINKS = [
   { id: "linkedin", name: "LinkedIn", description: "linkedin.com/in/stormbartlett", glyph: "link", href: "https://www.linkedin.com/in/stormbartlett/" },
 ];
 
-export function AppLauncher({ onOpenApp, onClose, initialQuery = "" }: { onOpenApp: (id: string) => void; onClose: () => void; initialQuery?: string }) {
+export function AppLauncher({ onOpenApp, onClose, initialQuery = "", debug = false }: { debug?: boolean; onOpenApp: (id: string) => void; onClose: () => void; initialQuery?: string }) {
   const [query, setQuery] = useState(initialQuery);
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
-  const choices = [...PLACES, ...portfolioApps, ...LINKS].filter(app => `${app.name} ${app.description}`.toLowerCase().includes(query.toLowerCase()));
+  const choices = [...PLACES, ...portfolioApps, ...debug ? debugApps : [], ...LINKS].filter(app => `${app.name} ${app.description}`.toLowerCase().includes(query.toLowerCase()));
   useEffect(() => { previousFocus.current = document.activeElement as HTMLElement; input.current?.focus(); return () => previousFocus.current?.focus(); }, []);
   const launch = (id: string) => {
     const link = LINKS.find(entry => entry.id === id);

@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { rememberField, typeHardwareKey } from "./hardwareKeys";
 import Image from "next/image";
 import AppErrorBoundary from "./AppErrorBoundary";
 import dynamic from "next/dynamic";
-import { AppGlyph, AppLauncher, appComponents, PixelGlass, portfolioApps } from "./PortfolioApps";
+import { AppGlyph, AppLauncher, appComponents, DebugContext, debugApps, PixelGlass, portfolioApps } from "./PortfolioApps";
 import { ERA_EVENT, era as eraInfo, useEra, type EraChange } from "./eras";
 import type { HardwareId } from "./hardwareProfiles";
 import EraArt, { EraGlyph } from "./eras/EraArt";
@@ -76,7 +76,7 @@ function getSpriteId({ id, label, type }: { id: string; label: string; type?: "f
 
 function IconArtwork({item,size=48}:{item:{id:string;label:string;app?:string;windowId?:string;type?:"file"|"folder"};size?:number}) {
   const app=item.app??item.windowId??item.id;
-  const glyph=portfolioApps.find(entry=>entry.id===app)?.glyph;
+  const glyph=[...portfolioApps,...debugApps].find(entry=>entry.id===app)?.glyph;
   return <EraArt id={app} type={item.type} label={item.label} size={size}>
     {glyph?<AppGlyph glyph={glyph} size={size}/>:<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><use href={`#${getSpriteId(item)}`}/></svg>}
   </EraArt>;
@@ -109,6 +109,8 @@ const baseIcons: Icon[] = [
   { id: "skills-md", label: "SKILL.md", app: "skills-md", x: 152, y: 152 },
   { id: "terminal", label: "Terminal", app: "terminal", x: 152, y: 260 },
 ];
+
+const debugIcons: Icon[] = [...baseIcons, { id: "blog", label: "Blog", app: "blog", x: 32, y: 368 }, { id: "continuous-ui", label: "Continuous UI", app: "continuous-ui", x: 152, y: 368 }];
 
 const PROJECT_FILES = [["project-notetime", "Noteception.txt"], ["project-fallingsand", "FallingSandGame.txt"], ["project-portfolio", "Portfolio.txt"]] as const;
 function defaultFolders(): DesktopFolders {
@@ -163,9 +165,11 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   const isMobile = !!mobileVariant;
   const isMobilePortrait = mobileVariant === "portrait";
   const currentViewMode = viewMode ?? (isFullscreen ? "desktop" : "model");
-  const initialIcons: Icon[] = baseIcons;
+  /** /debug is this same desktop with the experiments on it. It keeps its own icon places, so the site never sees them. */
+  const debug = useContext(DebugContext), apps = debug ? [...portfolioApps, ...debugApps] : portfolioApps;
+  const initialIcons = debug ? debugIcons : baseIcons;
   const variantStorageSuffix = mobileVariant ?? "landscape";
-  const iconStorageKey = isMobile ? `nx-icons-mobile-${variantStorageSuffix}` : "nx-icons";
+  const iconStorageKey = `${debug ? "debug-" : ""}${isMobile ? `nx-icons-mobile-${variantStorageSuffix}` : "nx-icons"}`;
   const binPosStorageKey = isMobile ? `nx-bin-pos-mobile-${variantStorageSuffix}` : "nx-bin-pos";
   const mobileWindowCascadeBase = { x: isMobilePortrait ? 8 : 14, y: isMobilePortrait ? 20 : 8 };
   const [icons, setIcons] = useState<Icon[]>(initialIcons);
@@ -173,7 +177,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   const [folders,setFolders]=useState<DesktopFolders>(defaultFolders);
   const [fileNotice,setFileNotice]=useState("");
   const [windows, setWindows] = useState<Record<string, Win>>(() => Object.fromEntries(
-    [...portfolioApps.map(app => app.id), "about-portfolio", "skills-md", "projects", "bin", ...Object.keys(TEXT_WINDOWS)].map(id => [id, { id, open: false, z: 10 }])));
+    [...apps.map(app => app.id), "about-portfolio", "skills-md", "projects", "bin", ...Object.keys(TEXT_WINDOWS)].map(id => [id, { id, open: false, z: 10 }])));
   const [nextZ, setNextZ] = useState(11);
   const [launcherOpen, setLauncherOpen] = useState(false);
   // Auto-hiding dock: pointer hot zone or keyboard focus reveal it (CSS); touch uses the handle.
@@ -306,7 +310,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
     for(const id of Object.keys(restoredFolders))setWindows(prev=>prev[id]?prev:{...prev,[id]:{id,open:false,z:10}});
     const restoredTrash=restoreDesktopTrash(desktopStorage.getItem("nx-trash"),restoredFolders,apps);
     setTrash(restoredTrash);
-    const otherLayouts=[...ICON_STORAGE_KEYS.filter(key=>key!==iconStorageKey).map(key=>desktopStorage.getItem(key)),retiredFolderItems(savedFolders,folders)];
+    const otherLayouts=[...(debug?[]:ICON_STORAGE_KEYS).filter(key=>key!==iconStorageKey).map(key=>desktopStorage.getItem(key)),retiredFolderItems(savedFolders,folders)];
     setIcons(settleOnDesktop(fitIconsToViewport(restoreDesktopIcons(desktopStorage.getItem(iconStorageKey),otherLayouts,initialIcons,restoredFolders,restoredTrash,apps))));
     setIconsReady(true);
     const savedBinPos = desktopStorage.getItem(binPosStorageKey);
@@ -841,7 +845,7 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
   const runningDockIds = Object.keys(windows).filter(id => windows[id].open && !DOCK_PINNED.some(app => app.id === id));
   /** Name and artwork for an open window that is not pinned: its app, its desktop icon or its file in a folder. */
   const dockEntry = (id: string): { label: string; item: Parameters<typeof IconArtwork>[0]["item"] } => {
-    const app = portfolioApps.find(entry => entry.id === id);
+    const app = apps.find(entry => entry.id === id);
     if (app) return { label: app.name, item: { id, label: app.name, app: id } };
     const icon = [...icons, ...trash, ...baseIcons, { id: "bin", label: "Trash", app: "bin" }].find(entry => entry.app === id);
     if (icon) return { label: icon.label, item: icon };
@@ -1306,14 +1310,14 @@ export default function DesktopOS({ embedded = false, modelScreen = false, mobil
           <button onClick={() => { setLauncherOpen(true); setDockShown(false); }} aria-label="All apps"><span className="dock-grid" aria-hidden="true"/><span>All apps</span></button>
         </nav>
         {fileNotice&&<div className="file-operation-notice" role="status">{fileNotice}<button onClick={()=>setFileNotice("")} aria-label="Dismiss">×</button></div>}
-        {portfolioApps.map(app => { const App = appComponents[app.id]; return <Window key={app.id} id={app.id} title={app.name} {...frame} className={`portfolio-app-window app-${app.id}`}><App onOpenApp={openWin}/></Window>; })}
+        {apps.map(app => { const App = appComponents[app.id]; return <Window key={app.id} id={app.id} title={app.name} {...frame} className={`portfolio-app-window app-${app.id}`}><App onOpenApp={openWin}/></Window>; })}
         {Object.entries(folders).map(([id, folder]) => <Window key={id} id={id} title={folder.label} {...frame} className="blog-window">
           <FolderBrowser folderId={id} items={folder.items} windows={windows} openWin={openWin} beginItemDrag={beginItemDrag} dropTarget={dropTarget} dragSourceId={dragGhost?.item.id ?? null} folderCounts={folderCounts}
             onCreateFolder={createFolder} onDeleteItem={trashFolderItem} onPaste={pasteInto} canPaste={!!clipboard}
             onClip={(mode, folderId, items) => clip(mode, items.map(item => ({ item: { id: item.id, label: item.label, app: item.app || item.windowId || item.id, type: item.type, x: 0, y: 0 }, from: folderId })))}/>
         </Window>)}
         {Object.entries(TEXT_WINDOWS).map(([id, { title, text }]) => <Window key={id} id={id} title={title} {...frame} className="blog-window text-window"><TiptapEditor initialText={text} /></Window>)}
-        {launcherOpen && <AppLauncher initialQuery={hardwareQuery} onOpenApp={openWin} onClose={() => {setLauncherOpen(false);setHardwareQuery("");}}/>}
+        {launcherOpen && <AppLauncher debug={debug} initialQuery={hardwareQuery} onOpenApp={openWin} onClose={() => {setLauncherOpen(false);setHardwareQuery("");}}/>}
 
         <Window id="about-portfolio" title="About Storm Bartlett" {...frame} className="about-portfolio-window">
           <AboutPortfolioContent openWin={openWin} brief={modelScreen || isMobile} />

@@ -135,6 +135,9 @@
 .portfolio-app-window{width:540px;height:490px;max-width:calc(100% - 24px);max-height:calc(100% - var(--dock-reserve,0px) - 16px);min-height:220px}
 .portfolio-app-window .window-body{padding:0;font-size:13px;touch-action:auto}
 .app-terminal{width:560px;height:430px}.app-finder{width:650px;height:490px}.app-project-tasks{width:480px;height:auto}.app-preferences{width:360px;height:auto}
+:is(.app-blog,.app-continuous-ui){width:940px;height:680px}
+:is(.app-blog,.app-continuous-ui) .window-body{padding:0!important;overflow:hidden}
+.app-frame{display:block;width:100%;height:100%;border:0;color-scheme:normal;border-radius:inherit}
 :is(.app-project-tasks,.app-finder) .window-body{display:flex;overflow:hidden}
 .skills-md-window{width:640px;height:450px;max-width:calc(100% - 24px)}
 .skills-md-window .window-body{display:flex;padding:0;overflow:hidden;container-type:inline-size}

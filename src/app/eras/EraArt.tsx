@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 const ART: Record<string, [string, "app" | "doc" | "folder" | "bin", number]> = {
   "about-portfolio": ["person", "doc", 212], skills: ["list", "doc", 212], "skills-md": ["bolt", "doc", 268], projects: ["layers", "folder", 208],
   "project-tasks": ["tasks", "app", 140], terminal: ["terminal", "app", 222], finder: ["files", "app", 208], preferences: ["sliders", "app", 215],
+  blog: ["list", "app", 192], "continuous-ui": ["layers", "app", 268],
   github: ["github", "app", 215], linkedin: ["linkedin", "app", 206], bin: ["trash", "bin", 210],
 };
 

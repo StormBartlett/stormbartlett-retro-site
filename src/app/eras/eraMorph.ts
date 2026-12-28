@@ -66,6 +66,8 @@ function freeze(element: HTMLElement, from: string, dark: boolean) {
   flatten(copy);
   if (dark) copy.dataset.ghostTheme = "dark";
   copy.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+  // A cloned page would load again.
+  copy.querySelectorAll("iframe").forEach(frame => frame.remove());
   // A cloned canvas is blank, and a cloned scroller starts at the top.
   const canvases = copy.querySelectorAll("canvas");
   element.querySelectorAll("canvas").forEach((canvas, i) => { try { canvases[i]?.getContext("2d")?.drawImage(canvas, 0, 0); } catch { /* A WebGL canvas may refuse; the copy lives under a second. */ } });
